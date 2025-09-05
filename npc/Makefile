@@ -4,7 +4,7 @@ all:
 sim:
 	$(call git_commit, "sim RTL") # DO NOT REMOVE THIS LINE!!!
 	# 
-	verilator -Wall ./npc/test2/top.v ./npc/test2/top_main.cpp --cc --trace --exe --build
+	verilator -Wall ./test2/top.v ./test2/top_main.cpp --cc --trace --exe --build
 	# 运行生成的仿真可执行文件
 	./obj_dir/Vtop
 	
