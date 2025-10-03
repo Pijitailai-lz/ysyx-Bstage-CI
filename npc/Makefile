@@ -46,12 +46,12 @@ run: $(BIN)
 sim:
 	$(call git_commit, "sim RTL") # DO NOT REMOVE THIS LINE!!!
 	@echo "Write this Makefile by your self."
-
+	
+include ../Makefile
 
 	
 clean:
 	rm -rf $(BUILD_DIR)
 
-include ../Makefile
 
 .PHONY: default all clean run
