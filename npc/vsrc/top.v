@@ -1,27 +1,54 @@
 module top(
     input clk,
     input rst,
-    output [15:0] ledr
+    input ps2_clk,
+    input ps2_data,
+    output [6:0] seg_data [5:0]
 );
- 
-    reg [31:0] count; 
-    reg [15:0] led;    
-    
- 
-    always @(posedge clk or posedge rst) begin
-        if (rst) begin
-            count <= 32'b0;    // 复位时清空计数器
-            led <= 16'b0000000000000001; // 初始化，点亮最右边的 LED
-        end else begin
-            // 计数器控制流水灯的速度
-            if (count >= 5000000) begin  // 这里的5000000根据你的时钟频率调整
-                count <= 32'b0;  // 计数器达到阈值时重置
-                led <= {led[14:0], led[15]}; // 左移操作，最左边的 LED 滚动到右边
-            end else begin
-                count <= count + 1; // 增加计数器的值
-            end
-        end
-    end
-    assign ledr = led; 
-endmodule
+    // 内部连线
+    wire [7:0] keycode;
+    wire key_ready;
+    wire [7:0] ascii_code;
+    wire [7:0] key_count;
+    wire key_released;
+    wire overflow;  // 未使用，可根据需要扩展
 
+    // PS/2键盘模块实例化
+    ps2_keyboard ps2_keyboard_inst(
+        .clk(clk),
+        .clrn(rst),
+        .ps2_clk(ps2_clk),
+        .ps2_data(ps2_data),
+        .nextdata_n(1'b0),  // 持续读取数据
+        .data(keycode),
+        .ready(key_ready),
+        .overflow(overflow),
+        .key_released(key_released)
+    );
+
+    // 键码转ASCII模块实例化
+    keycode_to_ascii keycode_to_ascii_inst(
+        .clk(clk),
+        .keycode(keycode),
+        .ascii(ascii_code)
+    );
+
+    // 按键计数模块实例化
+    key_counter key_counter_inst(
+        .clk(clk),
+        .resetn(rst),
+        .key_valid(key_ready),
+        .key_count(key_count)
+    );
+
+    // 七段数码管控制模块实例化
+    seven_seg_ctrl seven_seg_ctrl_inst(
+        .clk(clk),
+        .resetn(rst),
+        .keycode(keycode),
+        .ascii_code(ascii_code),
+        .key_count(key_count),
+        .key_released(key_released),
+        .seg_data(seg_data)
+    );
+endmodule
