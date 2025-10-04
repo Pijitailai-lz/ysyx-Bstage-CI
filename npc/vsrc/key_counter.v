@@ -1,30 +1,24 @@
 module key_counter(
     input clk,
-    input resetn,         // 复位信号（低电平有效）
-    input key_valid,      // 键盘数据有效信号（来自PS/2模块的ready）
-    output reg [7:0] key_count  // 按键总次数
+    input rst,          // 高电平复位
+    input key_valid,    // 来自PS/2模块的有效信号
+    output reg [7:0] count  // 按键计数结果
 );
-    reg key_valid_prev;  // 上一周期的key_valid状态
-    reg key_pressed;     // 记录当前是否处于按下状态
+    reg key_valid_prev;  // 上一周期的有效信号状态
 
-    always @(posedge clk or negedge resetn) begin
-        if (!resetn) begin
+    always @(posedge clk or posedge rst) begin
+        if (rst) begin
+            count <= 8'd0;           // 复位时计数清零
             key_valid_prev <= 1'b0;
-            key_count <= 8'h00;
-            key_pressed <= 1'b0;
         end else begin
-            key_valid_prev <= key_valid;
+            key_valid_prev <= key_valid;  // 更新上一周期状态
             
-            // 检测按键按下（上升沿且未处于按下状态）
-            if (key_valid && !key_valid_prev && !key_pressed) begin
-                key_count <= key_count + 1'b1;
-                key_pressed <= 1'b1;  // 标记为已按下
-            end
-            
-            // 检测按键松开（下降沿）
-            if (!key_valid && key_valid_prev) begin
-                key_pressed <= 1'b0;  // 标记为已松开
+            // 检测到有效信号的上升沿（从0→1）时计数+1
+            // 配合PS/2模块，此时一定是"首次按下"或"新键按下"
+            if (key_valid && !key_valid_prev) begin
+                count <= count + 8'd1;
             end
         end
     end
 endmodule
+    
