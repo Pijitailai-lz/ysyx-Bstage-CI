@@ -45,7 +45,7 @@ run: $(BIN)
 
 sim:
 	$(call git_commit, "sim RTL") # DO NOT REMOVE THIS LINE!!!
-	@echo "Write this Makefile by your self."
+	@echo "LiZhe zui suai!"
 	
 include ../Makefile
 
