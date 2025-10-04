@@ -2,12 +2,15 @@ module seven_seg_decoder(
     input clk,
     input rst,          // 高电平复位
     input [3:0] data,   // 输入4位数据（0~F）
+    input enable,       // 新增：使能信号
     output reg [6:0] seg// 7段数码管输出（共阳极，低位到高位对应a~g）
 );
 
 always @(posedge clk or posedge rst) begin
     if (rst) begin
         seg <= 7'b1111111;  // 复位时所有段熄灭（共阳极高电平熄灭）
+    end else if (!enable) begin
+        seg <= 7'b1111111;  // 使能无效时熄灭
     end else begin
         case(data)
             4'h0: seg <= 7'b0000001;  

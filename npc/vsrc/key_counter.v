@@ -14,11 +14,9 @@ module key_counter(
             key_valid_prev <= key_valid;  // 更新上一周期状态
             
             // 检测到有效信号的上升沿（从0→1）时计数+1
-            // 配合PS/2模块，此时一定是"首次按下"或"新键按下"
             if (key_valid && !key_valid_prev) begin
                 count <= count + 8'd1;
             end
         end
     end
 endmodule
-    

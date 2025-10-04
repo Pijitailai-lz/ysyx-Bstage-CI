@@ -1,14 +1,15 @@
 module ps2_keyboard(
     input clk, rst, ps2_clk, ps2_data,
     output reg [7:0] out,         // 输出键码
-    output reg valid              // 键码有效信号（仅首次按下时为1）
+    output reg valid,              // 键码有效信号（仅首次按下时为1）
+    output reg key_pressed         // 新增：按键按下状态信号
 );
     reg [9:0] buffer;             // 存储10位数据帧（1起始+8数据+1校验）
     reg [3:0] count;              // 数据位计数器
     reg [2:0] ps2_clk_sync;       // 同步PS/2时钟信号
     reg [7:0] current_pressed_key;// 记录当前按下的键码
     reg is_key_released;          // 标记按键是否已松开
-    reg next_is_release;          // 新增：标记下一个键码是松开键码
+    reg next_is_release;          // 标记下一个键码是松开键码
 
     // 同步PS/2时钟并检测下降沿（PS/2数据在时钟下降沿有效）
     always @(posedge clk) begin
@@ -22,7 +23,7 @@ module ps2_keyboard(
     // 检测PS/2时钟的下降沿（用于采样数据）
     wire sampling = ps2_clk_sync[2] & ~ps2_clk_sync[1];
 
-    // 数据接收与处理逻辑（修复：正确处理松开序列）
+    // 数据接收与处理逻辑
     always @(posedge clk) begin
         if (rst) begin
             count <= 4'd0;
@@ -32,8 +33,10 @@ module ps2_keyboard(
             current_pressed_key <= 8'd0;
             is_key_released <= 1'b1;  // 初始状态：按键松开
             next_is_release <= 1'b0;  // 复位标记
+            key_pressed <= 1'b0;      // 复位时按键未按下
         end else begin
             valid <= 1'b0;  // 默认无效，仅在有效时短暂置1
+            key_pressed <= ~is_key_released; // 按键按下状态
             
             if (sampling) begin  // 时钟下降沿采样数据
                 if (count == 4'd10) begin  // 已接收完整10位数据

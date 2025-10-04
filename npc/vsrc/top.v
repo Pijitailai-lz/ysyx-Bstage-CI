@@ -11,6 +11,7 @@ module top(
     // 内部信号连线
     wire [7:0] keycode;
     wire key_valid;
+    wire key_pressed;   // 按键按下状态
     wire [7:0] ascii;
     wire [7:0] key_count;
     
@@ -21,7 +22,8 @@ module top(
         .ps2_clk(ps2_clk),
         .ps2_data(ps2_data),
         .out(keycode),
-        .valid(key_valid)
+        .valid(key_valid),
+        .key_pressed(key_pressed)  // 新增按键状态信号
     );
     
     // 实例化键码转ASCII模块
@@ -43,10 +45,12 @@ module top(
     );
     
     // 实例化6个七段数码管译码器
+    // 键码和ASCII码显示受key_pressed控制
     seven_seg_decoder seg0_decoder(
         .clk(clk),
         .rst(rst),
         .data(keycode[3:0]),
+        .enable(key_pressed),  // 按键按下时使能
         .seg(seg0)
     );
     
@@ -54,6 +58,7 @@ module top(
         .clk(clk),
         .rst(rst),
         .data(keycode[7:4]),
+        .enable(key_pressed),  // 按键按下时使能
         .seg(seg1)
     );
     
@@ -61,6 +66,7 @@ module top(
         .clk(clk),
         .rst(rst),
         .data(ascii[3:0]),
+        .enable(key_pressed),  // 按键按下时使能
         .seg(seg2)
     );
     
@@ -68,13 +74,16 @@ module top(
         .clk(clk),
         .rst(rst),
         .data(ascii[7:4]),
+        .enable(key_pressed),  // 按键按下时使能
         .seg(seg3)
     );
     
+    // 计数显示始终使能
     seven_seg_decoder seg4_decoder(
         .clk(clk),
         .rst(rst),
         .data(key_count[3:0]),
+        .enable(1'b1),  // 始终使能
         .seg(seg4)
     );
     
@@ -82,6 +91,7 @@ module top(
         .clk(clk),
         .rst(rst),
         .data(key_count[7:4]),
+        .enable(1'b1),  // 始终使能
         .seg(seg5)
     );
 endmodule
