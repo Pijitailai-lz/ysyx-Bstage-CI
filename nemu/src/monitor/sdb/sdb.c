@@ -68,6 +68,12 @@ static int cmd_si(char *args){
   return 0;
 }
 
+static int cmd_info_r(char *args){
+  isa_reg_display();
+  return 0;
+}
+
+
 static struct {
   const char *name;
   const char *description;
@@ -79,6 +85,7 @@ static struct {
 
   /* TODO: Add more commands */
   { "si", "Step into the next instruction", cmd_si },
+  {"info r", "Display registers information", cmd_info_r},
 };
 
 #define NR_CMD ARRLEN(cmd_table)
