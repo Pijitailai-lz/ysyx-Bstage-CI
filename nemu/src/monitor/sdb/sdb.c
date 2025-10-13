@@ -68,8 +68,16 @@ static int cmd_si(char *args){
   return 0;
 }
 
-static int cmd_info_r(char *args){
-  isa_reg_display();
+
+static int cmd_info_r(char *args) {
+  char *arg = strtok(NULL, " ");  
+
+  if (arg == NULL ||strcmp(arg, "r") != 0) {
+    printf("info r?\n");
+  }
+  else if (strcmp(arg, "r") == 0) {  
+    isa_reg_display();  
+  }
   return 0;
 }
 
@@ -85,7 +93,7 @@ static struct {
 
   /* TODO: Add more commands */
   { "si", "Step into the next instruction", cmd_si },
-  {"infor", "Display registers information", cmd_info_r},
+  {"info r", "Display registers information", cmd_info_r},
 };
 
 #define NR_CMD ARRLEN(cmd_table)
