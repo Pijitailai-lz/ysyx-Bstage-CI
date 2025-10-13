@@ -85,7 +85,7 @@ static struct {
 
   /* TODO: Add more commands */
   { "si", "Step into the next instruction", cmd_si },
-  {"info r", "Display registers information", cmd_info_r},
+  {"infor", "Display registers information", cmd_info_r},
 };
 
 #define NR_CMD ARRLEN(cmd_table)
