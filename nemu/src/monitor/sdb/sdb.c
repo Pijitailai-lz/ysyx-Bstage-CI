@@ -72,10 +72,10 @@ static int cmd_si(char *args){
 static int cmd_info_r(char *args) {
   char *arg = strtok(NULL, " ");  
 
-  if (arg == NULL ||strcmp(arg, "r") != 0) {
+  if (arg == NULL ||*arg != 'r') {
     printf("info r?\n");
   }
-  else if (strcmp(arg, "r") == 0) {  
+  else if (*arg == 'r') {  
     isa_reg_display();  
   }
   return 0;
