@@ -55,6 +55,19 @@ static int cmd_q(char *args) {
 
 static int cmd_help(char *args);
 
+static int cmd_si(char *args){
+  char *arg = strtok(NULL, " ");
+  int step = 1;
+  if (arg == NULL) {
+    cpu_exec(step);
+  }
+  else if(arg != NULL){
+    step = atoi(arg);
+    cpu_exec(step);
+  }
+  return 0;
+}
+
 static struct {
   const char *name;
   const char *description;
@@ -65,7 +78,7 @@ static struct {
   { "q", "Exit NEMU", cmd_q },
 
   /* TODO: Add more commands */
-
+  { "si", "Step into the next instruction", cmd_si },
 };
 
 #define NR_CMD ARRLEN(cmd_table)
