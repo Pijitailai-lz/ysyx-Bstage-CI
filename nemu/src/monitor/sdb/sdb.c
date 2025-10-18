@@ -82,6 +82,15 @@ static int cmd_info_r(char *args) {
 }
 
 
+static int cmd_x_N_EXPR(char *args){
+  char *arg1 = strtok(NULL, " ");
+  char *arg2 = strtok(NULL, " ");
+  if (arg1 == NULL || arg2 == NULL) {
+        printf("x N EXPR?\n");
+    }
+  return 0;
+}
+
 static struct {
   const char *name;
   const char *description;
@@ -94,6 +103,7 @@ static struct {
   /* TODO: Add more commands */
   { "si", "Step into the next instruction", cmd_si },
   {"info", "Display registers information", cmd_info_r},
+  {"x","Scan the memory",cmd_x_N_EXPR},
 };
 
 #define NR_CMD ARRLEN(cmd_table)
