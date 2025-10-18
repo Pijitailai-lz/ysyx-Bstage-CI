@@ -77,7 +77,7 @@ static int cmd_info_r(char *args) {
   if (arg == NULL ||*arg != 'r') {
     printf("info r?\n");
   }
-  else if (*arg == 'r') {  
+  else {  
     isa_reg_display();  
   }
   return 0;
@@ -85,13 +85,23 @@ static int cmd_info_r(char *args) {
 
 
 static int cmd_x_N_EXPR(char *args){
-  char *arg1 = strtok(NULL, " ");
-  char *arg2 = strtok(NULL, " ");
+  char *arg1 = strtok(NULL, " ");  
+  char *arg2 = strtok(NULL, " ");  
   if (arg1 == NULL || arg2 == NULL) {
-    printf("x N EXPR?\n");
+    printf("x N EXPR ?\n");
+    return 0;
   }
-  else{
-    vaddr_read(*arg2, *arg1);
+  int n = atoi(arg1);
+  if (n <= 0) {
+    printf("Invalid N: %s\n", arg1);
+    return 0;
+  }
+
+  vaddr_t addr = strtol(arg2, NULL, 0);
+
+  for (int i = 0; i < n; i++) {
+    uint32_t data = vaddr_read(addr + i * 4, 4);
+    printf("0x%08x: 0x%08x\n", addr + i * 4, data);
   }
   return 0;
 }
