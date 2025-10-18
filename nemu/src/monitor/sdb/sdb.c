@@ -18,6 +18,8 @@
 #include <readline/readline.h>
 #include <readline/history.h>
 #include "sdb.h"
+#include <memory/vaddr.h>
+#include <memory/paddr.h>
 
 static int is_batch_mode = false;
 
@@ -86,8 +88,11 @@ static int cmd_x_N_EXPR(char *args){
   char *arg1 = strtok(NULL, " ");
   char *arg2 = strtok(NULL, " ");
   if (arg1 == NULL || arg2 == NULL) {
-        printf("x N EXPR?\n");
-    }
+    printf("x N EXPR?\n");
+  }
+  else{
+    vaddr_read(*arg2, *arg1);
+  }
   return 0;
 }
 
