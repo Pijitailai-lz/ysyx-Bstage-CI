@@ -22,6 +22,7 @@
 enum {
   TK_NOTYPE = 256,  // 无类型（用于不需要处理的符号，如空格）
   TK_EQ,            // 等于（==）
+  TK_NUM,           // 表示十进制整数
 
   /*  TODO: 添加更多的令牌类型 */
 
@@ -39,6 +40,7 @@ static struct rule {
   {" +", TK_NOTYPE},    // 空格（匹配一个或多个空格）
   {"\\(", '('},         // 左括号
   {"\\)", ')'},         // 右括号
+  {"[0-9]+", TK_NUM},  //  匹配十进制整数（1个或多个数字）
   {"\\*", '*'},        // 乘号
   {"/", '/'},          // 除号
   {"\\+", '+'},         // 加号
@@ -103,7 +105,20 @@ static bool make_token(char *e) {
          */
 
         switch (rules[i].token_type) {
-          default: TODO();  // 需要补充处理不同令牌类型的逻辑
+          case TK_NOTYPE: break; // 空格不需要记录
+          default: 
+            if (nr_token >= 32) {
+              printf("令牌数量超过上限\n");
+              return false;
+            }
+            tokens[nr_token].type = rules[i].token_type;
+             // 复制令牌字符串（最多31个字符，留1个给'\0'）
+            int copy_len = substr_len <= 31 ? substr_len : 31;
+            strncpy(tokens[nr_token].str, substr_start, copy_len);
+            tokens[nr_token].str[copy_len] = '\0';
+            nr_token++; 
+            break;
+
         }
 
         break;  // 匹配到一个规则后，跳出循环尝试下一个位置
