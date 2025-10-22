@@ -18,6 +18,8 @@
 #include <readline/readline.h>
 #include <readline/history.h>
 #include "sdb.h"
+#include <memory/vaddr.h>
+#include <memory/paddr.h>
 
 static int is_batch_mode = false;
 
@@ -49,10 +51,60 @@ static int cmd_c(char *args) {
 
 
 static int cmd_q(char *args) {
+	nemu_state.state = NEMU_QUIT;
   return -1;
 }
 
 static int cmd_help(char *args);
+
+static int cmd_si(char *args){
+  char *arg = strtok(NULL, " ");
+  int step = 1;
+  if (arg == NULL) {
+    cpu_exec(step);
+  }
+  else if(arg != NULL){
+    step = atoi(arg);
+    cpu_exec(step);
+  }
+  return 0;
+}
+
+
+static int cmd_info_r(char *args) {
+  char *arg = strtok(NULL, " ");  
+
+  if (arg == NULL ||*arg != 'r') {
+    printf("info r?\n");
+  }
+  else {  
+    isa_reg_display();  
+  }
+  return 0;
+}
+
+
+static int cmd_x_N_EXPR(char *args){
+  char *arg1 = strtok(NULL, " ");  
+  char *arg2 = strtok(NULL, " ");  
+  if (arg1 == NULL || arg2 == NULL) {
+    printf("x N EXPR ?\n");
+    return 0;
+  }
+  int n = atoi(arg1);
+  if (n <= 0) {
+    printf("Invalid N: %s\n", arg1);
+    return 0;
+  }
+
+  vaddr_t addr = strtol(arg2, NULL, 0);
+
+  for (int i = 0; i < n; i++) {
+    uint32_t data = vaddr_read(addr + i * 4, 4);
+    printf("0x%08x: 0x%08x\n", addr + i * 4, data);
+  }
+  return 0;
+}
 
 static struct {
   const char *name;
@@ -64,7 +116,9 @@ static struct {
   { "q", "Exit NEMU", cmd_q },
 
   /* TODO: Add more commands */
-
+  { "si", "Step into the next instruction", cmd_si },
+  {"info", "Display registers information", cmd_info_r},
+  {"x","Scan the memory",cmd_x_N_EXPR},
 };
 
 #define NR_CMD ARRLEN(cmd_table)
