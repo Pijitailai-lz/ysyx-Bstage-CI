@@ -41,11 +41,12 @@ static struct rule {
   {"\\(", '('},         // 左括号
   {"\\)", ')'},         // 右括号
   {"[0-9]+", TK_NUM},  //  匹配十进制整数（1个或多个数字）
+  {"==", TK_EQ},        // 等于运算符
   {"\\*", '*'},        // 乘号
   {"/", '/'},          // 除号
   {"\\+", '+'},         // 加号
   {"-", '-'},          // 减号
-  {"==", TK_EQ},        // 等于运算符
+  
 };
 
 #define NR_REGEX ARRLEN(rules)  // 正则规则的数量
@@ -111,14 +112,17 @@ static bool make_token(char *e) {
               printf("令牌数量超过上限\n");
               return false;
             }
+            
+            if(substr_len>31){
+              printf("字符串长度超过上限\n");
+              return false;
+            }
             tokens[nr_token].type = rules[i].token_type;
-             // 复制令牌字符串（最多31个字符，留1个给'\0'）
-            int copy_len = substr_len <= 31 ? substr_len : 31;
-            strncpy(tokens[nr_token].str, substr_start, copy_len);
-            tokens[nr_token].str[copy_len] = '\0';
+            strncpy(tokens[nr_token].str, substr_start,substr_len);
+            tokens[nr_token].str[substr_len] = '\0';
             nr_token++; 
-            break;
-
+          
+          break;
         }
 
         break;  // 匹配到一个规则后，跳出循环尝试下一个位置
