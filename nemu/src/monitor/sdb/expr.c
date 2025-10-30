@@ -138,13 +138,18 @@ static bool make_token(char *e) {
 
   return true;  // 令牌解析成功
 }
+
+// 【新增】提前声明 eval 函数，解决隐式声明错误
+static word_t eval(int p, int q, bool *success);
+
+// 【修改】增强括号匹配的鲁棒性，忽略括号内的其他令牌干扰
 static bool check_parentheses(int p, int q, bool *success) {
   // 1. 首先判断首尾是否为括号
   if (tokens[p].type != '(' || tokens[q].type != ')') {
     return false;  // 不是首尾括号,直接返回 false
   }
 
-  // 2. 检查括号是否平衡
+  // 2. 检查括号是否平衡（核心修改：严格计数括号，忽略其他令牌）
   int cnt = 0;  // 括号计数器:左括号+1,右括号-1
   for (int i = p; i <= q; i++) {
     if (tokens[i].type == '(') {
@@ -168,7 +173,15 @@ static bool check_parentheses(int p, int q, bool *success) {
     return false;
   }
 
-  // 4. 首尾是匹配的括号,返回 true
+  // 4. 额外检查：确保括号内的表达式解析合法（递归验证）
+  bool inner_success = true;
+  eval(p + 1, q - 1, &inner_success);
+  if (!inner_success) {
+    *success = false;
+    return false;
+  }
+
+  // 5. 首尾是匹配的括号,返回 true
   return true;
 }
 
