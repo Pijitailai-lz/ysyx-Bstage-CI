@@ -34,8 +34,7 @@ int main(int argc, char *argv[]) {
   init_monitor(argc, argv);
 #endif
 
-  /* Start engine. */
-  engine_start();
+
 
   // 【新添加：表达式测试代码开始 - 后续无需时直接注释此段】
   {
@@ -89,6 +88,8 @@ int main(int argc, char *argv[]) {
     }
   }
   // 【新添加：表达式测试代码结束】
-
+  /* Start engine. */
+  engine_start();
+  
   return is_exit_status_bad();
 }
