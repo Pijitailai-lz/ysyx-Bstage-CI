@@ -106,6 +106,22 @@ static int cmd_x_N_EXPR(char *args){
   return 0;
 }
 
+static int cmd_print_expr(char *args) {
+  if (args == NULL || args[0] == '\0') {
+    printf("用法: p/print <表达式>\n示例: p 1+2*3 或 print (4-5)/6\n");
+    return 0;
+  }
+
+  bool success;
+  word_t result = expr(args, &success);  // 调用你原有表达式求值函数
+
+  success ? 
+    printf("结果: 0x%08x (%u)\n", result, result) :  // 十六进制+十进制输出
+    printf("求值失败\n");
+
+  return 0;
+}
+
 static struct {
   const char *name;
   const char *description;
@@ -119,6 +135,7 @@ static struct {
   { "si", "Step into the next instruction", cmd_si },
   {"info", "Display registers information", cmd_info_r},
   {"x","Scan the memory",cmd_x_N_EXPR},
+  {"p","Evaluate expression",cmd_print_expr},
 };
 
 #define NR_CMD ARRLEN(cmd_table)
