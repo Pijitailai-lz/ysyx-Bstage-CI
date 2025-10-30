@@ -270,7 +270,7 @@ static word_t eval(int p, int q, bool *success) {
       }
       return left_val / right_val;  // 无符号除法（符合 NEMU 要求)
     case TK_EQ:
-      return (left_val == right_val) ? 1 : 0;  // 等于运算符返回 1（真)或 0（假)
+      return (left_val == right_val) ? 1 : 0;  // 等于运算符返回 1或 0
     default:
       printf("错误:未知运算符（类型 %d)\n", tokens[main_op].type);
       *success = false;
