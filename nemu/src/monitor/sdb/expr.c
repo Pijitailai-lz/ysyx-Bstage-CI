@@ -77,7 +77,7 @@ typedef struct token {
   char str[32];   // 令牌对应的字符串
 } Token;
 
-static Token tokens[32] __attribute__((used)) = {};  // 存储解析出的令牌
+static Token tokens[1024] __attribute__((used)) = {};  // 存储解析出的令牌
 static int nr_token __attribute__((used))  = 0;      // 令牌的数量
 
 static bool make_token(char *e) {
@@ -108,7 +108,7 @@ static bool make_token(char *e) {
         switch (rules[i].token_type) {
           case TK_NOTYPE: break; // 空格不需要记录
           default: 
-            if (nr_token >= 32) {
+            if (nr_token >= 1024) {
               printf("令牌数量超过上限\n");
               return false;
             }
