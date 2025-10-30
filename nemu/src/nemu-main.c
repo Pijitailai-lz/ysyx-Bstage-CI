@@ -34,12 +34,10 @@ int main(int argc, char *argv[]) {
   init_monitor(argc, argv);
 #endif
 
-
-
   // 【新添加：表达式测试代码开始 - 后续无需时直接注释此段】
   {
-    // 打开测试用例文件 input
-    FILE *fp = fopen("input", "r");
+    // 打开测试用例文件（使用绝对路径）
+    FILE *fp = fopen("/home/lz/ysyx-workbench/nemu/tools/gen-expr/build/input", "r");
     if (fp != NULL) {
       char line[1024 * 16];
       unsigned int line_num = 0;
@@ -88,6 +86,7 @@ int main(int argc, char *argv[]) {
     }
   }
   // 【新添加：表达式测试代码结束】
+
   /* Start engine. */
   engine_start();
   
