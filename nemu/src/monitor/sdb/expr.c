@@ -39,7 +39,7 @@ static struct rule {
   {" +", TK_NOTYPE},    // 空格（匹配一个或多个空格)
   {"\\(", '('},         // 左括号
   {"\\)", ')'},         // 右括号
-  {"0x[0-9a-fA-F]+", TK_HEX}, // 【调整顺序】十六进制数规则移到十进制前
+  {"0x[0-9a-fA-F]+", TK_HEX}, // 十六进制数规则（优先匹配）
   {"[0-9]+", TK_NUM},   // 十进制整数
   {"\\$[a-z0-9]+", TK_REG},   // 寄存器（$开头）
   {"==", TK_EQ},        // 等于运算符
@@ -315,7 +315,8 @@ static word_t eval(int p, int q, bool *success) {
       return (left_val != right_val) ? 1 : 0;
     case TK_AND:  // 逻辑与运算
       return (left_val != 0 && right_val != 0) ? 1 : 0;
-    case TK_DEREF:  // 指针解引用
+    case TK_DEREF:  // 指针解引用（使用NEMU原生内存访问机制）
+      // 直接调用vaddr_read，依赖其内部错误处理
       return vaddr_read(left_val, 4);  // 读取4字节无符号整数
     default:
       printf("错误:未知运算符（类型 %d)\n", tokens[main_op].type);
