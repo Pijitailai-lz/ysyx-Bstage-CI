@@ -13,7 +13,7 @@
 ***************************************************************************************/
 
 #include <isa.h>
-#include <memory/vaddr.h>  // 【新增】用于内存访问（指针解引用）
+#include <memory/vaddr.h>
 
 /* 我们使用 POSIX 正则表达式函数来处理正则表达式。
  * 输入 'man regex' 可以查看更多关于 POSIX 正则函数的信息。
@@ -24,11 +24,11 @@ enum {
   TK_NOTYPE = 256,  // 无类型（用于不需要处理的符号,如空格)
   TK_EQ,            // 等于（==)
   TK_NUM,           // 十进制整数
-  TK_HEX,           // 【新增】十六进制数（0x开头）
-  TK_REG,           // 【新增】寄存器（$开头）
-  TK_NEQ,           // 【新增】不等于（!=）
-  TK_AND,           // 【新增】逻辑与（&&）
-  TK_DEREF,         // 【新增】指针解引用（*）
+  TK_HEX,           // 十六进制数（0x开头）
+  TK_REG,           // 寄存器（$开头）
+  TK_NEQ,           // 不等于（!=）
+  TK_AND,           // 逻辑与（&&）
+  TK_DEREF,         // 指针解引用（*）
 };
 
 static struct rule {
@@ -39,11 +39,11 @@ static struct rule {
   {"\\(", '('},         // 左括号
   {"\\)", ')'},         // 右括号
   {"[0-9]+", TK_NUM},   // 十进制整数
-  {"0x[0-9a-fA-F]+", TK_HEX}, // 【新增】十六进制数
-  {"\\$[a-z0-9]+", TK_REG},   // 【新增】寄存器（$开头）
+  {"0x[0-9a-fA-F]+", TK_HEX}, // 新增：十六进制数
+  {"\\$[a-z0-9]+", TK_REG},   // 寄存器（$开头）
   {"==", TK_EQ},        // 等于运算符
-  {"!=", TK_NEQ},       // 【新增】不等于运算符
-  {"&&", TK_AND},       // 【新增】逻辑与运算符
+  {"!=", TK_NEQ},       // 不等于运算符
+  {"&&", TK_AND},       // 逻辑与运算符
   {"\\*", '*'},         // 乘号/指针解引用（后续区分）
   {"/", '/'},           // 除号
   {"\\+", '+'},         // 加号
@@ -135,7 +135,7 @@ static bool make_token(char *e) {
   return true;  // 令牌解析成功
 }
 
-// 【新增】提前声明 eval 函数，解决隐式声明错误
+// 提前声明 eval 函数，解决隐式声明错误
 static word_t eval(int p, int q, bool *success);
 
 // 增强括号匹配的鲁棒性，忽略括号内的其他令牌干扰
@@ -185,10 +185,10 @@ static bool check_parentheses(int p, int q, bool *success) {
 static int get_priority(int op_type) {
   switch (op_type) {
     case '+': case '-': return 1;  // 加减优先级最低
-    case '*': case TK_DEREF: return 2;  // 【修改】乘号和指针解引用优先级相同
+    case '*': case TK_DEREF: return 2;  // 乘号和指针解引用优先级相同
     case '/': return 2;  // 除号优先级
-    case TK_EQ: case TK_NEQ: return 0;  // 【新增】等于、不等于优先级
-    case TK_AND: return -1;  // 【新增】逻辑与优先级（低于比较运算）
+    case TK_EQ: case TK_NEQ: return 0;  // 等于、不等于优先级
+    case TK_AND: return -1;  // 逻辑与优先级（低于比较运算）
     default: return -1;      // 非运算符
   }
 }
@@ -217,7 +217,7 @@ static word_t eval(int p, int q, bool *success) {
         }
         return val;
       }
-      case TK_HEX: {  // 【新增】十六进制数字
+      case TK_HEX: {  // 十六进制数字
         char *endptr;
         word_t val = strtoul(tokens[p].str, &endptr, 16);
         if (*endptr != '\0') {
@@ -227,7 +227,7 @@ static word_t eval(int p, int q, bool *success) {
         }
         return val;
       }
-      case TK_REG: {  // 【新增】寄存器
+      case TK_REG: {  // 寄存器
         bool reg_success;
         word_t val = isa_reg_str2val(tokens[p].str + 1, &reg_success); // 跳过'$'
         if (!reg_success) {
@@ -310,11 +310,11 @@ static word_t eval(int p, int q, bool *success) {
       return left_val / right_val;
     case TK_EQ:
       return (left_val == right_val) ? 1 : 0;
-    case TK_NEQ:  // 【新增】不等于运算
+    case TK_NEQ:  // 不等于运算
       return (left_val != right_val) ? 1 : 0;
-    case TK_AND:  // 【新增】逻辑与运算
+    case TK_AND:  // 逻辑与运算
       return (left_val != 0 && right_val != 0) ? 1 : 0;
-    case TK_DEREF:  // 【新增】指针解引用
+    case TK_DEREF:  // 指针解引用
       return vaddr_read(left_val, 4);  // 读取4字节无符号整数
     default:
       printf("错误:未知运算符（类型 %d)\n", tokens[main_op].type);
