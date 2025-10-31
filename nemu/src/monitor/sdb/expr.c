@@ -252,8 +252,10 @@ static word_t eval(int p, int q, bool *success) {
   }
 
   // 4. 区分乘法和指针解引用（修改*的类型为TK_DEREF）
+  // 重点修复：确保表达式开头的*被识别为解引用
   for (int i = p; i <= q; i++) {
-    if (tokens[i].type == '*' && (i == 0 || (tokens[i-1].type != '*' && get_priority(tokens[i-1].type) < 2))) {
+    // 条件调整：i==p时，*必然是解引用（如*0x80000000）
+    if (tokens[i].type == '*' && (i == p || (tokens[i-1].type != '*' && get_priority(tokens[i-1].type) < 2))) {
       tokens[i].type = TK_DEREF;
     }
   }
@@ -287,14 +289,22 @@ static word_t eval(int p, int q, bool *success) {
     return 0;
   }
 
-  // 6. 递归计算左右子表达式
+  // 6. 针对指针解引用的特殊处理（单目运算符，只有右操作数）
+  if (tokens[main_op].type == TK_DEREF) {
+    // 指针解引用没有左操作数，只计算右表达式（地址）
+    word_t addr = eval(main_op + 1, q, success);
+    if (!*success) return 0;
+    return vaddr_read(addr, 4);  // 读取4字节内存
+  }
+
+  // 7. 其他运算符（双目运算符）：计算左右子表达式
   word_t left_val = eval(p, main_op - 1, success);
   if (!*success) return 0;
 
   word_t right_val = eval(main_op + 1, q, success);
   if (!*success) return 0;
 
-  // 7. 根据主运算符计算结果
+  // 8. 根据主运算符计算结果
   switch (tokens[main_op].type) {
     case '+':
       return left_val + right_val;
@@ -315,9 +325,6 @@ static word_t eval(int p, int q, bool *success) {
       return (left_val != right_val) ? 1 : 0;
     case TK_AND:  // 逻辑与运算
       return (left_val != 0 && right_val != 0) ? 1 : 0;
-    case TK_DEREF:  // 指针解引用（使用NEMU原生内存访问机制）
-      // 直接调用vaddr_read，依赖其内部错误处理
-      return vaddr_read(left_val, 4);  // 读取4字节无符号整数
     default:
       printf("错误:未知运算符（类型 %d)\n", tokens[main_op].type);
       *success = false;
@@ -334,3 +341,4 @@ word_t expr(char *e, bool *success) {
 
   return eval(0, nr_token - 1, success);
 }
+    
