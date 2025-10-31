@@ -13,6 +13,7 @@
 ***************************************************************************************/
 
 #include <isa.h>
+#include <memory/vaddr.h>  // 【新增】用于内存访问（指针解引用）
 
 /* 我们使用 POSIX 正则表达式函数来处理正则表达式。
  * 输入 'man regex' 可以查看更多关于 POSIX 正则函数的信息。
@@ -22,31 +23,31 @@
 enum {
   TK_NOTYPE = 256,  // 无类型（用于不需要处理的符号,如空格)
   TK_EQ,            // 等于（==)
-  TK_NUM,           // 表示十进制整数
-
-  /*  TODO: 添加更多的令牌类型 */
-
+  TK_NUM,           // 十进制整数
+  TK_HEX,           // 【新增】十六进制数（0x开头）
+  TK_REG,           // 【新增】寄存器（$开头）
+  TK_NEQ,           // 【新增】不等于（!=）
+  TK_AND,           // 【新增】逻辑与（&&）
+  TK_DEREF,         // 【新增】指针解引用（*）
 };
 
 static struct rule {
   const char *regex;    // 正则表达式
   int token_type;       // 匹配到的令牌类型
 } rules[] = {
-
-  /*  TODO: 添加更多规则。
-   *  注意不同规则的优先级顺序。
-   */
-
   {" +", TK_NOTYPE},    // 空格（匹配一个或多个空格)
   {"\\(", '('},         // 左括号
   {"\\)", ')'},         // 右括号
-  {"[0-9]+", TK_NUM},  //  匹配十进制整数（1个或多个数字)
+  {"[0-9]+", TK_NUM},   // 十进制整数
+  {"0x[0-9a-fA-F]+", TK_HEX}, // 【新增】十六进制数
+  {"\\$[a-z0-9]+", TK_REG},   // 【新增】寄存器（$开头）
   {"==", TK_EQ},        // 等于运算符
-  {"\\*", '*'},        // 乘号
-  {"/", '/'},          // 除号
+  {"!=", TK_NEQ},       // 【新增】不等于运算符
+  {"&&", TK_AND},       // 【新增】逻辑与运算符
+  {"\\*", '*'},         // 乘号/指针解引用（后续区分）
+  {"/", '/'},           // 除号
   {"\\+", '+'},         // 加号
-  {"-", '-'},          // 减号
-  
+  {"-", '-'},           // 减号
 };
 
 #define NR_REGEX ARRLEN(rules)  // 正则规则的数量
@@ -100,11 +101,6 @@ static bool make_token(char *e) {
 
         position += substr_len;  // 移动位置到匹配子串的末尾
 
-        /*  TODO: 现在识别到了一个新令牌,类型是 rules[i].token_type。
-         *  添加代码将令牌记录到 tokens 数组中。
-         *  对于某些类型的令牌,可能需要执行额外操作。
-         */
-
         switch (rules[i].token_type) {
           case TK_NOTYPE: break; // 空格不需要记录
           default: 
@@ -142,14 +138,14 @@ static bool make_token(char *e) {
 // 【新增】提前声明 eval 函数，解决隐式声明错误
 static word_t eval(int p, int q, bool *success);
 
-// 【修改】增强括号匹配的鲁棒性，忽略括号内的其他令牌干扰
+// 增强括号匹配的鲁棒性，忽略括号内的其他令牌干扰
 static bool check_parentheses(int p, int q, bool *success) {
   // 1. 首先判断首尾是否为括号
   if (tokens[p].type != '(' || tokens[q].type != ')') {
     return false;  // 不是首尾括号,直接返回 false
   }
 
-  // 2. 检查括号是否平衡（核心修改：严格计数括号，忽略其他令牌）
+  // 2. 检查括号是否平衡（严格计数括号，忽略其他令牌）
   int cnt = 0;  // 括号计数器:左括号+1,右括号-1
   for (int i = p; i <= q; i++) {
     if (tokens[i].type == '(') {
@@ -189,9 +185,11 @@ static bool check_parentheses(int p, int q, bool *success) {
 static int get_priority(int op_type) {
   switch (op_type) {
     case '+': case '-': return 1;  // 加减优先级最低
-    case '*': case '/': return 2;  // 乘除优先级更高
-    case TK_EQ: return 0;          // 等于运算符优先级最低（可选,若需要支持)
-    default: return -1;            // 非运算符
+    case '*': case TK_DEREF: return 2;  // 【修改】乘号和指针解引用优先级相同
+    case '/': return 2;  // 除号优先级
+    case TK_EQ: case TK_NEQ: return 0;  // 【新增】等于、不等于优先级
+    case TK_AND: return -1;  // 【新增】逻辑与优先级（低于比较运算）
+    default: return -1;      // 非运算符
   }
 }
 
@@ -206,23 +204,44 @@ static word_t eval(int p, int q, bool *success) {
     return 0;
   }
 
-  // 2. 基础情况:单个令牌（必须是数字)
+  // 2. 基础情况:单个令牌（数字、寄存器、十六进制数）
   if (p == q) {
-    if (tokens[p].type != TK_NUM) {
-      printf("错误:单个令牌不是数字（%s)\n", tokens[p].str);
-      *success = false;
-      return 0;
+    switch (tokens[p].type) {
+      case TK_NUM: {  // 十进制数字
+        char *endptr;
+        word_t val = strtoul(tokens[p].str, &endptr, 10);
+        if (*endptr != '\0') {
+          printf("错误:数字转换失败（%s 包含非数字字符)\n", tokens[p].str);
+          *success = false;
+          return 0;
+        }
+        return val;
+      }
+      case TK_HEX: {  // 【新增】十六进制数字
+        char *endptr;
+        word_t val = strtoul(tokens[p].str, &endptr, 16);
+        if (*endptr != '\0') {
+          printf("错误:十六进制转换失败（%s 包含非法字符)\n", tokens[p].str);
+          *success = false;
+          return 0;
+        }
+        return val;
+      }
+      case TK_REG: {  // 【新增】寄存器
+        bool reg_success;
+        word_t val = isa_reg_str2val(tokens[p].str + 1, &reg_success); // 跳过'$'
+        if (!reg_success) {
+          printf("错误:寄存器 %s 不存在\n", tokens[p].str);
+          *success = false;
+          return 0;
+        }
+        return val;
+      }
+      default:
+        printf("错误:单个令牌类型非法（%d)\n", tokens[p].type);
+        *success = false;
+        return 0;
     }
-    // 将字符串转换为 word_t 类型（NEMU 中的无符号整数)
-    char *endptr;
-    word_t val = strtoul(tokens[p].str, &endptr, 10);
-    // 检查转换是否成功（避免非数字字符)
-    if (*endptr != '\0') {
-      printf("错误:数字转换失败（%s 包含非数字字符)\n", tokens[p].str);
-      *success = false;
-      return 0;
-    }
-    return val;
   }
 
   // 3. 括号处理:若被匹配的括号包围,递归计算内部
@@ -231,7 +250,14 @@ static word_t eval(int p, int q, bool *success) {
     return eval(p + 1, q - 1, success);
   }
 
-  // 4. 查找主运算符（优先级最低、最右边的运算符)
+  // 4. 区分乘法和指针解引用（修改*的类型为TK_DEREF）
+  for (int i = p; i <= q; i++) {
+    if (tokens[i].type == '*' && (i == 0 || (tokens[i-1].type != '*' && get_priority(tokens[i-1].type) < 2))) {
+      tokens[i].type = TK_DEREF;
+    }
+  }
+
+  // 5. 查找主运算符（优先级最低、最右边的运算符)
   int main_op = -1;          // 主运算符的索引
   int min_priority = 3;      // 初始优先级（高于所有运算符)
   int cnt = 0;               // 括号计数器:忽略括号内的运算符
@@ -260,14 +286,14 @@ static word_t eval(int p, int q, bool *success) {
     return 0;
   }
 
-  // 5. 递归计算左右子表达式
+  // 6. 递归计算左右子表达式
   word_t left_val = eval(p, main_op - 1, success);
   if (!*success) return 0;
 
   word_t right_val = eval(main_op + 1, q, success);
   if (!*success) return 0;
 
-  // 6. 根据主运算符计算结果
+  // 7. 根据主运算符计算结果
   switch (tokens[main_op].type) {
     case '+':
       return left_val + right_val;
@@ -281,9 +307,15 @@ static word_t eval(int p, int q, bool *success) {
         *success = false;
         return 0;
       }
-      return left_val / right_val;  // 无符号除法（符合 NEMU 要求)
+      return left_val / right_val;
     case TK_EQ:
-      return (left_val == right_val) ? 1 : 0;  // 等于运算符返回 1或 0
+      return (left_val == right_val) ? 1 : 0;
+    case TK_NEQ:  // 【新增】不等于运算
+      return (left_val != right_val) ? 1 : 0;
+    case TK_AND:  // 【新增】逻辑与运算
+      return (left_val != 0 && right_val != 0) ? 1 : 0;
+    case TK_DEREF:  // 【新增】指针解引用
+      return vaddr_read(left_val, 4);  // 读取4字节无符号整数
     default:
       printf("错误:未知运算符（类型 %d)\n", tokens[main_op].type);
       *success = false;

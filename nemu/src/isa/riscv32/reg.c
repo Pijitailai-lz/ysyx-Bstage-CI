@@ -31,5 +31,16 @@ void isa_reg_display() {
 }
 
 word_t isa_reg_str2val(const char *s, bool *success) {
+  *success = false;
+  for (int i = 0; i < 32; i++) {
+    if (strcmp(s, regs[i] + 1) == 0) {  // 跳过'$'比较寄存器名
+      *success = true;
+      return cpu.gpr[i];
+    }
+  }
+  if (strcmp(s, "pc") == 0) {
+    *success = true;
+    return cpu.pc;
+  }
   return 0;
 }

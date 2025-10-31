@@ -57,9 +57,6 @@ static void gen_space() {
   }
 }
 
-// 生成随机运算符（增加对除法的额外限制）
-
-
 // 递归生成表达式（强化除零防护）
 static void gen_expr(int depth) {
   if (depth >= MAX_DEPTH) {
