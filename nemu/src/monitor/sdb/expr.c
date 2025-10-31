@@ -186,7 +186,8 @@ static bool check_parentheses(int p, int q, bool *success) {
 static int get_priority(int op_type) {
   switch (op_type) {
     case '+': case '-': return 1;  // 加减优先级最低
-    case '*': case TK_DEREF: return 2;  // 乘号和指针解引用优先级相同
+    case '*': return 2;  // 乘号优先级
+    case TK_DEREF: return 3;  // 指针解引用优先级更高（确保先处理解引用）
     case '/': return 2;  // 除号优先级
     case TK_EQ: case TK_NEQ: return 0;  // 等于、不等于优先级
     case TK_AND: return -1;  // 逻辑与优先级（低于比较运算）
@@ -252,11 +253,13 @@ static word_t eval(int p, int q, bool *success) {
   }
 
   // 4. 区分乘法和指针解引用（修改*的类型为TK_DEREF）
-  // 重点修复：确保所有*在合法位置被识别为解引用
+  // 重点修复：只有*后面紧跟地址表达式时，才视为指针解引用
   for (int i = p; i <= q; i++) {
-    // 条件1：i是表达式开头，或前一个令牌不是*且优先级低于2
-    if (tokens[i].type == '*' && (i == p || (tokens[i-1].type != '*' && get_priority(tokens[i-1].type) < 2))) {
-      tokens[i].type = TK_DEREF;
+    if (tokens[i].type == '*') {
+      // 条件：*后面存在令牌，且下一个令牌是地址类（HEX/NUM/REG或括号内的地址）
+      if (i + 1 <= q && (tokens[i+1].type == TK_HEX || tokens[i+1].type == TK_NUM || tokens[i+1].type == TK_REG || tokens[i+1].type == '(')) {
+        tokens[i].type = TK_DEREF;
+      }
     }
   }
 
