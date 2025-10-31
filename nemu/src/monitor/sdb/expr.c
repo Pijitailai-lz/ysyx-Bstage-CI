@@ -128,7 +128,7 @@ static bool make_token(char *e) {
 
     // 如果所有规则都不匹配,说明表达式有错误
     if (i == NR_REGEX) {
-      printf("在位置 %d 处没有匹配的规则\n%s\n%*.s^\n", position, e, position, "");
+      printf("在位置 %d 处没有匹配的规则\n%s\n%.*s^\n", position, e, position, "");
       return false;
     }
   }
@@ -186,10 +186,10 @@ static bool check_parentheses(int p, int q, bool *success) {
 static int get_priority(int op_type) {
   switch (op_type) {
     case '+': case '-': return 1;  // 加减优先级最低
-    case TK_DEREF: return 2;  // 指针解引用优先级
-    case '*': case '/': return 3;  // 乘除优先级更高
+    case TK_DEREF: return 2;  // 指针解引用优先级（单目）
+    case '*': case '/': return 3;  // 乘除优先级（双目，高于解引用）
     case TK_EQ: case TK_NEQ: return 0;  // 等于、不等于优先级
-    case TK_AND: return -1;  // 逻辑与优先级（低于比较运算）
+    case TK_AND: return 0;  // 逻辑与优先级调整为 0（与 ==、!= 同级）
     default: return -1;      // 非运算符
   }
 }
@@ -252,12 +252,12 @@ static word_t eval(int p, int q, bool *success) {
   }
 
   // 4. 区分乘法和指针解引用（修改*的类型为TK_DEREF）
-  // 重点修复：只有*前面无操作数（或为非地址类操作数）时，才视为指针解引用
+  // 重点修复：排除前一个令牌是右括号的情况（避免括号+乘法被误判为解引用）
   for (int i = p; i <= q; i++) {
     if (tokens[i].type == '*') {
-      // 条件1：*是表达式开头，或前一个令牌不是地址类（HEX/NUM/REG）
+      // 条件1：*是表达式开头，或前一个令牌不是地址类（HEX/NUM/REG/右括号）
       bool is_deref = (i == p) || 
-                      (tokens[i-1].type != TK_HEX && tokens[i-1].type != TK_NUM && tokens[i-1].type != TK_REG);
+                      (tokens[i-1].type != TK_HEX && tokens[i-1].type != TK_NUM && tokens[i-1].type != TK_REG && tokens[i-1].type != ')');
       // 条件2：*后面存在地址类令牌（HEX/NUM/REG或括号）
       is_deref = is_deref && (i + 1 <= q && (tokens[i+1].type == TK_HEX || tokens[i+1].type == TK_NUM || tokens[i+1].type == TK_REG || tokens[i+1].type == '('));
       if (is_deref) {
@@ -268,7 +268,7 @@ static word_t eval(int p, int q, bool *success) {
 
   // 5. 查找主运算符（优先级最低、最右边的运算符)
   int main_op = -1;          // 主运算符的索引
-  int min_priority = 3;      // 初始优先级（高于所有运算符)
+  int min_priority = 4;      // 初始优先级（高于所有运算符，原3改为4适配乘法优先级3）
   int cnt = 0;               // 括号计数器:忽略括号内的运算符
 
   for (int i = p; i <= q; i++) {
