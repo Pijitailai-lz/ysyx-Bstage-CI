@@ -252,9 +252,9 @@ static word_t eval(int p, int q, bool *success) {
   }
 
   // 4. 区分乘法和指针解引用（修改*的类型为TK_DEREF）
-  // 重点修复：确保表达式开头的*被识别为解引用
+  // 重点修复：确保所有*在合法位置被识别为解引用
   for (int i = p; i <= q; i++) {
-    // 条件调整：i==p时，*必然是解引用（如*0x80000000）
+    // 条件1：i是表达式开头，或前一个令牌不是*且优先级低于2
     if (tokens[i].type == '*' && (i == p || (tokens[i-1].type != '*' && get_priority(tokens[i-1].type) < 2))) {
       tokens[i].type = TK_DEREF;
     }
@@ -341,4 +341,3 @@ word_t expr(char *e, bool *success) {
 
   return eval(0, nr_token - 1, success);
 }
-    
