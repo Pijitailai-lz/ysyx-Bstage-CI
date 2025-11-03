@@ -42,7 +42,7 @@ int main(int argc, char *argv[]) {
   init_monitor(argc, argv);
 #endif
 
-  {
+  /*{
     FILE *fp = fopen("/home/lz/ysyx-workbench/nemu/tools/gen-expr/build/input", "r");
     if (fp != NULL) {
       char line[1024 * 16];
@@ -130,7 +130,7 @@ int main(int argc, char *argv[]) {
     } else {
       printf("警告：未找到 input 测试文件，跳过表达式测试\n");
     }
-  }
+  }*/
 
   /* Start engine. */
   engine_start();
