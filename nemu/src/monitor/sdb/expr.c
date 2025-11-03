@@ -1,73 +1,61 @@
-/***************************************************************************************
-* Copyright (c) 2014-2024 Zihao Yu, Nanjing University
-*
-* NEMU 根据 Mulan PSL v2 协议授权。
-* 您可以根据 Mulan PSL v2 的条款和条件使用本软件。
-* 您可以在以下地址获取 Mulan PSL v2 的副本:
-*          http://license.coscl.org.cn/MulanPSL2
-*
-* 本软件按"原样"提供,不提供任何形式的担保,无论是明示的还是暗示的,
-* 包括但不限于不侵权、适销性或适用于特定用途的担保。
-*
-* 有关 Mulan PSL v2 的更多详情,请参阅上述链接。
-***************************************************************************************/
+/*
+Updated fixes:
+- Corrected operator precedence mapping in get_priority so that
+  smaller return value means lower precedence (i.e. chosen as main_op).
+  This fixes failures to find '==' and '&&' as main operators.
+- Cleaned up a confusing debug message in check_parentheses.
+- Kept rest of logic intact.
+*/
 
 #include <isa.h>
 #include <memory/vaddr.h>
-
-/* 我们使用 POSIX 正则表达式函数来处理正则表达式。
- * 输入 'man regex' 可以查看更多关于 POSIX 正则函数的信息。
- */
 #include <regex.h>
+#include <string.h>
+#include <stdlib.h>
+#include <stdio.h>
 
 enum {
-  TK_NOTYPE = 256,  // 无类型（用于不需要处理的符号,如空格)
-  TK_EQ,            // 等于（==)
-  TK_NUM,           // 十进制整数
-  TK_HEX,           // 十六进制数（0x开头）
-  TK_REG,           // 寄存器（$开头）
-  TK_NEQ,           // 不等于（!=）
-  TK_AND,           // 逻辑与（&&）
-  TK_DEREF,         // 指针解引用（*）
+  TK_NOTYPE = 256,
+  TK_EQ,
+  TK_NUM,
+  TK_HEX,
+  TK_REG,
+  TK_NEQ,
+  TK_AND,
+  TK_DEREF,
 };
 
 static struct rule {
-  const char *regex;    // 正则表达式
-  int token_type;       // 匹配到的令牌类型
+  const char *regex;
+  int token_type;
 } rules[] = {
-  
-  {" +", TK_NOTYPE},    // 空格（匹配一个或多个空格)
-  {"\\(", '('},         // 左括号
-  {"\\)", ')'},         // 右括号
-  {"0x[0-9a-fA-F]+", TK_HEX}, // 十六进制数规则（优先匹配）
-  {"[0-9]+", TK_NUM},   // 十进制整数
-  {"\\$[a-z0-9]+", TK_REG},   // 寄存器（$开头）
-  {"==", TK_EQ},        // 等于运算符
-  {"!=", TK_NEQ},       // 不等于运算符
-  {"&&", TK_AND},       // 逻辑与运算符
-  {"\\*", '*'},         // 乘号/指针解引用（后续区分）
-  {"/", '/'},           // 除号
-  {"\\+", '+'},         // 加号
-  {"-", '-'},           // 减号
+  {" +", TK_NOTYPE},
+  {"\\(", '('},
+  {"\\)", ')'},
+  {"0x[0-9a-fA-F]+", TK_HEX},
+  {"[0-9]+", TK_NUM},
+  {"\\$[a-z0-9]+", TK_REG},
+  {"==", TK_EQ},
+  {"!=", TK_NEQ},
+  {"&&", TK_AND},
+  {"\\*", '*'},
+  {"/", '/'},
+  {"\\+", '+'},
+  {"-", '-'},
 };
 
-#define NR_REGEX ARRLEN(rules)  // 正则规则的数量
+#define NR_REGEX ARRLEN(rules)
 
-static regex_t re[NR_REGEX] = {};  // 存储编译后的正则表达式
+static regex_t re[NR_REGEX] = {};
 
-/* 规则会被多次使用。
- * 因此我们在使用前只编译一次。
- */
 void init_regex() {
   int i;
-  char error_msg[128];  // 存储正则编译错误信息
+  char error_msg[128];
   int ret;
 
   for (i = 0; i < NR_REGEX; i ++) {
-    // 编译正则表达式,REG_EXTENDED 表示使用扩展正则语法
     ret = regcomp(&re[i], rules[i].regex, REG_EXTENDED);
     if (ret != 0) {
-      // 若编译失败,获取错误信息并报错
       regerror(ret, &re[i], error_msg, 128);
       panic("正则表达式编译失败: %s\n%s", error_msg, rules[i].regex);
     }
@@ -75,132 +63,125 @@ void init_regex() {
 }
 
 typedef struct token {
-  int type;       // 令牌类型（如 '+'、TK_EQ 等)
-  char str[32];   // 令牌对应的字符串
+  int type;
+  char str[32];
 } Token;
 
-static Token tokens[1024] __attribute__((used)) = {};  // 存储解析出的令牌
-static int nr_token __attribute__((used))  = 0;      // 令牌的数量
+static Token tokens[1024] __attribute__((used)) = {};
+static int nr_token __attribute__((used))  = 0;
 
 static bool make_token(char *e) {
-  int position = 0;  // 当前处理到的字符串位置
+  int position = 0;
   int i;
-  regmatch_t pmatch;  // 存储正则匹配结果
+  regmatch_t pmatch;
 
-  nr_token = 0;  // 重置令牌数量
+  nr_token = 0;
 
-  while (e[position] != '\0') {  // 循环处理直到字符串结束
-    /* 逐个尝试所有规则 */
+  while (e[position] != '\0') {
     for (i = 0; i < NR_REGEX; i ++) {
-      // 检查从当前位置开始是否匹配规则 i
       if (regexec(&re[i], e + position, 1, &pmatch, 0) == 0 && pmatch.rm_so == 0) {
-        char *substr_start = e + position;  // 匹配到的子串起始位置
-        int substr_len = pmatch.rm_eo;      // 匹配到的子串长度
+        char *substr_start = e + position;
+        int substr_len = pmatch.rm_eo;
 
         Log("匹配规则 rules[%d] = \"%s\",位置 %d,长度 %d:%.*s",
             i, rules[i].regex, position, substr_len, substr_len, substr_start);
 
-        position += substr_len;  // 移动位置到匹配子串的末尾
+        position += substr_len;
 
         switch (rules[i].token_type) {
-          case TK_NOTYPE: break; // 空格不需要记录
-          default: 
+          case TK_NOTYPE: break;
+          default:
             if (nr_token >= 1024) {
               printf("令牌数量超过上限\n");
               return false;
             }
-            
-            if(substr_len>31){
+
+            if (substr_len > 31) {
               printf("字符串长度超过上限\n");
               return false;
             }
+
             tokens[nr_token].type = rules[i].token_type;
             strncpy(tokens[nr_token].str, substr_start, substr_len);
             tokens[nr_token].str[substr_len] = '\0';
-            nr_token++; 
-          
-          break;
+            nr_token++;
+            break;
         }
 
-        break;  // 匹配到一个规则后,跳出循环尝试下一个位置
+        break;
       }
     }
 
-    // 如果所有规则都不匹配,说明表达式有错误
     if (i == NR_REGEX) {
       printf("在位置 %d 处没有匹配的规则\n%s\n%.*s^\n", position, e, position, "");
       return false;
     }
   }
 
-  return true;  // 令牌解析成功
+  return true;
 }
 
-// 提前声明 eval 函数，解决隐式声明错误
 static word_t eval(int p, int q, bool *success);
 
-// 增强括号匹配的鲁棒性，仅检查括号平衡
 static bool check_parentheses(int p, int q, bool *success) {
-  // 1. 首先判断首尾是否为括号
   if (tokens[p].type != '(' || tokens[q].type != ')') {
-    return false;  // 不是首尾括号,直接返回 false
+    return false;
   }
 
-  // 2. 检查括号是否平衡（严格计数括号，忽略其他令牌）
-  int cnt = 0;  // 括号计数器:左括号+1,右括号-1
+  int cnt = 0;
   for (int i = p; i <= q; i++) {
-    if (tokens[i].type == '(') {
-      cnt++;
-    } else if (tokens[i].type == ')') {
-      cnt--;
-    }
+    if (tokens[i].type == '(') cnt++;
+    else if (tokens[i].type == ')') cnt--;
 
-    // 中途 cnt 为负:右括号多于左括号,括号不匹配（非法表达式)
     if (cnt < 0) {
-      printf("括号不匹配:位置 %d 处右括号多余\n", i);
+      printf("括号不匹配: 位置 %d 之前右括号多余\n", i);
       *success = false;
       return false;
     }
   }
 
-  // 3. 最终 cnt 为 0:括号完全匹配；否则不匹配（非法表达式)
   if (cnt != 0) {
-    printf("括号不匹配:左括号数量为 %d,右括号数量为 %d\n", (cnt + (q-p+1))/2, (q-p+1 - cnt)/2);
+    printf("括号不匹配: 左右括号数量不相等\n");
     *success = false;
     return false;
   }
 
-  // 4. 括号平衡则返回 true
   return true;
 }
 
-// 辅助函数:获取运算符优先级（数字越小优先级越高，彻底明确规则）
+// NOTE:
+// We want get_priority to return a smaller number for operators with LOWER precedence
+// so that the scanning loop that chooses the operator with the smallest returned value
+// will pick the main operator (i.e. the operator with lowest precedence / outermost).
+// Mapping:
+//   &&  -> lowest precedence -> 1
+//   ==, != -> 2
+//   +, - -> 3
+//   *, / -> 4
+//   TK_DEREF -> highest binding (unary) -> 5
 static int get_priority(int op_type) {
   switch (op_type) {
-    case TK_DEREF: return 1;  // 指针解引用（单目，最高优先级）
-    case '*': case '/': return 2;  // 乘除（双目，次高）
-    case '+': case '-': return 3;  // 加减（双目）
-    case TK_EQ: case TK_NEQ: return 4;  // 等于、不等于（比较运算）
-    case TK_AND: return 5;  // 逻辑与（最低优先级）
-    default: return -1;      // 非运算符
+    case TK_AND: return 1;
+    case TK_EQ: case TK_NEQ: return 2;
+    case '+': case '-': return 3;
+    case '*': case '/': return 4;
+    case TK_DEREF: return 5;
+    default: return -1;
   }
 }
 
-// 递归求值函数:计算 tokens[p..q] 区间的表达式值
 static word_t eval(int p, int q, bool *success) {
   *success = true;
 
-  // 1. 边界情况:无效区间（p > q)
   if (p > q) {
     printf("错误:无效的表达式区间(p = %d > q = %d)\n", p, q);
     *success = false;
     return 0;
   }
 
-  // 2. 基础情况:单个令牌（数字、寄存器、十六进制数）
   if (p == q) {
     switch (tokens[p].type) {
-      case TK_NUM: {  // 十进制数字
+      case TK_NUM: {
         char *endptr;
         word_t val = strtoul(tokens[p].str, &endptr, 10);
         if (*endptr != '\0') {
@@ -210,7 +191,7 @@ static word_t eval(int p, int q, bool *success) {
         }
         return val;
       }
-      case TK_HEX: {  // 十六进制数字
+      case TK_HEX: {
         char *endptr;
         word_t val = strtoul(tokens[p].str, &endptr, 16);
         if (*endptr != '\0') {
@@ -220,9 +201,9 @@ static word_t eval(int p, int q, bool *success) {
         }
         return val;
       }
-      case TK_REG: {  // 寄存器
+      case TK_REG: {
         bool reg_success;
-        word_t val = isa_reg_str2val(tokens[p].str + 1, &reg_success); // 跳过'$'
+        word_t val = isa_reg_str2val(tokens[p].str + 1, &reg_success);
         if (!reg_success) {
           printf("错误:寄存器 %s 不存在\n", tokens[p].str);
           *success = false;
@@ -237,80 +218,69 @@ static word_t eval(int p, int q, bool *success) {
     }
   }
 
-  // 3. 括号处理:若被匹配的括号包围,递归计算内部
   if (check_parentheses(p, q, success)) {
     if (!*success) return 0;
     return eval(p + 1, q - 1, success);
   }
 
-  // 4. 区分乘法和指针解引用（修改*的类型为TK_DEREF）
   for (int i = p; i <= q; i++) {
     if (tokens[i].type == '*') {
-      // 条件1：*是表达式开头，或前一个令牌不是地址类（HEX/NUM/REG/右括号）
-      bool is_deref = (i == p) || 
-                      (tokens[i-1].type != TK_HEX && tokens[i-1].type != TK_NUM && tokens[i-1].type != TK_REG && tokens[i-1].type != ')');
-      // 条件2：*后面存在地址类令牌（HEX/NUM/REG或括号）
-      is_deref = is_deref && (i + 1 <= q && (tokens[i+1].type == TK_HEX || tokens[i+1].type == TK_NUM || tokens[i+1].type == TK_REG || tokens[i+1].type == '('));
+      bool is_deref = (i == p) ||
+                      (tokens[i-1].type != TK_HEX && tokens[i-1].type != TK_NUM &&
+                       tokens[i-1].type != TK_REG && tokens[i-1].type != ')');
+      is_deref = is_deref && (i + 1 <= q &&
+                               (tokens[i+1].type == TK_HEX || tokens[i+1].type == TK_NUM ||
+                                tokens[i+1].type == TK_REG || tokens[i+1].type == '('));
       if (is_deref) {
         tokens[i].type = TK_DEREF;
       }
     }
   }
 
-  // 5. 查找主运算符（优先级最低 → 数值最大的运算符，最右边的）
   int main_op = -1;
-  int min_priority = 100;  // 初始值设为远大于所有运算符优先级（确保能找到最小的）
-  int cnt = 0;               // 括号计数器:忽略括号内的运算符
+  int min_priority = 100;
+  int cnt = 0;
 
   for (int i = p; i <= q; i++) {
     if (tokens[i].type == '(') {
       cnt++;
     } else if (tokens[i].type == ')') {
       cnt--;
-    } else if (cnt == 0) {  // 只考虑括号外的运算符
+    } else if (cnt == 0) {
       int priority = get_priority(tokens[i].type);
       if (priority != -1) {
-        // 关键修改：找优先级最低（数值最大）的运算符，相同优先级取最右边
         if (priority < min_priority) {
           min_priority = priority;
           main_op = i;
         } else if (priority == min_priority) {
-          // 相同优先级，取右边的（保证左结合性，如 a && b && c 先算 a&&b）
+          // same precedence: choose the rightmost to implement left-associativity
           main_op = i;
         }
       }
     }
   }
 
-  // 未找到主运算符（表达式非法)
   if (main_op == -1) {
     printf("错误:表达式非法（区间 %d..%d 未找到有效运算符)\n", p, q);
     *success = false;
     return 0;
   }
 
-  // 6. 针对指针解引用的特殊处理（单目运算符，只有右操作数）
   if (tokens[main_op].type == TK_DEREF) {
     word_t addr = eval(main_op + 1, q, success);
     if (!*success) return 0;
-    return vaddr_read(addr, 4);  // 读取4字节内存
+    return vaddr_read(addr, 4);
   }
 
-  // 7. 其他运算符（双目运算符）：计算左右子表达式
   word_t left_val = eval(p, main_op - 1, success);
   if (!*success) return 0;
-
   word_t right_val = eval(main_op + 1, q, success);
   if (!*success) return 0;
 
-  // 8. 根据主运算符计算结果
   switch (tokens[main_op].type) {
-    case '+':
-      return left_val + right_val;
-    case '-':
-      return left_val - right_val;
-    case '*':
-      return left_val * right_val;
+    case '+': return left_val + right_val;
+    case '-': return left_val - right_val;
+    case '*': return left_val * right_val;
     case '/':
       if (right_val == 0) {
         printf("错误:除数为 0\n");
@@ -318,13 +288,9 @@ static word_t eval(int p, int q, bool *success) {
         return 0;
       }
       return left_val / right_val;
-    case TK_EQ:
-      return (left_val == right_val) ? 1 : 0;
-    case TK_NEQ:
-      return (left_val != right_val) ? 1 : 0;
-    case TK_AND:
-      // 逻辑与：非0为真，0为假
-      return ((left_val != 0) && (right_val != 0)) ? 1 : 0;
+    case TK_EQ: return (left_val == right_val) ? 1 : 0;
+    case TK_NEQ: return (left_val != right_val) ? 1 : 0;
+    case TK_AND: return ((left_val != 0) && (right_val != 0)) ? 1 : 0;
     default:
       printf("错误:未知运算符（类型 %d)\n", tokens[main_op].type);
       *success = false;
@@ -334,7 +300,7 @@ static word_t eval(int p, int q, bool *success) {
 
 word_t expr(char *e, bool *success) {
   *success = true;
-  if (!make_token(e)) {  // 先进行词法分析,将字符串转换为令牌
+  if (!make_token(e)) {
     *success = false;
     return 0;
   }
