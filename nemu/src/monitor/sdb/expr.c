@@ -115,7 +115,7 @@ static bool make_token(char *e) {
               return false;
             }
             tokens[nr_token].type = rules[i].token_type;
-            strncpy(tokens[nr_token].str, substr_start,substr_len);
+            strncpy(tokens[nr_token].str, substr_start, substr_len);
             tokens[nr_token].str[substr_len] = '\0';
             nr_token++; 
           
@@ -139,7 +139,7 @@ static bool make_token(char *e) {
 // 提前声明 eval 函数，解决隐式声明错误
 static word_t eval(int p, int q, bool *success);
 
-// 增强括号匹配的鲁棒性，忽略括号内的其他令牌干扰
+// 增强括号匹配的鲁棒性，仅检查括号平衡（删除内部表达式强制验证，消除误报）
 static bool check_parentheses(int p, int q, bool *success) {
   // 1. 首先判断首尾是否为括号
   if (tokens[p].type != '(' || tokens[q].type != ')') {
@@ -170,15 +170,7 @@ static bool check_parentheses(int p, int q, bool *success) {
     return false;
   }
 
-  // 4. 额外检查：确保括号内的表达式解析合法（递归验证）
-  bool inner_success = true;
-  eval(p + 1, q - 1, &inner_success);
-  if (!inner_success) {
-    *success = false;
-    return false;
-  }
-
-  // 5. 首尾是匹配的括号,返回 true
+  // 4. 括号平衡则返回 true，不再强制验证内部表达式
   return true;
 }
 
@@ -252,7 +244,7 @@ static word_t eval(int p, int q, bool *success) {
   }
 
   // 4. 区分乘法和指针解引用（修改*的类型为TK_DEREF）
-  // 重点修复：排除前一个令牌是右括号的情况（避免括号+乘法被误判为解引用）
+  // 排除前一个令牌是右括号的情况（避免括号+乘法被误判为解引用）
   for (int i = p; i <= q; i++) {
     if (tokens[i].type == '*') {
       // 条件1：*是表达式开头，或前一个令牌不是地址类（HEX/NUM/REG/右括号）
@@ -268,7 +260,7 @@ static word_t eval(int p, int q, bool *success) {
 
   // 5. 查找主运算符（优先级最低、最右边的运算符)
   int main_op = -1;          // 主运算符的索引
-  int min_priority = 4;      // 初始优先级（高于所有运算符，原3改为4适配乘法优先级3）
+  int min_priority = 4;      // 初始优先级（高于所有运算符，适配乘法优先级3）
   int cnt = 0;               // 括号计数器:忽略括号内的运算符
 
   for (int i = p; i <= q; i++) {
