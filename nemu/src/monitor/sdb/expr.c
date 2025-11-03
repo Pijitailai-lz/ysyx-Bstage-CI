@@ -139,7 +139,7 @@ static bool make_token(char *e) {
 // 提前声明 eval 函数，解决隐式声明错误
 static word_t eval(int p, int q, bool *success);
 
-// 增强括号匹配的鲁棒性，仅检查括号平衡（删除内部表达式强制验证，消除误报）
+// 增强括号匹配的鲁棒性，仅检查括号平衡
 static bool check_parentheses(int p, int q, bool *success) {
   // 1. 首先判断首尾是否为括号
   if (tokens[p].type != '(' || tokens[q].type != ')') {
@@ -170,18 +170,18 @@ static bool check_parentheses(int p, int q, bool *success) {
     return false;
   }
 
-  // 4. 括号平衡则返回 true，不再强制验证内部表达式
+  // 4. 括号平衡则返回 true
   return true;
 }
 
-// 辅助函数:获取运算符优先级（数字越小优先级越低)
+// 辅助函数:获取运算符优先级（数字越大优先级越低，符合常规逻辑）
 static int get_priority(int op_type) {
   switch (op_type) {
-    case '+': case '-': return 1;  // 加减优先级最低
-    case TK_DEREF: return 2;  // 指针解引用优先级（单目）
-    case '*': case '/': return 3;  // 乘除优先级（双目，高于解引用）
-    case TK_EQ: case TK_NEQ: return 0;  // 等于、不等于优先级
-    case TK_AND: return 0;  // 逻辑与优先级调整为 0（与 ==、!= 同级）
+    case TK_DEREF: return 1;  // 指针解引用（单目，最高优先级）
+    case '*': case '/': return 2;  // 乘除（双目，次高）
+    case '+': case '-': return 3;  // 加减（双目）
+    case TK_EQ: case TK_NEQ: return 4;  // 等于、不等于（比较运算）
+    case TK_AND: return 5;  // 逻辑与（最低优先级）
     default: return -1;      // 非运算符
   }
 }
@@ -244,7 +244,6 @@ static word_t eval(int p, int q, bool *success) {
   }
 
   // 4. 区分乘法和指针解引用（修改*的类型为TK_DEREF）
-  // 排除前一个令牌是右括号的情况（避免括号+乘法被误判为解引用）
   for (int i = p; i <= q; i++) {
     if (tokens[i].type == '*') {
       // 条件1：*是表达式开头，或前一个令牌不是地址类（HEX/NUM/REG/右括号）
@@ -260,7 +259,7 @@ static word_t eval(int p, int q, bool *success) {
 
   // 5. 查找主运算符（优先级最低、最右边的运算符)
   int main_op = -1;          // 主运算符的索引
-  int min_priority = 4;      // 初始优先级（高于所有运算符，适配乘法优先级3）
+  int max_priority = -1;     // 初始优先级（低于所有运算符）
   int cnt = 0;               // 括号计数器:忽略括号内的运算符
 
   for (int i = p; i <= q; i++) {
@@ -271,9 +270,9 @@ static word_t eval(int p, int q, bool *success) {
     } else if (cnt == 0) {  // 只考虑括号外的运算符
       int priority = get_priority(tokens[i].type);
       if (priority != -1) {  // 是合法运算符
-        // 优先级更低 或 优先级相同但位置更靠右（保证左结合性)
-        if (priority < min_priority || (priority == min_priority && i > main_op)) {
-          min_priority = priority;
+        // 优先级更低（数字更大） 或 优先级相同但位置更靠右（左结合性)
+        if (priority > max_priority || (priority == max_priority && i > main_op)) {
+          max_priority = priority;
           main_op = i;
         }
       }
@@ -289,7 +288,6 @@ static word_t eval(int p, int q, bool *success) {
 
   // 6. 针对指针解引用的特殊处理（单目运算符，只有右操作数）
   if (tokens[main_op].type == TK_DEREF) {
-    // 指针解引用没有左操作数，只计算右表达式（地址）
     word_t addr = eval(main_op + 1, q, success);
     if (!*success) return 0;
     return vaddr_read(addr, 4);  // 读取4字节内存
@@ -319,9 +317,9 @@ static word_t eval(int p, int q, bool *success) {
       return left_val / right_val;
     case TK_EQ:
       return (left_val == right_val) ? 1 : 0;
-    case TK_NEQ:  // 不等于运算
+    case TK_NEQ:
       return (left_val != right_val) ? 1 : 0;
-    case TK_AND:  // 逻辑与运算
+    case TK_AND:
       return (left_val != 0 && right_val != 0) ? 1 : 0;
     default:
       printf("错误:未知运算符（类型 %d)\n", tokens[main_op].type);
