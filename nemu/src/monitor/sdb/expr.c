@@ -174,7 +174,7 @@ static bool check_parentheses(int p, int q, bool *success) {
   return true;
 }
 
-// 辅助函数:获取运算符优先级（数字越大优先级越低，符合常规逻辑）
+// 辅助函数:获取运算符优先级（数字越小优先级越高，彻底明确规则）
 static int get_priority(int op_type) {
   switch (op_type) {
     case TK_DEREF: return 1;  // 指针解引用（单目，最高优先级）
@@ -257,9 +257,9 @@ static word_t eval(int p, int q, bool *success) {
     }
   }
 
-  // 5. 查找主运算符（优先级最低、最右边的运算符)
-  int main_op = -1;          // 主运算符的索引
-  int max_priority = -1;     // 初始优先级（低于所有运算符）
+  // 5. 查找主运算符（优先级最低 → 数值最大的运算符，最右边的）
+  int main_op = -1;
+  int min_priority = 100;  // 初始值设为远大于所有运算符优先级（确保能找到最小的）
   int cnt = 0;               // 括号计数器:忽略括号内的运算符
 
   for (int i = p; i <= q; i++) {
@@ -269,10 +269,13 @@ static word_t eval(int p, int q, bool *success) {
       cnt--;
     } else if (cnt == 0) {  // 只考虑括号外的运算符
       int priority = get_priority(tokens[i].type);
-      if (priority != -1) {  // 是合法运算符
-        // 优先级更低（数字更大） 或 优先级相同但位置更靠右（左结合性)
-        if (priority > max_priority || (priority == max_priority && i > main_op)) {
-          max_priority = priority;
+      if (priority != -1) {
+        // 关键修改：找优先级最低（数值最大）的运算符，相同优先级取最右边
+        if (priority < min_priority) {
+          min_priority = priority;
+          main_op = i;
+        } else if (priority == min_priority) {
+          // 相同优先级，取右边的（保证左结合性，如 a && b && c 先算 a&&b）
           main_op = i;
         }
       }
@@ -320,7 +323,8 @@ static word_t eval(int p, int q, bool *success) {
     case TK_NEQ:
       return (left_val != right_val) ? 1 : 0;
     case TK_AND:
-      return (left_val != 0 && right_val != 0) ? 1 : 0;
+      // 逻辑与：非0为真，0为假
+      return ((left_val != 0) && (right_val != 0)) ? 1 : 0;
     default:
       printf("错误:未知运算符（类型 %d)\n", tokens[main_op].type);
       *success = false;
