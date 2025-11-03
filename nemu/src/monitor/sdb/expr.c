@@ -1,12 +1,3 @@
-/*
-Updated fixes:
-- Corrected operator precedence mapping in get_priority so that
-  smaller return value means lower precedence (i.e. chosen as main_op).
-  This fixes failures to find '==' and '&&' as main operators.
-- Cleaned up a confusing debug message in check_parentheses.
-- Kept rest of logic intact.
-*/
-
 #include <isa.h>
 #include <memory/vaddr.h>
 #include <regex.h>
@@ -15,38 +6,38 @@ Updated fixes:
 #include <stdio.h>
 
 enum {
-  TK_NOTYPE = 256,
-  TK_EQ,
-  TK_NUM,
-  TK_HEX,
-  TK_REG,
-  TK_NEQ,
-  TK_AND,
-  TK_DEREF,
+  TK_NOTYPE = 256,  // 无类型（用于不需要处理的符号,如空格)
+  TK_EQ,            // 等于（==)
+  TK_NUM,           // 十进制整数
+  TK_HEX,           // 十六进制数（0x开头）
+  TK_REG,           // 寄存器（$开头）
+  TK_NEQ,           // 不等于（!=）
+  TK_AND,           // 逻辑与（&&）
+  TK_DEREF,         // 指针解引用（*）
 };
 
 static struct rule {
-  const char *regex;
-  int token_type;
+  const char *regex;    // 正则表达式
+  int token_type;       // 匹配到的令牌类型
 } rules[] = {
-  {" +", TK_NOTYPE},
-  {"\\(", '('},
-  {"\\)", ')'},
-  {"0x[0-9a-fA-F]+", TK_HEX},
-  {"[0-9]+", TK_NUM},
-  {"\\$[a-z0-9]+", TK_REG},
-  {"==", TK_EQ},
-  {"!=", TK_NEQ},
-  {"&&", TK_AND},
-  {"\\*", '*'},
-  {"/", '/'},
-  {"\\+", '+'},
-  {"-", '-'},
+  {" +", TK_NOTYPE},    // 空格（匹配一个或多个空格)
+  {"\\(", '('},         // 左括号
+  {"\\)", ')'},         // 右括号
+  {"0x[0-9a-fA-F]+", TK_HEX}, // 十六进制数规则（优先匹配）
+  {"[0-9]+", TK_NUM},   // 十进制整数
+  {"\\$[a-z0-9]+", TK_REG},   // 寄存器（$开头）
+  {"==", TK_EQ},        // 等于运算符
+  {"!=", TK_NEQ},       // 不等于运算符
+  {"&&", TK_AND},       // 逻辑与运算符
+  {"\\*", '*'},         // 乘号/指针解引用（后续区分）
+  {"/", '/'},           // 除号
+  {"\\+", '+'},         // 加号
+  {"-", '-'},           // 减号
 };
 
-#define NR_REGEX ARRLEN(rules)
+#define NR_REGEX (sizeof(rules) / sizeof(rules[0]))
 
-static regex_t re[NR_REGEX] = {};
+static regex_t re[NR_REGEX] = {};  // 存储编译后的正则表达式
 
 void init_regex() {
   int i;
@@ -89,7 +80,8 @@ static bool make_token(char *e) {
         position += substr_len;
 
         switch (rules[i].token_type) {
-          case TK_NOTYPE: break;
+          case TK_NOTYPE:
+            break;
           default:
             if (nr_token >= 1024) {
               printf("令牌数量超过上限\n");
@@ -121,21 +113,39 @@ static bool make_token(char *e) {
   return true;
 }
 
+/* 提前声明 eval */
 static word_t eval(int p, int q, bool *success);
 
+/* 检查 tokens[p..q] 是否被一对匹配的括号完整包围
+ * 只有当 tokens[p] == '(' 且与之匹配的右括号正好是 tokens[q] 时返回 true
+ * 若在区间内出现右括号多于左括号或最终不平衡, 将 *success 置为 false 并返回 false
+ */
 static bool check_parentheses(int p, int q, bool *success) {
+  if (p > q) {
+    *success = false;
+    return false;
+  }
+
   if (tokens[p].type != '(' || tokens[q].type != ')') {
     return false;
   }
 
   int cnt = 0;
   for (int i = p; i <= q; i++) {
-    if (tokens[i].type == '(') cnt++;
-    else if (tokens[i].type == ')') cnt--;
+    if (tokens[i].type == '(') {
+      cnt++;
+    } else if (tokens[i].type == ')') {
+      cnt--;
+    }
 
     if (cnt < 0) {
-      printf("括号不匹配: 位置 %d 之前右括号多余\n", i);
+      printf("括号不匹配: 在位置 %d 处右括号多余\n", i);
       *success = false;
+      return false;
+    }
+
+    // 如果 cnt 回到 0 但 i < q，说明 p 的 '(' 的匹配位置不是 q
+    if (cnt == 0 && i < q) {
       return false;
     }
   }
@@ -149,16 +159,10 @@ static bool check_parentheses(int p, int q, bool *success) {
   return true;
 }
 
-// NOTE:
-// We want get_priority to return a smaller number for operators with LOWER precedence
-// so that the scanning loop that chooses the operator with the smallest returned value
-// will pick the main operator (i.e. the operator with lowest precedence / outermost).
-// Mapping:
-//   &&  -> lowest precedence -> 1
-//   ==, != -> 2
-//   +, - -> 3
-//   *, / -> 4
-//   TK_DEREF -> highest binding (unary) -> 5
+/* 获取运算符优先级（数值越小表示优先级越低，更容易成为主运算符/外层）
+ * 该映射与后面选择主运算符时“选择最小 priority”的逻辑一致
+ * 优先级（由低到高）： && (1) < ==,!= (2) < +,- (3) < *,/ (4) < TK_DEREF (5)
+ */
 static int get_priority(int op_type) {
   switch (op_type) {
     case TK_AND: return 1;
@@ -218,11 +222,13 @@ static word_t eval(int p, int q, bool *success) {
     }
   }
 
+  /* 检查是否整体被一对括号包围，若是则递归内部 */
   if (check_parentheses(p, q, success)) {
     if (!*success) return 0;
     return eval(p + 1, q - 1, success);
   }
 
+  /* 区分 '*' 是乘号还是指针解引用（TK_DEREF） */
   for (int i = p; i <= q; i++) {
     if (tokens[i].type == '*') {
       bool is_deref = (i == p) ||
@@ -237,8 +243,9 @@ static word_t eval(int p, int q, bool *success) {
     }
   }
 
+  /* 找主运算符（在括号外，选择返回 priority 最小的运算符；相同 priority 选择右边的） */
   int main_op = -1;
-  int min_priority = 100;
+  int min_priority = 1000;
   int cnt = 0;
 
   for (int i = p; i <= q; i++) {
@@ -253,7 +260,7 @@ static word_t eval(int p, int q, bool *success) {
           min_priority = priority;
           main_op = i;
         } else if (priority == min_priority) {
-          // same precedence: choose the rightmost to implement left-associativity
+          /* 相同优先级取右边 (覆盖) 以实现左结合性 */
           main_op = i;
         }
       }
@@ -266,12 +273,14 @@ static word_t eval(int p, int q, bool *success) {
     return 0;
   }
 
+  /* 单目运算符：指针解引用 */
   if (tokens[main_op].type == TK_DEREF) {
     word_t addr = eval(main_op + 1, q, success);
     if (!*success) return 0;
     return vaddr_read(addr, 4);
   }
 
+  /* 双目运算符：计算左右子表达式 */
   word_t left_val = eval(p, main_op - 1, success);
   if (!*success) return 0;
   word_t right_val = eval(main_op + 1, q, success);
