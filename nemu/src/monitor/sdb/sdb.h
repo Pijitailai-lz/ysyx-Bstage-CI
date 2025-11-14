@@ -20,4 +20,23 @@
 
 word_t expr(char *e, bool *success);
 
+#define EXPR_LEN 32
+
+// 监视点结构体定义
+typedef struct watchpoint {
+  int NO;
+  struct watchpoint *next;
+  char expr[EXPR_LEN];
+  uint32_t old_val;
+} WP;
+
+// 函数声明
+WP* new_wp();
+void free_wp(WP *wp);
+WP* find_wp_by_no(int no); 
+WP* get_head(); // 获取监视点链表头节点
+void set_head(WP *new_head); // 设置监视点链表头节点
+// 监视点触发检查接口（供 cpu-exec.c 调用）
+void check_watchpoints();
+
 #endif

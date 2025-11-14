@@ -71,18 +71,93 @@ static int cmd_si(char *args){
 }
 
 
-static int cmd_info_r(char *args) {
+static int cmd_info(char *args) {
   char *arg = strtok(NULL, " ");  
 
-  if (arg == NULL ||*arg != 'r') {
-    printf("info r?\n");
-  }
-  else {  
-    isa_reg_display();  
+  if (arg == NULL) {
+    printf("info r - 显示寄存器信息\n");
+    printf("info w - 显示所有监视点\n");
+    return 0;
+  } else if (strcmp(arg, "r") == 0) {
+    isa_reg_display();  // 显示寄存器
+  } else if (strcmp(arg, "w") == 0) {
+    // 显示所有监视点
+    if (get_head() == NULL) {
+      printf("无活跃的监视点\n");
+      return 0;
+    }
+    // 打印表头
+    printf("%-6s %-20s %s\n", "序号", "表达式", "上一次的值");
+    printf("-----------------------------------------\n");
+    WP *wp = get_head();
+    while (wp != NULL) {
+      printf("%-6d %-20s 0x%08x\n", 
+             wp->NO, 
+             wp->expr, 
+             wp->old_val);
+      wp = wp->next;
+    }
+  } else {
+    printf("未知参数: info %s\n", arg);
   }
   return 0;
 }
 
+static int cmd_watchpoint(char *args) { 
+  if (args == NULL || args[0] == '\0') {
+    printf("用法: watch <表达式>\n示例: watch $t0 + 0x10 或 watch *0x80000000\n");
+    return 0;
+  }
+
+  // 申请新监视点
+  WP *wp = new_wp();
+  // 存储表达式(截断过长的表达式)
+  strncpy(wp->expr, args, 32 - 1); 
+  wp->expr[32 - 1] = '\0';  // 确保字符串结束
+
+  // 计算表达式初始值(调用之前实现的 expr 函数)
+  bool success;
+  uint32_t val = expr(args, &success);
+  if (!success) {
+    free_wp(wp);  // 表达式解析失败，释放监视点
+    printf("错误：表达式解析失败\n");
+    return 0;
+  }
+  wp->old_val = val;
+
+  // 将新监视点加入在用链表头部
+  wp->next = get_head();
+  set_head(wp);
+
+  printf("已设置监视点 %d: %s(初始值: 0x%08x)\n", wp->NO, wp->expr, wp->old_val);
+  return 0;
+}
+static int cmd_delete_watchpoint(char *args) { 
+  if (args == NULL || args[0] == '\0') {
+    printf("用法: d <监视点序号>\n示例: d 1\n");
+    printf("使用 info w 查看所有监视点序号\n");
+    return 0;
+  }
+
+  // 解析序号(确保输入是数字)
+  int no = atoi(args);
+  if (no <= 0) {
+    printf("错误：无效的序号 %s\n", args);
+    return 0;
+  }
+
+  // 查找监视点
+  WP *wp = find_wp_by_no(no);
+  if (wp == NULL) {
+    printf("错误：未找到序号为 %d 的监视点\n", no);
+    return 0;
+  }
+
+  // 释放监视点
+  free_wp(wp);
+  printf("已删除监视点 %d\n", no);
+  return 0;
+}
 
 static int cmd_x_N_EXPR(char *args){
   char *arg1 = strtok(NULL, " ");  
@@ -133,9 +208,11 @@ static struct {
 
   /* TODO: Add more commands */
   { "si", "Step into the next instruction", cmd_si },
-  {"info", "Display registers information", cmd_info_r},
+  {"info", "Display registers information", cmd_info},
   {"x","Scan the memory",cmd_x_N_EXPR},
   {"p","Evaluate expression",cmd_print_expr},
+  {"watch","Set a watchpoint",cmd_watchpoint},
+  {"d","Delete a watchpoint",cmd_delete_watchpoint},
 };
 
 #define NR_CMD ARRLEN(cmd_table)
