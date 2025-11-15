@@ -21,7 +21,6 @@ module top(
     wire [7:0] key_count;           // 按键计数结果
     
     // 实例化PS/2键盘模块
-    // 负责接收并解析PS/2键盘数据，输出键码和有效信号
     ps2_keyboard ps2_keyboard_inst(
         .clk(clk),
         .rst(rst),
@@ -31,8 +30,7 @@ module top(
         .valid(key_valid),
         .key_pressed(key_pressed)   // 输出按键按下状态信号
     );
-    
-    // 实例化键码转ASCII模块
+
     // 将PS/2键码转换为标准ASCII码
     keycode_to_ascii keycode_to_ascii_inst(
         .clk(clk),

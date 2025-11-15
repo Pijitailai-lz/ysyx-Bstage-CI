@@ -113,13 +113,9 @@ static bool make_token(char *e) {
   return true;
 }
 
-/* 提前声明 eval */
+//提前声明eval 
 static word_t eval(int p, int q, bool *success);
 
-/* 检查 tokens[p..q] 是否被一对匹配的括号完整包围
- * 只有当 tokens[p] == '(' 且与之匹配的右括号正好是 tokens[q] 时返回 true
- * 若在区间内出现右括号多于左括号或最终不平衡, 将 *success 置为 false 并返回 false
- */
 static bool check_parentheses(int p, int q, bool *success) {
   if (p > q) {
     *success = false;
@@ -144,7 +140,7 @@ static bool check_parentheses(int p, int q, bool *success) {
       return false;
     }
 
-    // 如果 cnt 回到 0 但 i < q，说明 p 的 '(' 的匹配位置不是 q
+    // 如果cnt回到0但i<q，说明p的'(' 的匹配位置不是q
     if (cnt == 0 && i < q) {
       return false;
     }
