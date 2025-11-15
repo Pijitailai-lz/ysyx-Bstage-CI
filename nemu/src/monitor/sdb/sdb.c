@@ -51,7 +51,6 @@ static int cmd_c(char *args) {
 
 
 static int cmd_q(char *args) {
-  printf("[DEBUG] Received 'q' command, setting state to QUIT\n");
 	nemu_state.state = NEMU_QUIT;
   return -1;
 }
