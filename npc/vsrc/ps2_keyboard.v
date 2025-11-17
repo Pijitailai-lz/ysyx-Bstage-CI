@@ -5,6 +5,7 @@ module ps2_keyboard(
     output reg valid,
     output reg key_pressed
 );
+
     reg [9:0] buffer;
     reg [3:0] count;
     reg [2:0] ps2_clk_sync;
@@ -23,7 +24,6 @@ module ps2_keyboard(
     // 下降沿触发数据采样
     wire sample = ps2_clk_sync[2] & ~ps2_clk_sync[1];
 
-    // 数据接收和处理
     always @(posedge clk) begin
         if (rst) begin
             count <= 0;

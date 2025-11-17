@@ -4,7 +4,7 @@ module seven_seg_decoder(
     input rst,                    
     input [3:0] data,            
     input enable,             
-    output reg [6:0] seg
+    output reg [6:0] segs
 );
     always @(posedge clk or posedge rst) begin
         if (rst) begin
