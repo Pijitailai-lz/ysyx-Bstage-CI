@@ -42,7 +42,7 @@ int main(int argc, char *argv[]) {
   init_monitor(argc, argv);
 #endif
 
-  /*{
+  {
     FILE *fp = fopen("/home/lz/ysyx-workbench/nemu/tools/gen-expr/build/input", "r");
     if (fp != NULL) {
       char line[1024 * 16];
@@ -94,8 +94,7 @@ int main(int argc, char *argv[]) {
           }
           errors[error_count].line_num = line_num;
           errors[error_count].expected = expected;
-          errors[error_count].actual = succ    reg is_released;
-    reg expect_release;ess ? actual : 0;
+          errors[error_count].actual = success ? actual : 0;
           strncpy(errors[error_count].expr_str, expr_str, sizeof(errors[error_count].expr_str)-1);
           errors[error_count].is_parse_error = !success;
           error_count++;
@@ -131,7 +130,7 @@ int main(int argc, char *argv[]) {
     } else {
       printf("警告：未找到 input 测试文件，跳过表达式测试\n");
     }
-  }*/
+  }
 
   /* Start engine. */
   engine_start();
