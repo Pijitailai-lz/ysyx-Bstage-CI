@@ -34,9 +34,8 @@ typedef struct watchpoint {
 WP* new_wp();
 void free_wp(WP *wp);
 WP* find_wp_by_no(int no); 
-WP* get_head(); // 获取监视点链表头节点
-void set_head(WP *new_head); // 设置监视点链表头节点
-// 监视点触发检查接口（供 cpu-exec.c 调用）
+WP* get_head();
+void set_head(WP *new_head); 
 void check_watchpoints();
 
 #endif

@@ -86,7 +86,6 @@ static int cmd_info(char *args) {
       printf("无活跃的监视点\n");
       return 0;
     }
-    // 打印表头
     printf("%-6s %-20s %s\n", "序号", "表达式", "上一次的值");
     printf("-----------------------------------------\n");
     WP *wp = get_head();
@@ -115,7 +114,7 @@ static int cmd_watchpoint(char *args) {
   strncpy(wp->expr, args, 32 - 1); 
   wp->expr[32 - 1] = '\0';  // 确保字符串结束
 
-  // 计算表达式初始值(调用之前实现的 expr 函数)
+  // 计算表达式初始值
   bool success;
   uint32_t val = expr(args, &success);
   if (!success) {
@@ -183,7 +182,7 @@ static int cmd_x_N_EXPR(char *args){
 
 static int cmd_print_expr(char *args) {
   if (args == NULL || args[0] == '\0') {
-    printf("用法: p/print <表达式>\n示例: p 1+2*3 或 print (4-5)/6\n");
+    printf("用法: p/print <表达式>\n");
     return 0;
   }
 

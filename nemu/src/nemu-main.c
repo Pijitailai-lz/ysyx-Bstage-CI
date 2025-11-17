@@ -30,7 +30,7 @@ typedef struct ErrorInfo {
   unsigned int line_num;    // 行号
   unsigned int expected;    // 预期结果
   unsigned int actual;      // 实际结果
-  char expr_str[1024 * 16]; // 错误的表达式
+  char expr_str[10240 * 16]; // 错误的表达式
   bool is_parse_error;      // 是否是解析错误（非计算错误）
 } ErrorInfo;
 
@@ -42,10 +42,10 @@ int main(int argc, char *argv[]) {
   init_monitor(argc, argv);
 #endif
 
-  /*{
+  {
     FILE *fp = fopen("/home/lz/ysyx-workbench/nemu/tools/gen-expr/build/input", "r");
     if (fp != NULL) {
-      char line[1024 * 16];
+      char line[10240 * 16];
       unsigned int line_num = 0;
       unsigned int total_count = 0;
       unsigned int error_count = 0;
@@ -64,7 +64,7 @@ int main(int argc, char *argv[]) {
         total_count++;
 
         unsigned expected;
-        char expr_str[1024 * 16];
+        char expr_str[10240 * 16];
         // 解析格式错误
         if (sscanf(line, "%u %[^\n\r]", &expected, expr_str) != 2) {
           // 扩展错误数组容量（如果不够）
@@ -130,7 +130,7 @@ int main(int argc, char *argv[]) {
     } else {
       printf("警告：未找到 input 测试文件，跳过表达式测试\n");
     }
-  }*/
+  }
 
   /* Start engine. */
   engine_start();
