@@ -160,7 +160,7 @@ static int cmd_delete_watchpoint(char *args) {
 
 static int cmd_x_N_EXPR(char *args){
   char *arg1 = strtok(NULL, " ");  
-  char *arg2 = strtok(NULL, " ");  
+  char *arg2 = strtok(NULL, "");  
   if (arg1 == NULL || arg2 == NULL) {
     printf("用法: x N EXPR\n示例: x 10 $esp 或 x 4 0x80000000+0x100\n");
     return 0;
