@@ -23,13 +23,13 @@ static struct rule {
   {" +", TK_NOTYPE},    // 空格（匹配一个或多个空格)
   {"\\(", '('},         // 左括号
   {"\\)", ')'},         // 右括号
-  {"0x[0-9a-fA-F]+", TK_HEX}, // 十六进制数规则（优先匹配）
+  {"0x[0-9a-fA-F]+", TK_HEX}, // 十六进制数规则
   {"[0-9]+", TK_NUM},   // 十进制整数
-  {"\\$[a-z0-9]+", TK_REG},   // 寄存器（$开头）
+  {"\\$[a-z0-9]+", TK_REG},   // 寄存器
   {"==", TK_EQ},        // 等于运算符
   {"!=", TK_NEQ},       // 不等于运算符
   {"&&", TK_AND},       // 逻辑与运算符
-  {"\\*", '*'},         // 乘号/指针解引用（后续区分）
+  {"\\*", '*'},         // 乘号/指针解引用
   {"/", '/'},           // 除号
   {"\\+", '+'},         // 加号
   {"-", '-'},           // 减号
@@ -113,7 +113,6 @@ static bool make_token(char *e) {
   return true;
 }
 
-//提前声明eval 
 static word_t eval(int p, int q, bool *success);
 
 static bool check_parentheses(int p, int q, bool *success) {
