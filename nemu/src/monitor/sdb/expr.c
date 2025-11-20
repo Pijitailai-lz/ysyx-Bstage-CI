@@ -55,7 +55,7 @@ void init_regex() {
 
 typedef struct token {
   int type;
-  char str[32];
+  char str[128];
 } Token;
 
 static Token tokens[10240] __attribute__((used)) = {};
@@ -74,8 +74,8 @@ static bool make_token(char *e) {
         char *substr_start = e + position;
         int substr_len = pmatch.rm_eo;
 
-        Log("匹配规则 rules[%d] = \"%s\",位置 %d,长度 %d:%.*s",
-            i, rules[i].regex, position, substr_len, substr_len, substr_start);
+        //Log("匹配规则 rules[%d] = \"%s\",位置 %d,长度 %d:%.*s",
+          //  i, rules[i].regex, position, substr_len, substr_len, substr_start);
 
         position += substr_len;
 
@@ -88,7 +88,7 @@ static bool make_token(char *e) {
               return false;
             }
 
-            if (substr_len > 31) {
+            if (substr_len > 127) {
               printf("字符串长度超过上限\n");
               return false;
             }

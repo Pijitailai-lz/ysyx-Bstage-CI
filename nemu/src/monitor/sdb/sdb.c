@@ -201,6 +201,56 @@ static int cmd_print_expr(char *args) {
   return 0;
 }
 
+static int cmd_test(char *args) {
+  FILE *fp = fopen("/home/lz/ysyx-workbench/nemu/tools/gen-expr/build/input", "r");
+  if (fp == NULL) {
+    printf("错误：无法打开测试文件\n");
+    return 0;
+  }
+
+  char line[10240 * 16];
+  unsigned int total = 0, wrong = 0;
+
+  printf("开始表达式测试...\n");
+
+  while (fgets(line, sizeof(line), fp)) {
+    line[strcspn(line, "\n\r")] = 0; // 移除换行符
+    if (line[0] == '\0') continue;
+
+    unsigned expected;
+    char expr_str[10240 * 16];
+    
+    if (sscanf(line, "%u %[^\n]", &expected, expr_str) != 2) {
+      printf("格式错误: %s\n", line);
+      wrong++;
+      continue;
+    }
+
+    bool success;
+    word_t actual = expr(expr_str, &success);
+    
+    total++;
+    if (!success) {
+      printf("第%d行: 表达式解析失败: %s\n", total, expr_str);
+      wrong++;
+    } else if (actual != expected) {
+      printf("第%d行: 表达式计算错误: %s (期望值: %u, 实际值: %u)\n", 
+             total, expr_str, expected, actual);
+      wrong++;
+    }
+  }
+
+  fclose(fp);
+  
+  if (wrong == 0) {
+    printf("测试完成: 全部 %d 个测试用例通过\n", total);
+  } else {
+    printf("测试完成: 总计 %d, 错误 %d, 正确率 %.2f%%\n", 
+           total, wrong, total ? (float)(total - wrong) / total * 100 : 0);
+  }
+  return 0;
+}
+
 static struct {
   const char *name;
   const char *description;
@@ -217,6 +267,7 @@ static struct {
   {"p","Evaluate expression",cmd_print_expr},
   {"watch","Set a watchpoint",cmd_watchpoint},
   {"d","Delete a watchpoint",cmd_delete_watchpoint},
+  {"test","Test the print command",cmd_test},
 };
 
 #define NR_CMD ARRLEN(cmd_table)

@@ -31,7 +31,7 @@ static char *code_format =
 "  return 0; "
 "}";
 
-// 新增：全局变量与宏定义（优化参数）
+
 static int pos = 0;
 #define MAX_DEPTH 3                  // 递归深度
 #define MAX_NUM 100                  // 数字范围
@@ -43,13 +43,13 @@ static uint32_t choose(uint32_t n) {
   return rand() % n;
 }
 
-// 生成1~MAX_NUM的非零数字（缩小范围，减少溢出）
+// 生成0~MAX_NUM的数字
 static void gen_num() {
   if (pos >= 65536 - 5) return;
-  pos += sprintf(buf + pos, "%d", choose(MAX_NUM) + 1); // 1~100
+  pos += sprintf(buf + pos, "%d", choose(MAX_NUM + 1)); // 0~100（含0）
 }
 
-// 随机插入空格（保持不变）
+// 随机插入空格
 static void gen_space() {
   if (pos >= 65536 - 2) return;
   if (choose(2) == 0) {
@@ -64,12 +64,12 @@ static void gen_expr(int depth) {
     return;
   }
 
-  // 提高生成数字的概率（减少复杂表达式）
+  // 提高生成数字的概率
   int rule = choose(4); // 0~3，规则0概率更高
   if (rule >= 3) rule = 2; // 规则2概率降低
 
   switch (rule) {
-    case 0: // 生成数字（概率最高）
+    case 0: // 生成数字
       gen_num();
       break;
 
@@ -82,22 +82,13 @@ static void gen_expr(int depth) {
       buf[pos++] = ')';
       break;
 
-    default: // 生成 表达式 运算符 表达式
+    default: // 生成 表达式 运算符 表达式（除法右侧递归生成，可能为0）
       gen_expr(depth + 1);
       gen_space();
-      char op = ops[choose(4)]; // 先暂存运算符
-      // 若为除法，强制右表达式生成较大数字（降低嵌套除零可能）
-      if (op == '/') {
-        buf[pos++] = op;
-        gen_space();
-        // 右表达式生成 50~MAX_NUM（减少小数字嵌套除法为0的可能）
-        if (pos >= 65536 - 5) return;
-        pos += sprintf(buf + pos, "%d", 50 + choose(MAX_NUM - 50));
-      } else {
-        buf[pos++] = op;
-        gen_space();
-        gen_expr(depth + 1);
-      }
+      char op = ops[choose(4)]; // 随机选择运算符（包括/）
+      buf[pos++] = op;
+      gen_space();
+      gen_expr(depth + 1); // 右侧表达式递归生成，可能包含0
       break;
   }
 }
@@ -128,17 +119,21 @@ int main(int argc, char *argv[]) {
     fputs(code_buf, fp);
     fclose(fp);
 
-    int ret = system("gcc /tmp/.code.c -o /tmp/.expr 2>/dev/null"); // 屏蔽编译警告
+    // 编译时过滤语法错误，但除零错误可能在运行时触发
+    int ret = system("gcc -Wall -Werror /tmp/.code.c -o /tmp/.expr 2>/dev/null");
     if (ret != 0) continue; // 编译失败则跳过
 
     fp = popen("/tmp/.expr", "r");
     assert(fp != NULL);
 
-    unsigned result; // 用unsigned接收，避免溢出警告
+    unsigned result;
     ret = fscanf(fp, "%u", &result);
-    pclose(fp);
+    int exit_status = pclose(fp);
 
-    printf("%u %s\n", result, buf);
+    // 运行时检查：确保程序正常退出（无除零等运行时错误）
+    if (WIFEXITED(exit_status) && WEXITSTATUS(exit_status) == 0 && ret == 1) {
+      printf("%u %s\n", result, buf);
+    }
   }
   return 0;
 }
