@@ -37,21 +37,31 @@ static uint32_t choose(uint32_t n) {
 }
 
 static void gen_num() {
-  pos += sprintf(buf + pos, "%d", choose(100) + 1);
+  pos += sprintf(buf + pos, "%u", choose(100) + 1);
+}
+
+static void gen(char c) {
+  buf[pos++] = c;
 }
 
 static void gen_rand_expr() {
-  pos = 0;
-  
-  // 生成一个相对复杂的表达式
-  for (int i = 0; i < 5; i++) {
-    gen_num();
-    if (i < 4) {
-      buf[pos++] = ops[choose(4)];
-    }
+  switch (choose(3)) {
+    case 0: 
+      gen_num(); 
+      break;
+    case 1: 
+      gen('('); 
+      gen_rand_expr(); 
+      gen(')'); 
+      break;
+    default: 
+      gen_rand_expr(); 
+      gen(' ');
+      gen(ops[choose(4)]); 
+      gen(' ');
+      gen_rand_expr(); 
+      break;
   }
-  
-  buf[pos] = '\0';
 }
 
 int main(int argc, char *argv[]) {
@@ -64,7 +74,9 @@ int main(int argc, char *argv[]) {
   
   int i;
   for (i = 0; i < loop; i ++) {
+    pos = 0;
     gen_rand_expr();
+    buf[pos] = '\0';
 
     sprintf(code_buf, code_format, buf);
 
@@ -73,18 +85,18 @@ int main(int argc, char *argv[]) {
     fputs(code_buf, fp);
     fclose(fp);
 
-    // 使用-o选项指定输出文件，避免除零导致的错误
-    int ret = system("gcc /tmp/.code.c -o /tmp/.expr 2>/dev/null");
+    // 使用编译选项避免除零错误
+    int ret = system("gcc -fno-trapping-math /tmp/.code.c -o /tmp/.expr 2>/dev/null");
     if (ret != 0) continue;
 
     fp = popen("/tmp/.expr", "r");
     assert(fp != NULL);
 
     unsigned result;
-    int scan_ret = fscanf(fp, "%u", &result);  // 检查返回值
+    int scan_ret = fscanf(fp, "%u", &result);
     pclose(fp);
     
-    if (scan_ret == 1) {  // 确保成功读取了一个值
+    if (scan_ret == 1) {
       printf("%u %s\n", result, buf);
     }
   }
