@@ -74,8 +74,8 @@ static bool make_token(char *e) {
         char *substr_start = e + position;
         int substr_len = pmatch.rm_eo;
 
-        Log("匹配规则 rules[%d] = \"%s\",位置 %d,长度 %d:%.*s",
-            i, rules[i].regex, position, substr_len, substr_len, substr_start);
+        //Log("匹配规则 rules[%d] = \"%s\",位置 %d,长度 %d:%.*s",
+          //  i, rules[i].regex, position, substr_len, substr_len, substr_start);
 
         position += substr_len;
 
