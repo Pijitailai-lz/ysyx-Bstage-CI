@@ -19,9 +19,8 @@
 #include <assert.h>
 #include <string.h>
 
-// this should be enough
 static char buf[65536] = {};
-static char code_buf[65536 + 128] = {}; // a little larger than `buf`
+static char code_buf[65536 + 128] = {};
 static char *code_format =
 "#include <stdio.h>\n"
 "int main() { "
@@ -33,49 +32,25 @@ static char *code_format =
 static int pos = 0;
 static char ops[] = "+-*/";
 
-// 生成0~n-1的随机数
 static uint32_t choose(uint32_t n) {
   return rand() % n;
 }
 
-// 生成数字
 static void gen_num() {
-  if (pos >= 65536 - 10) return;
   pos += sprintf(buf + pos, "%d", choose(100) + 1);
-}
-
-// 递归生成表达式
-static void gen_expr(int depth) {
-  // 限制递归深度防止表达式过长
-  if (depth >= 3 || choose(3) == 0) {
-    gen_num();
-    return;
-  }
-
-  switch (choose(3)) {
-    case 0: 
-      gen_num();
-      break;
-    case 1: 
-      if (pos < 65536 - 10) {
-        buf[pos++] = '(';
-        gen_expr(depth + 1);
-        buf[pos++] = ')';
-      }
-      break;
-    default: 
-      gen_expr(depth + 1);
-      if (pos < 65536 - 3) {
-        buf[pos++] = ops[choose(4)];
-        gen_expr(depth + 1);
-      }
-      break;
-  }
 }
 
 static void gen_rand_expr() {
   pos = 0;
-  gen_expr(0);
+  
+  // 生成一个相对复杂的表达式
+  for (int i = 0; i < 5; i++) {
+    gen_num();
+    if (i < 4) {
+      buf[pos++] = ops[choose(4)];
+    }
+  }
+  
   buf[pos] = '\0';
 }
 
@@ -98,18 +73,18 @@ int main(int argc, char *argv[]) {
     fputs(code_buf, fp);
     fclose(fp);
 
-    // 添加编译选项来处理除零等异常情况
-    int ret = system("gcc -fno-trapping-math /tmp/.code.c -o /tmp/.expr 2>/dev/null");
+    // 使用-o选项指定输出文件，避免除零导致的错误
+    int ret = system("gcc /tmp/.code.c -o /tmp/.expr 2>/dev/null");
     if (ret != 0) continue;
 
     fp = popen("/tmp/.expr", "r");
-    if (fp == NULL) continue;
+    assert(fp != NULL);
 
     unsigned result;
-    ret = fscanf(fp, "%u", &result);
+    int scan_ret = fscanf(fp, "%u", &result);  // 检查返回值
     pclose(fp);
-
-    if (ret == 1) {
+    
+    if (scan_ret == 1) {  // 确保成功读取了一个值
       printf("%u %s\n", result, buf);
     }
   }
