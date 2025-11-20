@@ -201,9 +201,6 @@ static int cmd_print_expr(char *args) {
   return 0;
 }
 
-// 添加必要的头文件
-#include <stdlib.h>
-
 static int cmd_test(char *args) {
   FILE *fp = fopen("/home/lz/ysyx-workbench/nemu/tools/gen-expr/build/input", "r");
   if (fp == NULL) {
@@ -233,16 +230,24 @@ static int cmd_test(char *args) {
     word_t actual = expr(expr_str, &success);
     
     total++;
-    if (!success || actual != expected) {
-      printf("第%d行错误: 表达式 %s 结果应为 %u, 实际为 %u\n", 
-             total, expr_str, expected, success ? actual : 0);
+    if (!success) {
+      printf("第%d行: 表达式解析失败: %s\n", total, expr_str);
+      wrong++;
+    } else if (actual != expected) {
+      printf("第%d行: 表达式计算错误: %s (期望值: %u, 实际值: %u)\n", 
+             total, expr_str, expected, actual);
       wrong++;
     }
   }
 
   fclose(fp);
-  printf("测试完成: 总计 %d, 错误 %d, 正确率 %.2f%%\n", 
-         total, wrong, total ? (float)(total - wrong) / total * 100 : 0);
+  
+  if (wrong == 0) {
+    printf("测试完成: 全部 %d 个测试用例通过\n", total);
+  } else {
+    printf("测试完成: 总计 %d, 错误 %d, 正确率 %.2f%%\n", 
+           total, wrong, total ? (float)(total - wrong) / total * 100 : 0);
+  }
   return 0;
 }
 
