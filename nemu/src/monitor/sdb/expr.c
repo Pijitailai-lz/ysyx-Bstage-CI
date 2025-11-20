@@ -23,13 +23,13 @@ static struct rule {
   {" +", TK_NOTYPE},    // 空格（匹配一个或多个空格)
   {"\\(", '('},         // 左括号
   {"\\)", ')'},         // 右括号
-  {"0x[0-9a-fA-F]+", TK_HEX}, // 十六进制数规则（优先匹配）
+  {"0x[0-9a-fA-F]+", TK_HEX}, // 十六进制数规则
   {"[0-9]+", TK_NUM},   // 十进制整数
-  {"\\$[a-z0-9]+", TK_REG},   // 寄存器（$开头）
+  {"\\$[a-z0-9]+", TK_REG},   // 寄存器
   {"==", TK_EQ},        // 等于运算符
   {"!=", TK_NEQ},       // 不等于运算符
   {"&&", TK_AND},       // 逻辑与运算符
-  {"\\*", '*'},         // 乘号/指针解引用（后续区分）
+  {"\\*", '*'},         // 乘号/指针解引用
   {"/", '/'},           // 除号
   {"\\+", '+'},         // 加号
   {"-", '-'},           // 减号
@@ -113,7 +113,6 @@ static bool make_token(char *e) {
   return true;
 }
 
-//提前声明eval 
 static word_t eval(int p, int q, bool *success);
 
 static bool check_parentheses(int p, int q, bool *success) {
@@ -155,10 +154,7 @@ static bool check_parentheses(int p, int q, bool *success) {
   return true;
 }
 
-/* 获取运算符优先级（数值越小表示优先级越低，更容易成为主运算符/外层）
- * 该映射与后面选择主运算符时“选择最小 priority”的逻辑一致
- * 优先级（由低到高）： && (1) < ==,!= (2) < +,- (3) < *,/ (4) < TK_DEREF (5)
- */
+//获取运算符优先级（数值越小表示优先级越低，更容易成为主运算符）
 static int get_priority(int op_type) {
   switch (op_type) {
     case TK_AND: return 1;
@@ -184,7 +180,7 @@ static word_t eval(int p, int q, bool *success) {
       case TK_NUM: {
         char *endptr;
         word_t val = strtoul(tokens[p].str, &endptr, 10);
-        if (*endptr != '\0') {
+        if (*endptr != '\0') {     //endptr会指向字符串中第一个无法转换的字符
           printf("错误:数字转换失败（%s 包含非数字字符)\n", tokens[p].str);
           *success = false;
           return 0;
@@ -218,28 +214,24 @@ static word_t eval(int p, int q, bool *success) {
     }
   }
 
-  /* 检查是否整体被一对括号包围，若是则递归内部 */
+  //检查是否整体被一对括号包围，若是则递归内部
   if (check_parentheses(p, q, success)) {
     if (!*success) return 0;
     return eval(p + 1, q - 1, success);
   }
 
-  /* 区分 '*' 是乘号还是指针解引用（TK_DEREF） */
+  // 区分'*'是乘号还是指针解引用
   for (int i = p; i <= q; i++) {
     if (tokens[i].type == '*') {
-      bool is_deref = (i == p) ||
-                      (tokens[i-1].type != TK_HEX && tokens[i-1].type != TK_NUM &&
-                       tokens[i-1].type != TK_REG && tokens[i-1].type != ')');
-      is_deref = is_deref && (i + 1 <= q &&
-                               (tokens[i+1].type == TK_HEX || tokens[i+1].type == TK_NUM ||
-                                tokens[i+1].type == TK_REG || tokens[i+1].type == '('));
+      bool is_deref = (i == p) ||(tokens[i-1].type != TK_HEX && tokens[i-1].type != TK_NUM &&tokens[i-1].type != TK_REG && tokens[i-1].type != ')');
+      is_deref = is_deref && (i + 1 <= q &&(tokens[i+1].type == TK_HEX || tokens[i+1].type == TK_NUM ||tokens[i+1].type == TK_REG || tokens[i+1].type == '('));
       if (is_deref) {
         tokens[i].type = TK_DEREF;
       }
     }
   }
 
-  /* 找主运算符（在括号外，选择返回 priority 最小的运算符；相同 priority 选择右边的） */
+  //找主运算符
   int main_op = -1;
   int min_priority = 1000;
   int cnt = 0;
@@ -255,8 +247,7 @@ static word_t eval(int p, int q, bool *success) {
         if (priority < min_priority) {
           min_priority = priority;
           main_op = i;
-        } else if (priority == min_priority) {
-          /* 相同优先级取右边 (覆盖) 以实现左结合性 */
+        } else if (priority == min_priority) {        //相同优先级取右边以实现左结合性
           main_op = i;
         }
       }
@@ -269,14 +260,14 @@ static word_t eval(int p, int q, bool *success) {
     return 0;
   }
 
-  /* 单目运算符：指针解引用 */
+  //单目运算符：指针解引用
   if (tokens[main_op].type == TK_DEREF) {
     word_t addr = eval(main_op + 1, q, success);
     if (!*success) return 0;
     return vaddr_read(addr, 4);
   }
 
-  /* 双目运算符：计算左右子表达式 */
+  //双目运算符：计算左右子表达式
   word_t left_val = eval(p, main_op - 1, success);
   if (!*success) return 0;
   word_t right_val = eval(main_op + 1, q, success);

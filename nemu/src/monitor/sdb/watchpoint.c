@@ -21,29 +21,30 @@
 
 static WP wp_pool[NR_WP] = {};
 static WP *head = NULL, *free_ = NULL;
-static int wp_count = 0;   // 用于生成唯一序号（从1开始）
+static int wp_count = 0;   //生成唯一序号
 
 void init_wp_pool() {
   int i;
   for (i = 0; i < NR_WP; i++) {
-    wp_pool[i].NO = 0;  // 初始序号无效（0表示未使用）
-    // 串联空闲节点：当前节点的next指向下一个节点
+    wp_pool[i].NO = 0;  // 0表示未使用
     wp_pool[i].next = (i == NR_WP - 1) ? NULL : &wp_pool[i + 1];
-    memset(wp_pool[i].expr, 0, EXPR_LEN);  // 初始化表达式为空
+    memset(wp_pool[i].expr, 0, EXPR_LEN);
     wp_pool[i].old_val = 0;
   }
 
   head = NULL;
-  free_ = wp_pool;  // 初始时所有节点都在空闲链表
-  wp_count = 1;     // 序号从1开始分配
+  free_ = wp_pool;
+  wp_count = 1;
 }
 
 /* TODO: Implement the functionality of watchpoint */
 
-/* 从空闲链表获取一个监视点节点 */
+//从空闲链表获取一个监视点节点
 WP* new_wp() {
-  // 检查是否有空闲节点
-  assert(free_ != NULL && "No free watchpoints available");
+  if (free_ == NULL) {
+    printf("错误：没有可用的监视点节点\n");
+    return 0;
+  }
 
   // 从空闲链表头部取一个节点
   WP *wp = free_;
@@ -57,7 +58,7 @@ WP* new_wp() {
 }
 
 
-/* 将监视点节点归还给空闲链表 */
+//将监视点节点归还给空闲链表
 void free_wp(WP *wp) {
   if (wp == NULL) return;
 

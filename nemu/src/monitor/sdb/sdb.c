@@ -108,13 +108,11 @@ static int cmd_watchpoint(char *args) {
     return 0;
   }
 
-  // 申请新监视点
   WP *wp = new_wp();
-  // 存储表达式(截断过长的表达式)
+  // 存储表达式
   strncpy(wp->expr, args, 32 - 1); 
   wp->expr[32 - 1] = '\0';  // 确保字符串结束
 
-  // 计算表达式初始值
   bool success;
   uint32_t val = expr(args, &success);
   if (!success) {
@@ -160,19 +158,26 @@ static int cmd_delete_watchpoint(char *args) {
 
 static int cmd_x_N_EXPR(char *args){
   char *arg1 = strtok(NULL, " ");  
-  char *arg2 = strtok(NULL, " ");  
+  char *arg2 = strtok(NULL, "");  
   if (arg1 == NULL || arg2 == NULL) {
-    printf("x N EXPR ?\n");
+    printf("用法: x N EXPR\n示例: x 10 $esp 或 x 4 0x80000000+0x100\n");
     return 0;
   }
   int n = atoi(arg1);
   if (n <= 0) {
-    printf("Invalid N: %s\n", arg1);
+    printf("错误: N必须是正整数: %s\n", arg1);
     return 0;
   }
 
-  vaddr_t addr = strtol(arg2, NULL, 0);
+  // 对表达式求值获取地址
+  bool success;
+  vaddr_t addr = expr(arg2, &success);
+  if (!success) {
+    printf("错误: 表达式求值失败: %s\n", arg2);
+    return 0;
+  }
 
+  // 读取并显示内存内容
   for (int i = 0; i < n; i++) {
     uint32_t data = vaddr_read(addr + i * 4, 4);
     printf("0x%08x: 0x%08x\n", addr + i * 4, data);
@@ -182,7 +187,7 @@ static int cmd_x_N_EXPR(char *args){
 
 static int cmd_print_expr(char *args) {
   if (args == NULL || args[0] == '\0') {
-    printf("用法: p/print <表达式>\n");
+    printf("用法: p <表达式>\n");
     return 0;
   }
 

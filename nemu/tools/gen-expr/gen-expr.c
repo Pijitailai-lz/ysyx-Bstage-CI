@@ -33,8 +33,8 @@ static char *code_format =
 
 // 新增：全局变量与宏定义（优化参数）
 static int pos = 0;
-#define MAX_DEPTH 3                  // 降低递归深度，减少复杂运算
-#define MAX_NUM 100                  // 缩小数字范围（1~100），减少溢出
+#define MAX_DEPTH 3                  // 递归深度
+#define MAX_NUM 100                  // 数字范围
 static char ops[] = "+-*/";
 
 // 生成0~n-1的随机数
@@ -57,7 +57,7 @@ static void gen_space() {
   }
 }
 
-// 递归生成表达式（强化除零防护）
+// 递归生成表达式
 static void gen_expr(int depth) {
   if (depth >= MAX_DEPTH) {
     gen_num();
@@ -102,7 +102,7 @@ static void gen_expr(int depth) {
   }
 }
 
-// 生成入口函数（保持不变）
+// 生成入口函数
 static void gen_rand_expr() {
   pos = 0;
   gen_expr(0);

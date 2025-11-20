@@ -33,7 +33,7 @@ void isa_reg_display() {
 word_t isa_reg_str2val(const char *s, bool *success) {
   *success = false;
   for (int i = 0; i < 32; i++) {
-    if (strcmp(s, regs[i]) == 0) {  // 直接匹配寄存器名（无$前缀）
+    if (strcmp(s, regs[i]) == 0) {
       *success = true;
       return cpu.gpr[i];
     }
