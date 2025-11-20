@@ -1,10 +1,5 @@
-// 顶层模块
-// 系统包含6个七段数码管显示单元，分别显示：
-// seg0-seg1: 当前按键的键码（低4位和高4位）
-// seg2-seg3: 当前按键对应的ASCII码（低4位和高4位）
-// seg4-seg5: 按键总计数（低4位和高4位）
 module top(
-    input clk, rst,                 // 主时钟和复位信号
+    input clk, rst,
     input ps2_clk, ps2_data,        // PS/2接口信号（时钟和数据）
     output [6:0] seg0,              // 第0个数码管：显示键码低4位
     output [6:0] seg1,              // 第1个数码管：显示键码高4位
@@ -37,11 +32,10 @@ module top(
         .rst(rst),
         .keycode(keycode),
         .key_valid(key_valid),
-        .ascii(ascii),
-        .ascii_valid()              // ASCII码有效信号暂未使用
+        .ascii(ascii)
     );
     
-    // 实例化按键计数模块 对有效按键进行计数
+    // 实例化按键计数模块
     key_counter key_counter_inst(
         .clk(clk),
         .rst(rst),
@@ -90,7 +84,7 @@ module top(
         .clk(clk),
         .rst(rst),
         .data(key_count[3:0]),
-        .enable(1'b1),              // 始终使能
+        .enable(1'b1),              
         .seg(seg4)
     );
     
@@ -99,7 +93,7 @@ module top(
         .clk(clk),
         .rst(rst),
         .data(key_count[7:4]),
-        .enable(1'b1),              // 始终使能
+        .enable(1'b1),           
         .seg(seg5)
     );
 endmodule

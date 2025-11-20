@@ -1,4 +1,3 @@
-// 按键计数模块
 module key_counter(
     input clk,
     input rst, 

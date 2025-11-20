@@ -1,10 +1,9 @@
-// 七段数码管译码器模块
 module seven_seg_decoder(
     input clk,                      
     input rst,                    
     input [3:0] data,            
     input enable,             
-    output reg [6:0] segs
+    output reg [6:0] seg
 );
     always @(posedge clk or posedge rst) begin
         if (rst) begin

@@ -13,15 +13,13 @@ module ps2_keyboard(
     reg is_released;
     reg expect_release;
 
-    // 同步时钟
     always @(posedge clk) begin
         if (rst) 
             ps2_clk_sync <= 3'b000;
-        else 
+        else
             ps2_clk_sync <= {ps2_clk_sync[1:0], ps2_clk};
     end
 
-    // 下降沿触发数据采样
     wire sample = ps2_clk_sync[2] & ~ps2_clk_sync[1];
 
     always @(posedge clk) begin
@@ -42,7 +40,7 @@ module ps2_keyboard(
                 if (count == 10) begin
                     // 检查数据有效性
                     if ((buffer[0] == 0) && ps2_data && (^buffer[9:1])) begin
-                        // 提取键码
+                        
                         out <= buffer[8:1];
                         
                         // 处理按键释放标记
