@@ -43,10 +43,10 @@ static uint32_t choose(uint32_t n) {
   return rand() % n;
 }
 
-// 生成1~MAX_NUM的非零数字（缩小范围，减少溢出）
+// 生成0~MAX_NUM的数字（包括0，以便除法右侧可能出现0）
 static void gen_num() {
   if (pos >= 65536 - 5) return;
-  pos += sprintf(buf + pos, "%d", choose(MAX_NUM) + 1); // 1~100
+  pos += sprintf(buf + pos, "%d", choose(MAX_NUM + 1)); // 0~100（含0）
 }
 
 // 随机插入空格（保持不变）
@@ -57,7 +57,7 @@ static void gen_space() {
   }
 }
 
-// 递归生成表达式
+// 递归生成表达式（移除除法特殊处理，让右侧递归生成）
 static void gen_expr(int depth) {
   if (depth >= MAX_DEPTH) {
     gen_num();
@@ -82,22 +82,13 @@ static void gen_expr(int depth) {
       buf[pos++] = ')';
       break;
 
-    default: // 生成 表达式 运算符 表达式
+    default: // 生成 表达式 运算符 表达式（除法右侧递归生成，可能为0）
       gen_expr(depth + 1);
       gen_space();
-      char op = ops[choose(4)]; // 先暂存运算符
-      // 若为除法，强制右表达式生成较大数字（降低嵌套除零可能）
-      if (op == '/') {
-        buf[pos++] = op;
-        gen_space();
-        // 右表达式生成 50~MAX_NUM（减少小数字嵌套除法为0的可能）
-        if (pos >= 65536 - 5) return;
-        pos += sprintf(buf + pos, "%d", 50 + choose(MAX_NUM - 50));
-      } else {
-        buf[pos++] = op;
-        gen_space();
-        gen_expr(depth + 1);
-      }
+      char op = ops[choose(4)]; // 随机选择运算符（包括/）
+      buf[pos++] = op;
+      gen_space();
+      gen_expr(depth + 1); // 右侧表达式递归生成，可能包含0
       break;
   }
 }
@@ -128,18 +119,21 @@ int main(int argc, char *argv[]) {
     fputs(code_buf, fp);
     fclose(fp);
 
-    int ret = system("gcc /tmp/.code.c -o /tmp/.expr 2>/dev/null"); // 屏蔽编译警告
+    // 编译时过滤语法错误，但除零错误可能在运行时触发
+    int ret = system("gcc -Wall -Werror /tmp/.code.c -o /tmp/.expr 2>/dev/null");
     if (ret != 0) continue; // 编译失败则跳过
 
     fp = popen("/tmp/.expr", "r");
     assert(fp != NULL);
 
-    unsigned result; // 用unsigned接收，避免溢出警告
+    unsigned result;
     ret = fscanf(fp, "%u", &result);
-    pclose(fp);
+    int exit_status = pclose(fp);
 
-    printf("%u %s\n", result, buf);
+    // 运行时检查：确保程序正常退出（无除零等运行时错误）
+    if (WIFEXITED(exit_status) && WEXITSTATUS(exit_status) == 0 && ret == 1) {
+      printf("%u %s\n", result, buf);
+    }
   }
   return 0;
 }
-
