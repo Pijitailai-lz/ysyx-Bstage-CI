@@ -108,13 +108,11 @@ static int cmd_watchpoint(char *args) {
     return 0;
   }
 
-  // 申请新监视点
   WP *wp = new_wp();
-  // 存储表达式(截断过长的表达式)
+  // 存储表达式
   strncpy(wp->expr, args, 32 - 1); 
   wp->expr[32 - 1] = '\0';  // 确保字符串结束
 
-  // 计算表达式初始值
   bool success;
   uint32_t val = expr(args, &success);
   if (!success) {

@@ -180,7 +180,7 @@ static word_t eval(int p, int q, bool *success) {
       case TK_NUM: {
         char *endptr;
         word_t val = strtoul(tokens[p].str, &endptr, 10);
-        if (*endptr != '\0') {
+        if (*endptr != '\0') {     //endptr会指向字符串中第一个无法转换的字符
           printf("错误:数字转换失败（%s 包含非数字字符)\n", tokens[p].str);
           *success = false;
           return 0;
@@ -220,15 +220,11 @@ static word_t eval(int p, int q, bool *success) {
     return eval(p + 1, q - 1, success);
   }
 
-  // 区分'*'是乘号还是指针解引用（TK_DEREF）
+  // 区分'*'是乘号还是指针解引用
   for (int i = p; i <= q; i++) {
     if (tokens[i].type == '*') {
-      bool is_deref = (i == p) ||
-                      (tokens[i-1].type != TK_HEX && tokens[i-1].type != TK_NUM &&
-                       tokens[i-1].type != TK_REG && tokens[i-1].type != ')');
-      is_deref = is_deref && (i + 1 <= q &&
-                               (tokens[i+1].type == TK_HEX || tokens[i+1].type == TK_NUM ||
-                                tokens[i+1].type == TK_REG || tokens[i+1].type == '('));
+      bool is_deref = (i == p) ||(tokens[i-1].type != TK_HEX && tokens[i-1].type != TK_NUM &&tokens[i-1].type != TK_REG && tokens[i-1].type != ')');
+      is_deref = is_deref && (i + 1 <= q &&(tokens[i+1].type == TK_HEX || tokens[i+1].type == TK_NUM ||tokens[i+1].type == TK_REG || tokens[i+1].type == '('));
       if (is_deref) {
         tokens[i].type = TK_DEREF;
       }

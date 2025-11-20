@@ -50,7 +50,6 @@ int main(int argc, char *argv[]) {
       unsigned int total_count = 0;
       unsigned int error_count = 0;
 
-      // 动态分配错误信息数组（初始容量100，可扩展）
       ErrorInfo *errors = malloc(100 * sizeof(ErrorInfo));
       unsigned int error_capacity = 100;
 
@@ -60,14 +59,12 @@ int main(int argc, char *argv[]) {
       while (fgets(line, sizeof(line), fp) != NULL) {
         line_num++;
         line[strcspn(line, "\n\r")] = '\0';
-        if (line[0] == '\0') continue; // 跳过空行
+        if (line[0] == '\0') continue; 
         total_count++;
 
         unsigned expected;
         char expr_str[10240 * 16];
-        // 解析格式错误
         if (sscanf(line, "%u %[^\n\r]", &expected, expr_str) != 2) {
-          // 扩展错误数组容量（如果不够）
           if (error_count >= error_capacity) {
             error_capacity *= 2;
             errors = realloc(errors, error_capacity * sizeof(ErrorInfo));
