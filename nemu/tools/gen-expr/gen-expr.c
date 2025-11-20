@@ -45,21 +45,40 @@ static void gen(char c) {
 }
 
 static void gen_rand_expr() {
+  // 限制表达式长度，避免过长
+  if (pos > 1000) {
+    gen_num();
+    return;
+  }
+  
+  // 限制递归深度
+  static int depth = 0;
+  if (depth > 10) {
+    gen_num();
+    return;
+  }
+  
   switch (choose(3)) {
     case 0: 
       gen_num(); 
       break;
     case 1: 
       gen('('); 
+      depth++;
       gen_rand_expr(); 
+      depth--;
       gen(')'); 
       break;
     default: 
+      depth++;
       gen_rand_expr(); 
+      depth--;
       gen(' ');
       gen(ops[choose(4)]); 
       gen(' ');
+      depth++;
       gen_rand_expr(); 
+      depth--;
       break;
   }
 }
@@ -78,6 +97,11 @@ int main(int argc, char *argv[]) {
     gen_rand_expr();
     buf[pos] = '\0';
 
+    // 确保表达式不会太长
+    if (strlen(buf) > 1000) {
+      continue;
+    }
+
     sprintf(code_buf, code_format, buf);
 
     FILE *fp = fopen("/tmp/.code.c", "w");
@@ -86,7 +110,7 @@ int main(int argc, char *argv[]) {
     fclose(fp);
 
     // 使用编译选项避免除零错误
-    int ret = system("gcc -fno-trapping-math /tmp/.code.c -o /tmp/.expr 2>/dev/null");
+    int ret = system("gcc -Wall -Werror /tmp/.code.c -o /tmp/.expr 2>/dev/null");
     if (ret != 0) continue;
 
     fp = popen("/tmp/.expr", "r");
