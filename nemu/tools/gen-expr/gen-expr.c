@@ -31,25 +31,23 @@ static char *code_format =
 "  return 0; "
 "}";
 
-// 新增：全局变量与宏定义（优化参数）
+
 static int pos = 0;
 #define MAX_DEPTH 3                  // 递归深度
 #define MAX_NUM 100                  // 数字范围
 static char ops[] = "+-*/";
 
-// 生成0~n-1的随机数
 static uint32_t choose(uint32_t n) {
   assert(n > 0);
   return rand() % n;
 }
 
-// 生成0~MAX_NUM的数字（包括0，以便除法右侧可能出现0）
 static void gen_num() {
   if (pos >= 65536 - 5) return;
-  pos += sprintf(buf + pos, "%d", choose(MAX_NUM + 1)); // 0~100（含0）
+  int x = sprintf(buf + pos, "%d", choose(MAX_NUM + 1));  //生成数字并返回长度
+  pos += x;
 }
 
-// 随机插入空格（保持不变）
 static void gen_space() {
   if (pos >= 65536 - 2) return;
   if (choose(2) == 0) {
@@ -57,23 +55,22 @@ static void gen_space() {
   }
 }
 
-// 递归生成表达式（移除除法特殊处理，让右侧递归生成）
 static void gen_expr(int depth) {
   if (depth >= MAX_DEPTH) {
     gen_num();
     return;
   }
 
-  // 提高生成数字的概率（减少复杂表达式）
-  int rule = choose(4); // 0~3，规则0概率更高
-  if (rule >= 3) rule = 2; // 规则2概率降低
+
+  int rule = choose(4);
+  if (rule >= 3) rule = 2; 
 
   switch (rule) {
-    case 0: // 生成数字（概率最高）
+    case 0:
       gen_num();
       break;
 
-    case 1: // 生成 (表达式)
+    case 1: 
       if (pos >= 65536 - 10) break;
       buf[pos++] = '(';
       gen_space();
@@ -82,18 +79,17 @@ static void gen_expr(int depth) {
       buf[pos++] = ')';
       break;
 
-    default: // 生成 表达式 运算符 表达式（除法右侧递归生成，可能为0）
+    default: 
       gen_expr(depth + 1);
       gen_space();
-      char op = ops[choose(4)]; // 随机选择运算符（包括/）
+      char op = ops[choose(4)];
       buf[pos++] = op;
       gen_space();
-      gen_expr(depth + 1); // 右侧表达式递归生成，可能包含0
+      gen_expr(depth + 1);
       break;
   }
 }
 
-// 生成入口函数
 static void gen_rand_expr() {
   pos = 0;
   gen_expr(0);
@@ -130,7 +126,7 @@ int main(int argc, char *argv[]) {
     ret = fscanf(fp, "%u", &result);
     int exit_status = pclose(fp);
 
-    // 运行时检查：确保程序正常退出（无除零等运行时错误）
+    // 运行时检查：确保程序正常退出
     if (WIFEXITED(exit_status) && WEXITSTATUS(exit_status) == 0 && ret == 1) {
       printf("%u %s\n", result, buf);
     }

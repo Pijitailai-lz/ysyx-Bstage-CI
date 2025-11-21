@@ -13,6 +13,7 @@ module ps2_keyboard(
     reg is_released;
     reg expect_release;
 
+    // 同步
     always @(posedge clk) begin
         if (rst) 
             ps2_clk_sync <= 3'b000;
@@ -20,7 +21,7 @@ module ps2_keyboard(
             ps2_clk_sync <= {ps2_clk_sync[1:0], ps2_clk};
     end
 
-    wire sample = ps2_clk_sync[2] & ~ps2_clk_sync[1];
+    wire sample = ps2_clk_sync[2] & ~ps2_clk_sync[1];   //下降沿
 
     always @(posedge clk) begin
         if (rst) begin
@@ -49,7 +50,6 @@ module ps2_keyboard(
                             expect_release <= 1;
                         end else if (expect_release) begin
                             expect_release <= 0;
-                            last_keycode <= buffer[8:1];
                         end else begin
                             // 只有在按键释放或新按键时才输出有效信号
                             if (is_released || (buffer[8:1] != last_keycode)) begin
