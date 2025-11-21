@@ -81,7 +81,7 @@ void free_wp(WP *wp) {
   wp->next = free_;
   free_ = wp;
 
-  // 重置节点信息（可选，增强安全性）
+  // 重置节点信息
   wp->NO = 0;
   memset(wp->expr, 0, EXPR_LEN);
   wp->old_val = 0;
