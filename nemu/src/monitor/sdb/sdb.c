@@ -218,7 +218,7 @@ static int cmd_test(char *args) {
     if (line[0] == '\0') continue;
 
     unsigned expected;
-    char expr_str[10240 * 16];
+    char expr_str[10240 * 32];
     
     if (sscanf(line, "%u %[^\n]", &expected, expr_str) != 2) {
       printf("格式错误: %s\n", line);
