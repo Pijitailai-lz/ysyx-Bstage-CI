@@ -74,9 +74,6 @@ static bool make_token(char *e) {
         char *substr_start = e + position;
         int substr_len = pmatch.rm_eo;
 
-        //Log("匹配规则 rules[%d] = \"%s\",位置 %d,长度 %d:%.*s",
-          //  i, rules[i].regex, position, substr_len, substr_len, substr_start);
-
         position += substr_len;
 
         switch (rules[i].token_type) {
@@ -154,7 +151,7 @@ static bool check_parentheses(int p, int q, bool *success) {
   return true;
 }
 
-//获取运算符优先级（数值越小表示优先级越低，更容易成为主运算符）
+//获取运算符优先级
 static int get_priority(int op_type) {
   switch (op_type) {
     case TK_AND: return 1;
@@ -247,7 +244,7 @@ static word_t eval(int p, int q, bool *success) {
         if (priority < min_priority) {
           min_priority = priority;
           main_op = i;
-        } else if (priority == min_priority) {        //相同优先级取右边以实现左结合性
+        } else if (priority == min_priority) {      //相同优先级取右边以实现左结合性
           main_op = i;
         }
       }

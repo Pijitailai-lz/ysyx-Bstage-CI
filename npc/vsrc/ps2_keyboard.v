@@ -10,8 +10,8 @@ module ps2_keyboard(
     reg [3:0] count;
     reg [2:0] ps2_clk_sync;
     reg [7:0] last_keycode;
-    reg is_released;
-    reg expect_release;
+    reg released;
+    reg ignore;
 
     // 同步
     always @(posedge clk) begin
@@ -30,12 +30,12 @@ module ps2_keyboard(
             out <= 0;
             valid <= 0;
             last_keycode <= 0;
-            is_released <= 1;
-            expect_release <= 0;
+            released <= 1;
+            ignore <= 0;
             key_pressed <= 0;
         end else begin
             valid <= 0;
-            key_pressed <= ~is_released;
+            key_pressed <= ~released;
             
             if (sample) begin
                 if (count == 10) begin
@@ -46,16 +46,16 @@ module ps2_keyboard(
                         
                         // 处理按键释放标记
                         if (buffer[8:1] == 8'hF0) begin
-                            is_released <= 1;
-                            expect_release <= 1;
-                        end else if (expect_release) begin
-                            expect_release <= 0;
+                            released <= 1;
+                            ignore <= 1;
+                        end else if (ignore) begin
+                            ignore <= 0;
                         end else begin
                             // 只有在按键释放或新按键时才输出有效信号
-                            if (is_released || (buffer[8:1] != last_keycode)) begin
+                            if (released || (buffer[8:1] != last_keycode)) begin
                                 valid <= 1;
                                 last_keycode <= buffer[8:1];
-                                is_released <= 0;
+                                released <= 0;
                             end
                         end
                     end

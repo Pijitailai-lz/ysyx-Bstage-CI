@@ -17,7 +17,7 @@
 #include <cpu/cpu.h>
 
 #define NR_WP 32
-#define EXPR_LEN 32
+#define EXPR_LEN 128
 
 static WP wp_pool[NR_WP] = {};
 static WP *head = NULL, *free_ = NULL;
@@ -46,13 +46,11 @@ WP* new_wp() {
     return 0;
   }
 
-  // 从空闲链表头部取一个节点
   WP *wp = free_;
-  free_ = free_->next;  // 空闲链表头后移
+  free_ = free_->next;
 
-  // 初始化新节点：分配唯一序号
   wp->NO = wp_count++;
-  wp->next = NULL;  // 新节点暂时不链接到在用链表（由调用者处理）
+  wp->next = NULL;
 
   return wp;
 }
@@ -62,9 +60,7 @@ WP* new_wp() {
 void free_wp(WP *wp) {
   if (wp == NULL) return;
 
-  // 从在用链表中移除该节点
   if (head == wp) {
-    // 若为头节点，直接更新head
     head = head->next;
   } else {
     // 查找前驱节点，断开链接
@@ -95,7 +91,7 @@ WP* find_wp_by_no(int no) {
     }
     wp = wp->next;
   }
-  return NULL;  // 未找到
+  return NULL;
 }
 
 // 获取监视点链表头节点
@@ -122,10 +118,8 @@ void check_watchpoints() {
       printf("Old value = 0x%08x\n", wp->old_val);
       printf("New value = 0x%08x\n", new_val);
       
-      // 更新旧值
       wp->old_val = new_val;
       
-      // 设置程序状态为暂停
       nemu_state.state = NEMU_STOP;
       hit = true;
     }
