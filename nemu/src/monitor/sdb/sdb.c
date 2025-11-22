@@ -195,7 +195,7 @@ static int cmd_print_expr(char *args) {
   return 0;
 }
 
-static int cmd_test(char *args) {
+static int cmd_ptest(char *args) {
   FILE *fp = fopen("/home/lz/ysyx-workbench/nemu/tools/gen-expr/build/input", "r");
   if (fp == NULL) {
     printf("错误：无法打开测试文件\n");
@@ -261,7 +261,7 @@ static struct {
   {"p","Evaluate expression",cmd_print_expr},
   {"watch","Set a watchpoint",cmd_watchpoint},
   {"d","Delete a watchpoint",cmd_delete_watchpoint},
-  {"test","Test the print command",cmd_test},
+  {"ptest","Test the print command",cmd_ptest},
 };
 
 #define NR_CMD ARRLEN(cmd_table)
