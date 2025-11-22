@@ -55,8 +55,6 @@ WP* new_wp() {
   return wp;
 }
 
-
-//将监视点节点归还给空闲链表
 void free_wp(WP *wp) {
   if (wp == NULL) return;
 
@@ -73,11 +71,9 @@ void free_wp(WP *wp) {
     }
   }
 
-  // 将节点插入空闲链表头部
   wp->next = free_;
   free_ = wp;
 
-  // 重置节点信息
   wp->NO = 0;
   memset(wp->expr, 0, EXPR_LEN);
   wp->old_val = 0;
@@ -87,19 +83,17 @@ WP* find_wp_by_no(int no) {
   WP *wp = head;
   while (wp != NULL) {
     if (wp->NO == no) {
-      return wp;  // 找到对应序号的监视点
+      return wp;
     }
     wp = wp->next;
   }
   return NULL;
 }
 
-// 获取监视点链表头节点
 WP* get_head() {
   return head;
 }
 
-// 设置监视点链表头节点
 void set_head(WP *new_head) {
   head = new_head;
 }
@@ -113,7 +107,6 @@ void check_watchpoints() {
     uint32_t new_val = expr(wp->expr, &success);
     
     if (success && new_val != wp->old_val) {
-      // 值发生变化，触发监视点
       printf("Watchpoint %d: %s\n", wp->NO, wp->expr);
       printf("Old value = 0x%08x\n", wp->old_val);
       printf("New value = 0x%08x\n", new_val);
@@ -123,10 +116,8 @@ void check_watchpoints() {
       nemu_state.state = NEMU_STOP;
       hit = true;
     }
-    
     wp = wp->next;
   }
-  
   if (hit) {
     printf("Program stopped at watchpoint\n");
   }

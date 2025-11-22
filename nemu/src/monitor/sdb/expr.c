@@ -169,8 +169,8 @@ static uint32_t eval(int p, int q, bool *success) {
     switch (tokens[p].type) {
       case TK_NUM: {
         char *endptr;
-        uint32_t val = strtoul(tokens[p].str, &endptr, 10);
-        if (*endptr != '\0') {     //endptr会指向字符串中第一个无法转换的字符
+        uint32_t val = strtoul(tokens[p].str, &endptr, 10);  //endptr指向结束位置
+        if (*endptr != '\0') {     
           printf("错误:数字转换失败（%s 包含非数字字符)\n", tokens[p].str);
           *success = false;
           return 0;
@@ -204,7 +204,6 @@ static uint32_t eval(int p, int q, bool *success) {
     }
   }
 
-  //检查是否整体被一对括号包围，若是则递归内部
   if (check_parentheses(p, q, success)) {
     if (!*success) return 0;
     return eval(p + 1, q - 1, success);
