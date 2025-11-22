@@ -39,19 +39,16 @@ module ps2_keyboard(
             
             if (sample) begin
                 if (count == 10) begin
-                    // 检查数据有效性
                     if ((buffer[0] == 0) && ps2_data && (^buffer[9:1])) begin
-                        
                         out <= buffer[8:1];
-                        
-                        // 处理按键释放标记
+                        // 按键释放
                         if (buffer[8:1] == 8'hF0) begin
                             released <= 1;
                             ignore <= 1;
                         end else if (ignore) begin
                             ignore <= 0;
                         end else begin
-                            // 只有在按键释放或新按键时才输出有效信号
+                            //按键释放或新按键时输出有效信号
                             if (released || (buffer[8:1] != last_keycode)) begin
                                 valid <= 1;
                                 last_keycode <= buffer[8:1];
