@@ -20,9 +20,8 @@
 
 word_t expr(char *e, bool *success);
 
-#define EXPR_LEN 32
+#define EXPR_LEN 128
 
-// 监视点结构体定义
 typedef struct watchpoint {
   int NO;
   struct watchpoint *next;
@@ -30,7 +29,6 @@ typedef struct watchpoint {
   uint32_t old_val;
 } WP;
 
-// 函数声明
 WP* new_wp();
 void free_wp(WP *wp);
 WP* find_wp_by_no(int no); 

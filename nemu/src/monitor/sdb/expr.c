@@ -47,7 +47,7 @@ void init_regex() {
   for (i = 0; i < NR_REGEX; i ++) {
     ret = regcomp(&re[i], rules[i].regex, REG_EXTENDED);
     if (ret != 0) {
-      regerror(ret, &re[i], error_msg, 128);
+      regerror(ret, &re[i], error_msg, 128);  //可读化错误信息
       panic("正则表达式编译失败: %s\n%s", error_msg, rules[i].regex);
     }
   }
@@ -58,7 +58,7 @@ typedef struct token {
   char str[128];
 } Token;
 
-static Token tokens[10240] __attribute__((used)) = {};
+static Token tokens[10240] __attribute__((used)) = {};  //防止被优化
 static int nr_token __attribute__((used))  = 0;
 
 static bool make_token(char *e) {
@@ -74,9 +74,6 @@ static bool make_token(char *e) {
         char *substr_start = e + position;
         int substr_len = pmatch.rm_eo;
 
-        //Log("匹配规则 rules[%d] = \"%s\",位置 %d,长度 %d:%.*s",
-          //  i, rules[i].regex, position, substr_len, substr_len, substr_start);
-
         position += substr_len;
 
         switch (rules[i].token_type) {
@@ -87,33 +84,28 @@ static bool make_token(char *e) {
               printf("令牌数量超过上限\n");
               return false;
             }
-
             if (substr_len > 127) {
               printf("字符串长度超过上限\n");
               return false;
             }
-
             tokens[nr_token].type = rules[i].token_type;
             strncpy(tokens[nr_token].str, substr_start, substr_len);
             tokens[nr_token].str[substr_len] = '\0';
             nr_token++;
             break;
         }
-
         break;
       }
     }
-
     if (i == NR_REGEX) {
       printf("在位置 %d 处没有匹配的规则\n%s\n%.*s^\n", position, e, position, "");
       return false;
     }
   }
-
   return true;
 }
 
-static word_t eval(int p, int q, bool *success);
+static uint32_t eval(int p, int q, bool *success);
 
 static bool check_parentheses(int p, int q, bool *success) {
   if (p > q) {
@@ -139,7 +131,7 @@ static bool check_parentheses(int p, int q, bool *success) {
       return false;
     }
 
-    // 如果cnt回到0但i<q，说明p的'(' 的匹配位置不是q
+    // p的匹配位置不是q
     if (cnt == 0 && i < q) {
       return false;
     }
@@ -153,8 +145,6 @@ static bool check_parentheses(int p, int q, bool *success) {
 
   return true;
 }
-
-//获取运算符优先级（数值越小表示优先级越低，更容易成为主运算符）
 static int get_priority(int op_type) {
   switch (op_type) {
     case TK_AND: return 1;
@@ -166,7 +156,7 @@ static int get_priority(int op_type) {
   }
 }
 
-static word_t eval(int p, int q, bool *success) {
+static uint32_t eval(int p, int q, bool *success) {
   *success = true;
 
   if (p > q) {
@@ -179,8 +169,8 @@ static word_t eval(int p, int q, bool *success) {
     switch (tokens[p].type) {
       case TK_NUM: {
         char *endptr;
-        word_t val = strtoul(tokens[p].str, &endptr, 10);
-        if (*endptr != '\0') {     //endptr会指向字符串中第一个无法转换的字符
+        uint32_t val = strtoul(tokens[p].str, &endptr, 10);  //endptr指向结束位置
+        if (*endptr != '\0') {     
           printf("错误:数字转换失败（%s 包含非数字字符)\n", tokens[p].str);
           *success = false;
           return 0;
@@ -189,7 +179,7 @@ static word_t eval(int p, int q, bool *success) {
       }
       case TK_HEX: {
         char *endptr;
-        word_t val = strtoul(tokens[p].str, &endptr, 16);
+        uint32_t val = strtoul(tokens[p].str, &endptr, 16);
         if (*endptr != '\0') {
           printf("错误:十六进制转换失败（%s 包含非法字符)\n", tokens[p].str);
           *success = false;
@@ -199,7 +189,7 @@ static word_t eval(int p, int q, bool *success) {
       }
       case TK_REG: {
         bool reg_success;
-        word_t val = isa_reg_str2val(tokens[p].str + 1, &reg_success);
+        uint32_t val = isa_reg_str2val(tokens[p].str + 1, &reg_success);
         if (!reg_success) {
           printf("错误:寄存器 %s 不存在\n", tokens[p].str);
           *success = false;
@@ -214,7 +204,6 @@ static word_t eval(int p, int q, bool *success) {
     }
   }
 
-  //检查是否整体被一对括号包围，若是则递归内部
   if (check_parentheses(p, q, success)) {
     if (!*success) return 0;
     return eval(p + 1, q - 1, success);
@@ -262,15 +251,15 @@ static word_t eval(int p, int q, bool *success) {
 
   //单目运算符：指针解引用
   if (tokens[main_op].type == TK_DEREF) {
-    word_t addr = eval(main_op + 1, q, success);
+    uint32_t addr = eval(main_op + 1, q, success);
     if (!*success) return 0;
     return vaddr_read(addr, 4);
   }
 
   //双目运算符：计算左右子表达式
-  word_t left_val = eval(p, main_op - 1, success);
+  uint32_t left_val = eval(p, main_op - 1, success);
   if (!*success) return 0;
-  word_t right_val = eval(main_op + 1, q, success);
+  uint32_t right_val = eval(main_op + 1, q, success);
   if (!*success) return 0;
 
   switch (tokens[main_op].type) {
@@ -294,7 +283,7 @@ static word_t eval(int p, int q, bool *success) {
   }
 }
 
-word_t expr(char *e, bool *success) {
+uint32_t expr(char *e, bool *success) {
   *success = true;
   if (!make_token(e)) {
     *success = false;

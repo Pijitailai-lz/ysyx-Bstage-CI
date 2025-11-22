@@ -17,7 +17,7 @@
 #include <cpu/cpu.h>
 
 #define NR_WP 32
-#define EXPR_LEN 32
+#define EXPR_LEN 128
 
 static WP wp_pool[NR_WP] = {};
 static WP *head = NULL, *free_ = NULL;
@@ -46,25 +46,19 @@ WP* new_wp() {
     return 0;
   }
 
-  // 从空闲链表头部取一个节点
   WP *wp = free_;
-  free_ = free_->next;  // 空闲链表头后移
+  free_ = free_->next;
 
-  // 初始化新节点：分配唯一序号
   wp->NO = wp_count++;
-  wp->next = NULL;  // 新节点暂时不链接到在用链表（由调用者处理）
+  wp->next = NULL;
 
   return wp;
 }
 
-
-//将监视点节点归还给空闲链表
 void free_wp(WP *wp) {
   if (wp == NULL) return;
 
-  // 从在用链表中移除该节点
   if (head == wp) {
-    // 若为头节点，直接更新head
     head = head->next;
   } else {
     // 查找前驱节点，断开链接
@@ -77,11 +71,9 @@ void free_wp(WP *wp) {
     }
   }
 
-  // 将节点插入空闲链表头部
   wp->next = free_;
   free_ = wp;
 
-  // 重置节点信息（可选，增强安全性）
   wp->NO = 0;
   memset(wp->expr, 0, EXPR_LEN);
   wp->old_val = 0;
@@ -91,19 +83,17 @@ WP* find_wp_by_no(int no) {
   WP *wp = head;
   while (wp != NULL) {
     if (wp->NO == no) {
-      return wp;  // 找到对应序号的监视点
+      return wp;
     }
     wp = wp->next;
   }
-  return NULL;  // 未找到
+  return NULL;
 }
 
-// 获取监视点链表头节点
 WP* get_head() {
   return head;
 }
 
-// 设置监视点链表头节点
 void set_head(WP *new_head) {
   head = new_head;
 }
@@ -117,22 +107,17 @@ void check_watchpoints() {
     uint32_t new_val = expr(wp->expr, &success);
     
     if (success && new_val != wp->old_val) {
-      // 值发生变化，触发监视点
       printf("Watchpoint %d: %s\n", wp->NO, wp->expr);
       printf("Old value = 0x%08x\n", wp->old_val);
       printf("New value = 0x%08x\n", new_val);
       
-      // 更新旧值
       wp->old_val = new_val;
       
-      // 设置程序状态为暂停
       nemu_state.state = NEMU_STOP;
       hit = true;
     }
-    
     wp = wp->next;
   }
-  
   if (hit) {
     printf("Program stopped at watchpoint\n");
   }

@@ -86,11 +86,11 @@ static int cmd_info(char *args) {
       printf("无活跃的监视点\n");
       return 0;
     }
-    printf("%-6s %-20s %s\n", "序号", "表达式", "上一次的值");
+    printf("%-10s %-20s %s\n", "序号", "表达式", "上一次的值");
     printf("-----------------------------------------\n");
     WP *wp = get_head();
     while (wp != NULL) {
-      printf("%-6d %-20s 0x%08x\n", 
+      printf("%-10d %-20s 0x%08x\n", 
              wp->NO, 
              wp->expr, 
              wp->old_val);
@@ -109,14 +109,13 @@ static int cmd_watchpoint(char *args) {
   }
 
   WP *wp = new_wp();
-  // 存储表达式
-  strncpy(wp->expr, args, 32 - 1); 
-  wp->expr[32 - 1] = '\0';  // 确保字符串结束
+  strncpy(wp->expr, args, 127); 
+  wp->expr[127] = '\0';
 
   bool success;
   uint32_t val = expr(args, &success);
   if (!success) {
-    free_wp(wp);  // 表达式解析失败，释放监视点
+    free_wp(wp);
     printf("错误：表达式解析失败\n");
     return 0;
   }
@@ -136,21 +135,18 @@ static int cmd_delete_watchpoint(char *args) {
     return 0;
   }
 
-  // 解析序号(确保输入是数字)
   int no = atoi(args);
   if (no <= 0) {
     printf("错误：无效的序号 %s\n", args);
     return 0;
   }
 
-  // 查找监视点
   WP *wp = find_wp_by_no(no);
   if (wp == NULL) {
     printf("错误：未找到序号为 %d 的监视点\n", no);
     return 0;
   }
 
-  // 释放监视点
   free_wp(wp);
   printf("已删除监视点 %d\n", no);
   return 0;
@@ -192,11 +188,9 @@ static int cmd_print_expr(char *args) {
   }
 
   bool success;
-  word_t result = expr(args, &success);  // 调用你原有表达式求值函数
+  word_t result = expr(args, &success);
 
-  success ? 
-    printf("结果: 0x%08x (%u)\n", result, result) :  // 十六进制+十进制输出
-    printf("求值失败\n");
+  success?printf("结果: 0x%08x (%u)\n",result,result):printf("求值失败\n");
 
   return 0;
 }
@@ -208,19 +202,19 @@ static int cmd_test(char *args) {
     return 0;
   }
 
-  char line[10240 * 16];
+  char line[128];
   unsigned int total = 0, wrong = 0;
 
-  printf("开始表达式测试...\n");
+  printf("开始表达式测试\n");
 
-  while (fgets(line, sizeof(line), fp)) {
-    line[strcspn(line, "\n\r")] = 0; // 移除换行符
+  while (fgets(line, sizeof(line), fp)) { //fgets到达文件末尾时返回NULL
+    line[strcspn(line,"\n")] = 0;
     if (line[0] == '\0') continue;
 
     unsigned expected;
-    char expr_str[10240 * 32];
+    char expr_str[128];
     
-    if (sscanf(line, "%u %[^\n]", &expected, expr_str) != 2) {
+    if (sscanf(line, "%u %[^\n]", &expected, expr_str) != 2) {  //%[^\n]匹配除换行符以外的任意字符
       printf("格式错误: %s\n", line);
       wrong++;
       continue;
