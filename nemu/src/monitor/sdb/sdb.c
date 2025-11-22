@@ -135,21 +135,18 @@ static int cmd_delete_watchpoint(char *args) {
     return 0;
   }
 
-  // 解析序号(确保输入是数字)
   int no = atoi(args);
   if (no <= 0) {
     printf("错误：无效的序号 %s\n", args);
     return 0;
   }
 
-  // 查找监视点
   WP *wp = find_wp_by_no(no);
   if (wp == NULL) {
     printf("错误：未找到序号为 %d 的监视点\n", no);
     return 0;
   }
 
-  // 释放监视点
   free_wp(wp);
   printf("已删除监视点 %d\n", no);
   return 0;
