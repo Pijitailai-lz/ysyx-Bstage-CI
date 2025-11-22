@@ -86,11 +86,11 @@ static int cmd_info(char *args) {
       printf("无活跃的监视点\n");
       return 0;
     }
-    printf("%-6s %-20s %s\n", "序号", "表达式", "上一次的值");
+    printf("%-10s %-20s %s\n", "序号", "表达式", "上一次的值");
     printf("-----------------------------------------\n");
     WP *wp = get_head();
     while (wp != NULL) {
-      printf("%-6d %-20s 0x%08x\n", 
+      printf("%-10d %-20s 0x%08x\n", 
              wp->NO, 
              wp->expr, 
              wp->old_val);
