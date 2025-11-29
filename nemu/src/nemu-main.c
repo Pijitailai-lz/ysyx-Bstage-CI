@@ -25,14 +25,7 @@ int is_exit_status_bad();
 
 word_t expr(char *e, bool *success);
 
-// 新增：定义错误信息结构体，用于存储每个错误的详情
-typedef struct ErrorInfo {
-  unsigned int line_num;    // 行号
-  unsigned int expected;    // 预期结果
-  unsigned int actual;      // 实际结果
-  char expr_str[10240 * 16]; // 错误的表达式
-  bool is_parse_error;      // 是否是解析错误（非计算错误）
-} ErrorInfo;
+
 
 int main(int argc, char *argv[]) {
   /* Initialize the monitor. */
