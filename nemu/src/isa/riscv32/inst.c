@@ -88,5 +88,6 @@ static int decode_exec(Decode *s) {
 
 int isa_exec_once(Decode *s) {
   s->isa.inst = inst_fetch(&s->snpc, 4);
+  printf("DEBUG: PC=0x%08x, instruction=0x%08x\n", s->snpc-4, s->isa.inst);
   return decode_exec(s);
 }
