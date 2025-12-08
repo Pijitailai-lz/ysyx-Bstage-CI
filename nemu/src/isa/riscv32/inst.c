@@ -26,7 +26,8 @@ enum {
   TYPE_I, TYPE_U, TYPE_S,
   TYPE_N, // none
   TYPE_J, // J-type
-  TYPE_R  // R-type
+  TYPE_R, // R-type
+  TYPE_B, // B-type
 };
 
 #define src1R() do { *src1 = R(rs1); } while (0)
@@ -40,6 +41,12 @@ enum {
          (BITS(i, 20, 20) << 11) | \
          (BITS(i, 19, 12) << 12); \
 } while(0)
+#define immB() do { \
+  *imm = (SEXT(BITS(i, 31, 31), 1) << 12) | \
+         (BITS(i, 7, 7) << 11) | \
+         (BITS(i, 30, 25) << 5) | \
+         (BITS(i, 11, 8) << 1); \
+} while(0)
 
 static void decode_operand(Decode *s, int *rd, word_t *src1, word_t *src2, word_t *imm, int type) {
   uint32_t i = s->isa.inst;
@@ -50,9 +57,10 @@ static void decode_operand(Decode *s, int *rd, word_t *src1, word_t *src2, word_
     case TYPE_I: src1R();          immI(); break;
     case TYPE_U:                   immU(); break;
     case TYPE_S: src1R(); src2R(); immS(); break;
-    case TYPE_N: break;
+    case TYPE_N:                           break;
     case TYPE_J:                   immJ(); break;
     case TYPE_R: src1R(); src2R();         break;
+    case TYPE_B: src1R(); src2R(); immB(); break;
     default: panic("unsupported type = %d", type);
   }
 }
@@ -88,6 +96,7 @@ static int decode_exec(Decode *s) {
   INSTPAT("0000000 ????? ????? 000 ????? 01100 11", add    , R, R(rd) = src1 + src2);
   INSTPAT("0100000 ????? ????? 000 ????? 01100 11", sub    , R, R(rd) = src1 - src2);
   INSTPAT("??????? ????? ????? 011 ????? 00100 11", sltiu  , I, R(rd) = (word_t)src1 < (word_t)imm ? 1 : 0);
+  INSTPAT("??????? ????? ????? 000 ????? 11000 11", beq    , B, if (src1 == src2) s->dnpc = s->pc + imm);
   INSTPAT("??????? ????? ????? ??? ????? ????? ??", inv    , N, INV(s->pc));
   INSTPAT_END();
 
