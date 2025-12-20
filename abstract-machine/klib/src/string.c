@@ -12,8 +12,7 @@ size_t strlen(const char *s) {
 
 char *strcpy(char *dst, const char *src) {
   char *ret = dst;
-  while ((*dst++ = *src++) != '\0')
-    ;
+  while ((*dst++ = *src++) != '\0');
   return ret;
 }
 
@@ -34,8 +33,7 @@ char *strcat(char *dst, const char *src) {
   // 找到 dst 的结尾
   while (*dst) dst++;
   // 追加 src
-  while ((*dst++ = *src++) != '\0')
-    ;
+  while ((*dst++ = *src++) != '\0');
   return ret;
 }
 
