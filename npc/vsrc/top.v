@@ -17,8 +17,7 @@ module top (
   wire [4:0]  rd;
   wire [31:0] imm, alu_result, load_data, write_data;
   wire is_add, is_addi, is_lui, is_load, is_store, is_jalr, mem_byte, write_en;
-  wire is_lbu, is_ebreak,is_lw;
-
+  wire is_lbu, is_ebreak,is_lw,is_sw, is_sb;
   //5 位寄存器索引
   wire [4:0] rs1_idx = inst[19:15];   // rs1 字段（源寄存器1）
   wire [4:0] rs2_idx = inst[24:20];   // rs2 字段（源寄存器2）
@@ -110,7 +109,9 @@ module top (
     .is_ebreak(is_ebreak),
     .mem_byte(mem_byte),
     .is_lbu(is_lbu),
-    .is_lw(is_lw)
+    .is_lw(is_lw),
+    .is_sw(is_sw),   
+    .is_sb(is_sb)     
   );
 
   EXU exu_inst (

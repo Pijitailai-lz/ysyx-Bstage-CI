@@ -1,6 +1,8 @@
 #include <iostream>
 #include <vector>
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
 #include "Vtop.h"              // 由 Verilator 生成的顶层模块头文件
 #include "verilated.h"         // Verilator 运行时库
 #include "verilated_vcd_c.h"   // VCD 波形文件支持
@@ -12,7 +14,21 @@ static bool finish = false;
 
 // 模拟 4KB 物理内存（按字对齐）
 // 1024 个 uint32_t 元素 × 4 字节 = 4096 字节（4KB）
-vector<uint32_t> pmem(1024, 0);
+vector<uint32_t> pmem(102400000, 0);
+
+// 加载二进制文件到内存
+void load_binary(const char *filename) {
+    FILE *file = fopen(filename, "rb");
+    if (!file) {
+        cerr << "Error: Cannot open file " << filename << endl;
+        exit(1);
+    }
+    
+    // 读取二进制数据到内存（按字读取）
+    size_t words_read = fread(pmem.data(), sizeof(uint32_t), pmem.size(), file);
+    cout << "Loaded " << words_read << " words from " << filename << " into memory" << endl;
+    fclose(file);
+}
 
 // 内存写入函数（仅支持字对齐地址）
 void pmem_write(uint32_t addr, uint32_t data) {
@@ -65,14 +81,13 @@ int main(int argc, char** argv) {
     Verilated::commandArgs(argc, argv);
     Verilated::traceEverOn(true);  // 启用信号追踪（用于生成 VCD）
     
-    pmem[0]  = 0x01400513;  // addi a0, zero, 20       → x10 = 0 + 20 = 20
-    pmem[1]  = 0x010000e7;  // jalr ra, 16(zero)       → 跳转到地址 0x10 (fun)，ra = 下一条PC = 0x8
-    pmem[2]  = 0x00c000e7;  // jalr ra, 12(zero)       → 跳转到地址 0xc (halt)，ra = 0xc（但不会返回）
-    pmem[3]  = 0x00100073;  // ebreak                  → 触发 ebreak 指令，结束仿真
-    pmem[4]  = 0x00a50513;  // addi a0, a0, 10         → x10 = x10 + 10 = 20 + 10 = 30
-    pmem[5]  = 0x00008067;  // jalr zero, 0(ra)        → 返回到 ra 所指地址（即 0x8）
+    // 使用绝对路径加载程序
+    const char* program_path = "/home/lz/ysyx-workbench/npc/sum.bin";
+    load_binary(program_path);
     
-    // 再创建 Verilog 顶层模块
+    // 在内存末尾放置 ebreak 指令作为 halt 函数
+    pmem[0x224/4] = 0x00100073; // ebreak 指令
+    //  顶层模块
     Vtop* top = new Vtop();
 
     // 创建 VCD 波形文件对象（用于 GTKWave 查看）
@@ -101,12 +116,12 @@ int main(int argc, char** argv) {
              << ": PC=0x" << hex << top->pc
              << ", inst=0x" << hex << top->inst << dec << endl;
 
-        // 5. 时钟上升沿：寄存器更新（如 PC、寄存器堆等）
+        // 4. 时钟上升沿：寄存器更新（如 PC、寄存器堆等）
         top->clk = 1;
         top->eval();
         if (tfp) tfp->dump(cycle * 2 + 1);  // 记录上升沿波形
 
-        // 6. 时钟下降沿：完成一个完整时钟周期
+        // 5. 时钟下降沿：完成一个完整时钟周期
         top->clk = 0;
         top->eval();
         if (tfp) tfp->dump(cycle * 2 + 2);  // 记录下降沿波形

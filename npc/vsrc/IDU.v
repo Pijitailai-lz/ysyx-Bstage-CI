@@ -18,7 +18,9 @@ module IDU (
   output        is_ebreak,   
   output        mem_byte,    // 是否为字节访问：1 表示 lbu/sb，0 表示 lw/sw
   output        is_lbu,
-  output        is_lw      
+  output        is_lw,
+  output        is_sw,      
+  output        is_sb         
 );
 
 
