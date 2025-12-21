@@ -17,7 +17,7 @@ module top (
   wire [4:0]  rd;
   wire [31:0] imm, alu_result, load_data, write_data;
   wire is_add, is_addi, is_lui, is_load, is_store, is_jalr, mem_byte, write_en;
-  wire is_lbu, is_ebreak;
+  wire is_lbu, is_ebreak,is_lw;
 
   //5 位寄存器索引
   wire [4:0] rs1_idx = inst[19:15];   // rs1 字段（源寄存器1）
@@ -51,7 +51,7 @@ module top (
     end
   end
 
-  // 访存逻辑
+  // 访存逻辑load_data
   reg [31:0] rdata;
   wire [31:0] mem_rdata;
   wire [31:0] mem_addr;
@@ -64,6 +64,8 @@ module top (
   LSU lsu_inst (
     .is_load(is_load),
     .is_store(is_store),
+    .is_lbu(is_lbu),
+    .is_lw(is_lw),
     .mem_byte(mem_byte),
     .alu_result(alu_result),
     .rs2_data(rs2_data),
@@ -107,7 +109,8 @@ module top (
     .is_jalr(is_jalr),
     .is_ebreak(is_ebreak),
     .mem_byte(mem_byte),
-    .is_lbu(is_lbu)
+    .is_lbu(is_lbu),
+    .is_lw(is_lw)
   );
 
   EXU exu_inst (

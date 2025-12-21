@@ -28,6 +28,6 @@ module EXU (
     is_jalr  ? (rs1_data + imm)      :   // I-type: 跳转目标地址 = rs1 + imm
     is_load  ? (rs1_data + imm)      :   // I-type: 加载地址 = rs1 + offset
     is_store ? (rs1_data + imm)      :   // S-type: 存储地址 = rs1 + offset
-    0x00000000;                          // 默认行为（安全兜底，通常不会触发）
+    32'h0;                       // 默认行为（安全兜底，通常不会触发）
 
 endmodule

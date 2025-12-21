@@ -6,6 +6,8 @@
 module LSU (
   input        is_load,      // 当前指令为加载类指令（lw / lbu）
   input        is_store,     // 当前指令为存储类指令（sw / sb）
+  input        is_lbu,       // 当前指令为 lbu 指令
+  input        is_lw,        // 当前指令为 lw 指令
   input        mem_byte,     // 访问粒度：1 = 字节（sb / lbu），0 = 字（sw / lw）
   input [31:0] alu_result,   // 由 EXU 计算出的有效内存地址
   input [31:0] rs2_data,     // 要写入内存的数据（来自寄存器 rs2）
@@ -36,13 +38,9 @@ module LSU (
     mem_byte ? (8'b1 << mem_addr[1:0]) :  // 字节访问，根据地址低位选择一个字节
     8'b11111111;                          // 字访问，写入全部4个字节
 
-  // 加载数据处理：
-  // - 若非 load 指令，输出 0（安全默认值）
-  // - 若是 lbu（mem_byte=1）：仅取 mem_rdata 的对应字节，高位补 0（无符号扩展）
-  // - 若是 lw（mem_byte=0）：直接使用完整的 32 位数据
   assign load_data =
-    !is_load ? 32'b0 :                                               // 非加载指令，输出 0
-    mem_byte ? (32'b0 | ((mem_rdata >> {mem_addr[1:0], 3'b000}) & 32'hff)) :  // lbu：无符号字节加载
-    mem_rdata;                                                       // lw：字加载
-
+    !is_load ? 32'b0 :
+    is_lbu   ? (32'b0 | ((mem_rdata >> {mem_addr[1:0], 3'b000}) & 32'hff)) :
+    is_lw    ? mem_rdata :      // lw 直接使用完整数据
+    32'b0;
 endmodule

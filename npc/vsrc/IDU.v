@@ -38,10 +38,10 @@ wire [19:0] imm_u = inst[31:12];
 
 // 指令类型判断
 wire is_itype = (opcode == 7'b0010011) ||  // addi
-                (opcode == 7'b0000011) ||  // load lw
+                (opcode == 7'b0000011) ||  // load lw ibu
                 (opcode == 7'b1100111);    // jalr
 
-wire is_stype = (opcode == 7'b0100011);    // store
+wire is_stype = (opcode == 7'b0100011);    // store sw
 wire is_utype = (opcode == 7'b0110111);    // lui
 wire is_rtype = (opcode == 7'b0110011);    // add
 
@@ -53,15 +53,15 @@ assign imm =
     32'b0;
 
 
+  assign is_load  = (opcode == 7'b0000011);
+
+  assign is_store = (opcode == 7'b0100011);
+
   assign is_add   = (opcode == 7'b0110011) && (funct3 == 3'b000);
 
   assign is_addi  = (opcode == 7'b0010011) && (funct3 == 3'b000);
 
   assign is_lui   = (opcode == 7'b0110111);
-
-  assign is_load  = (opcode == 7'b0000011);
-
-  assign is_store = (opcode == 7'b0100011);
 
   assign is_jalr  = (opcode == 7'b1100111) && (funct3 == 3'b000);
 
@@ -69,10 +69,16 @@ assign imm =
 
   assign is_lbu   = is_load && (funct3 == 3'b100);
 
+  assign is_lw    = is_load && (funct3 == 3'b010);
+
+  assign is_sw    = is_store && (funct3 == 3'b010);
+
+  assign is_sb    = is_store && (funct3 == 3'b000);
+
   // 内存访问粒度控制：
   // - lbu（load byte unsigned）：字节读
   // - sb（store byte）：字节写（funct3=000 的 store 为 sb）
-  assign mem_byte = (is_load && (funct3 == 3'b100)) ||   // lbu
-                    (is_store && (funct3 == 3'b000));    // sb
+  assign mem_byte = is_lbu ||   // lbu
+                    is_sb;      // sb
 
 endmodule
