@@ -16,9 +16,7 @@ module LSU (
   output reg [31:0] load_data
 );
 
-  // ===============================
-  // 地址拆分（关键）
-  // ===============================
+  // 地址拆分
   wire [31:0] addr      = alu_result;               // byte 地址
   wire [31:0] addr_word = {alu_result[31:2], 2'b0}; // word 对齐地址
 
@@ -26,9 +24,7 @@ module LSU (
   assign mem_wen  = is_store;
   assign mem_ren  = is_load;
 
-  // ===============================
   // Store
-  // ===============================
   always @(*) begin
     mem_wdata = 32'b0;
     wmask     = 4'b0000;
@@ -50,9 +46,7 @@ module LSU (
     end
   end
 
-  // ===============================
   // Load
-  // ===============================
   always @(*) begin
     load_data = 32'b0;
 

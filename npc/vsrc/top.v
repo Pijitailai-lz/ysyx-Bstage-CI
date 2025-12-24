@@ -18,16 +18,16 @@ module top (
   wire is_add, is_addi, is_lui, is_load, is_store, is_jalr, mem_byte, write_en;
   wire is_lbu, is_ebreak,is_lw,is_sw, is_sb;
   
-  wire [4:0] rs1_idx = inst[19:15];   // rs1 字段（源寄存器1）
-  wire [4:0] rs2_idx = inst[24:20];   // rs2 字段（源寄存器2）
-  wire [4:0] rd_idx  = rd;            // 目标寄存器索引（来自指令译码单元 IDU）
+  wire [4:0] rs1_idx = inst[19:15];   // rs1
+  wire [4:0] rs2_idx = inst[24:20];   // rs2
+  wire [4:0] rd_idx  = rd;            // rd
 
   // 寄存器堆读出数据
   wire [31:0] rf_rdata1, rf_rdata2;
 
   assign inst = pmem_read_dpi(pc);  // 自动取指！
   
-  // 实例化 32 寄存器堆
+  // 实例化寄存器堆
   RegisterFile #(.ADDR_WIDTH(5), .DATA_WIDTH(32)) regfile_inst (
       .clk(clk),
       .wen(write_en),
@@ -78,7 +78,7 @@ module top (
   );
 
   // 访存操作
-  // --------- 读内存：组合逻辑 ----------
+  //读内存：组合逻辑
 always @(*) begin
   if (mem_ren)
     rdata = pmem_read_dpi(mem_addr);
@@ -86,7 +86,7 @@ always @(*) begin
     rdata = 32'b0;
 end
 
-// --------- 写内存：时序逻辑 ----------
+//写内存：时序逻辑
 always @(posedge clk) begin
   if (mem_wen) begin
     pmem_write_dpi(mem_addr, mem_wdata, {4'b0, wmask});

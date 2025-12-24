@@ -29,17 +29,14 @@ module WBU (
       (rd != 5'd0) &&
       (is_add || is_addi || is_lui || is_load || is_jalr);
 
-  // PC 更新
+  // PC更新
   assign next_pc =
       is_jalr ? (alu_result & 32'hfffffffe) :
                 (current_pc + 4);
 
-  // -------------------------------
-  // ✅ 正确的调试打印位置
-  // -------------------------------
   always @(posedge clk) begin
     if (!rst && write_en) begin
-      $display("[WB] x%0d <= 0x%08x", rd, write_data);
+      $display("write data : x%0d <= 0x%08x", rd, write_data);
     end
   end
 
