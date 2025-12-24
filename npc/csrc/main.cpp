@@ -12,7 +12,7 @@ using namespace std;
 // 全局变量用于控制仿真结束
 static bool finish = false;
 
-vector<uint32_t> pmem(10240000, 0);
+vector<uint32_t> pmem(102400000, 0);
 
 // 加载二进制文件到内存
 void load_binary(const char *filename) {
@@ -124,11 +124,11 @@ int main(int argc, char** argv) {
     Verilated::traceEverOn(true);  // 启用信号追踪（用于生成 VCD）
     
     // 使用绝对路径加载程序
-    const char* program_path = "/home/lz/ysyx-workbench/npc/sum.bin";
+    const char* program_path = "/home/lz/ysyx-workbench/npc/mem.bin";
     load_binary(program_path);
     
-    pmem[0x224/4] = 0x00100073; // ebreak 指令
-     //setup_simple_memory_test();
+    pmem[0x1218/4] = 0x00100073; // ebreak 指令
+    //setup_simple_memory_test();
 
 
     
@@ -162,6 +162,9 @@ int main(int argc, char** argv) {
         top->eval();
         if (tfp) tfp->dump(cycle * 2 + 1);  // 记录上升沿波形
 
+        if (finish) {
+            break;   // 立刻退出，不再打印 PC
+        }   
           cout << "[Cycle " << dec << cycle
          << "] PC = 0x" << hex << top->pc << dec << endl;
 
@@ -173,7 +176,7 @@ int main(int argc, char** argv) {
         cycle++;
         
         // 安全保护：防止无限循环
-        if (cycle > 20000) {
+        if (cycle > 7000) {
             cout << "Simulation timeout, ending..." << endl;
             break;
         }

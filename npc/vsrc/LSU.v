@@ -16,15 +16,18 @@ module LSU (
   output reg [31:0] load_data
 );
 
-  // 地址直通
-  assign mem_addr = alu_result & 32'hffff_fffc;
+  // ===============================
+  // 地址拆分（关键）
+  // ===============================
+  wire [31:0] addr      = alu_result;               // byte 地址
+  wire [31:0] addr_word = {alu_result[31:2], 2'b0}; // word 对齐地址
 
-  // 读写使能
-  assign mem_wen = is_store;
-  assign mem_ren = is_load;
+  assign mem_addr = addr_word;
+  assign mem_wen  = is_store;
+  assign mem_ren  = is_load;
 
   // ===============================
-  // Store：生成 wmask 和 mem_wdata
+  // Store
   // ===============================
   always @(*) begin
     mem_wdata = 32'b0;
@@ -33,7 +36,7 @@ module LSU (
     if (is_store) begin
       if (mem_byte) begin
         // sb
-        case (mem_addr[1:0])
+        case (addr[1:0])
           2'b00: begin wmask = 4'b0001; mem_wdata = rs2_data << 0;  end
           2'b01: begin wmask = 4'b0010; mem_wdata = rs2_data << 8;  end
           2'b10: begin wmask = 4'b0100; mem_wdata = rs2_data << 16; end
@@ -48,19 +51,18 @@ module LSU (
   end
 
   // ===============================
-  // Load：生成 load_data
+  // Load
   // ===============================
   always @(*) begin
     load_data = 32'b0;
 
     if (is_load) begin
       if (is_lbu) begin
-        case (mem_addr[1:0])
+        case (addr[1:0])
           2'b00: load_data = {24'b0, mem_rdata[7:0]};
           2'b01: load_data = {24'b0, mem_rdata[15:8]};
           2'b10: load_data = {24'b0, mem_rdata[23:16]};
           2'b11: load_data = {24'b0, mem_rdata[31:24]};
-          default: load_data = 32'b0;
         endcase
       end else if (is_lw) begin
         load_data = mem_rdata;
