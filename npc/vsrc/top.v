@@ -57,7 +57,7 @@ module top (
   wire mem_ren;
   wire mem_wen;
   wire [31:0] mem_wdata;
-  wire [7:0] wmask;
+  wire [3:0] wmask;
 
   // 访存单元实例化
   LSU lsu_inst (
@@ -78,15 +78,21 @@ module top (
   );
 
   // 访存操作
-  always @(*) begin
-    rdata = 0;
-    if (mem_ren || mem_wen) begin
-      rdata = pmem_read_dpi(mem_addr);
-      if (mem_wen) begin
-        pmem_write_dpi(mem_addr, mem_wdata, wmask);
-      end
-    end
+  // --------- 读内存：组合逻辑 ----------
+always @(*) begin
+  if (mem_ren)
+    rdata = pmem_read_dpi(mem_addr);
+  else
+    rdata = 32'b0;
+end
+
+// --------- 写内存：时序逻辑 ----------
+always @(posedge clk) begin
+  if (mem_wen) begin
+    pmem_write_dpi(mem_addr, mem_wdata, {4'b0, wmask});
   end
+end
+
 
   // 功能模块实例化
   IFU ifu_inst (

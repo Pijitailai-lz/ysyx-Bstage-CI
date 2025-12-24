@@ -12,7 +12,7 @@ using namespace std;
 // 全局变量用于控制仿真结束
 static bool finish = false;
 
-vector<uint32_t> pmem(102400000, 0);
+vector<uint32_t> pmem(10240000, 0);
 
 // 加载二进制文件到内存
 void load_binary(const char *filename) {
@@ -53,8 +53,19 @@ uint32_t pmem_read(uint32_t addr) {
 // DPI-C 函数实现
 extern "C" void notify_ebreak() {
     cout << "EBREAK instruction executed, ending simulation..." << endl;
+
+    uint32_t addr = 0x01000004;
+    uint32_t word = pmem[addr >> 2];
+printf("word = 0x%08x\n", word);
+printf("byte0 = 0x%02x\n", (word >> 0) & 0xff);
+printf("byte1 = 0x%02x\n", (word >> 8) & 0xff);
+printf("byte2 = 0x%02x\n", (word >> 16) & 0xff);
+printf("byte3 = 0x%02x\n", (word >> 24) & 0xff);
+
+
     finish = true;
 }
+
 
 extern "C" int pmem_read_dpi(int raddr) {
     return pmem_read(raddr);
@@ -76,55 +87,48 @@ extern "C" void pmem_write_dpi(int waddr, int wdata, char wmask) {
 
 // 在 load_binary 函数之后添加
 void setup_simple_memory_test() {
-    for (int i = 0; i < 100; i++) {
-        pmem[i] = 0;
-    }
+    // 清空前 100 个字
+    for (int i = 0; i < 100; i++) pmem[i] = 0;
 
-    pmem[0x000/4] = 0x010002B7;  // lui t0, 0x10000 → t0 = 0x10000000
+    // ----------------------------
+    // t0 = 0x10000000
+    // ----------------------------
+    pmem[0x000/4] = 0x010002B7;  // lui x5, 0x10000
 
-    pmem[0x004/4] = 0x01200313;  // addi t1, zero, 0x12
-    pmem[0x008/4] = 0x03400393;  // addi t2, zero, 0x34
-    pmem[0x00C/4] = 0x05600413;  // addi t3, zero, 0x56
-    pmem[0x010/4] = 0x07800493;  // addi t4, zero, 0x78
+    // ----------------------------
+    // t1 = 0xAA
+    // ----------------------------
+    pmem[0x004/4] = 0x0AA00313;  // addi x6, x0, 0xAA
 
-    pmem[0x014/4] = 0x00628023;  // sb t1, 0(t0)
-    pmem[0x018/4] = 0x00729023;  // sb t2, 1(t0)
-    pmem[0x01C/4] = 0x0082A023;  // sb t3, 2(t0)
-    pmem[0x020/4] = 0x0092B023;  // sb t4, 3(t0)
+    // ----------------------------
+    // sw x6, 4(x5)
+    // ----------------------------
+    pmem[0x008/4] = 0x0062A223;  // sw x6, 4(x5)
 
-    pmem[0x024/4] = 0x0002C003;  // lbu t1, 0(t0)
-    pmem[0x028/4] = 0x0012D003;  // lbu t2, 1(t0)
-    pmem[0x02C/4] = 0x0022E003;  // lbu t3, 2(t0)
-    pmem[0x030/4] = 0x0032F003;  // lbu t4, 3(t0)
+    // ----------------------------
+    // lw x8, 4(x5)
+    // ----------------------------
+    pmem[0x00C/4] = 0x0042A403;  // lw x8, 4(x5)
 
-    pmem[0x034/4] = 0x9ABC0337;  // lui t1, 0x9ABC
-    pmem[0x038/4] = 0xDEF08313;  // addi t1, t1, 0xDEF0 → 注意：0xDEF0 是负数！
-    
-    pmem[0x03C/4] = 0x0062A023;  // sw t1, 4(t0)
-    pmem[0x040/4] = 0x0042A003;  // lw t2, 4(t0)
-
-    pmem[0x044/4] = 0x0042B003;  // lbu t3, 4(t0)
-    pmem[0x048/4] = 0x0052C003;  // lbu t4, 5(t0)
-    pmem[0x04C/4] = 0x0062D003;  // lbu t1, 6(t0)
-    pmem[0x050/4] = 0x0072E003;  // lbu t2, 7(t0)
-
-    pmem[0x054/4] = 0x0FF00313;  // addi t1, zero, 0xFF
-    pmem[0x058/4] = 0x00C2C023;  // sb t1, 12(t0) —— 注意：offset=12
-    pmem[0x05C/4] = 0x00C2A003;  // lbu t2, 12(t0)
-
-    pmem[0x060/4] = 0x00100073;  // ebreak
+    // ----------------------------
+    // ebreak
+    // ----------------------------
+    pmem[0x010/4] = 0x00100073;
 }
+
+
+
 int main(int argc, char** argv) {
     // 初始化 Verilator 命令行参数（用于调试/波形等）
     Verilated::commandArgs(argc, argv);
     Verilated::traceEverOn(true);  // 启用信号追踪（用于生成 VCD）
     
     // 使用绝对路径加载程序
-    //const char* program_path = "/home/lz/ysyx-workbench/npc/sum.bin";
-    //load_binary(program_path);
+    const char* program_path = "/home/lz/ysyx-workbench/npc/sum.bin";
+    load_binary(program_path);
     
-    //pmem[0x224/4] = 0x00100073; // ebreak 指令
-     setup_simple_memory_test();
+    pmem[0x224/4] = 0x00100073; // ebreak 指令
+     //setup_simple_memory_test();
 
 
     
@@ -151,15 +155,15 @@ int main(int argc, char** argv) {
         // 2. 触发所有组合逻辑（译码、ALU、控制信号等）
         top->eval();
 
-        // 3. 打印当前周期状态（调试用）
-        cout << "Cycle " << dec << cycle 
-             << ": PC=0x" << hex << top->pc<< dec << endl;
-            //<< ", inst=0x" << hex << top->inst << dec << endl;
+    
 
         // 4. 时钟上升沿：寄存器更新（如 PC、寄存器堆等）
         top->clk = 1;
         top->eval();
         if (tfp) tfp->dump(cycle * 2 + 1);  // 记录上升沿波形
+
+          cout << "[Cycle " << dec << cycle
+         << "] PC = 0x" << hex << top->pc << dec << endl;
 
         // 5. 时钟下降沿：完成一个完整时钟周期
         top->clk = 0;
@@ -169,7 +173,7 @@ int main(int argc, char** argv) {
         cycle++;
         
         // 安全保护：防止无限循环
-        if (cycle > 30) {
+        if (cycle > 20000) {
             cout << "Simulation timeout, ending..." << endl;
             break;
         }
