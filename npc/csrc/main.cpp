@@ -111,7 +111,6 @@ int main(int argc, char** argv) {
 
     top->rst = 0;
 
-
     // 开始仿真:
     int cycle = 0;
     while (!finish) {
