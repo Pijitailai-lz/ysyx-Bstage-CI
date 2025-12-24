@@ -12,8 +12,6 @@ using namespace std;
 // 全局变量用于控制仿真结束
 static bool finish = false;
 
-// 模拟 4KB 物理内存（按字对齐）
-// 1024 个 uint32_t 元素 × 4 字节 = 4096 字节（4KB）
 vector<uint32_t> pmem(102400000, 0);
 
 // 加载二进制文件到内存
@@ -76,18 +74,60 @@ extern "C" void pmem_write_dpi(int waddr, int wdata, char wmask) {
     }
 }
 
+// 在 load_binary 函数之后添加
+void setup_simple_memory_test() {
+    for (int i = 0; i < 100; i++) {
+        pmem[i] = 0;
+    }
+
+    pmem[0x000/4] = 0x010002B7;  // lui t0, 0x10000 → t0 = 0x10000000
+
+    pmem[0x004/4] = 0x01200313;  // addi t1, zero, 0x12
+    pmem[0x008/4] = 0x03400393;  // addi t2, zero, 0x34
+    pmem[0x00C/4] = 0x05600413;  // addi t3, zero, 0x56
+    pmem[0x010/4] = 0x07800493;  // addi t4, zero, 0x78
+
+    pmem[0x014/4] = 0x00628023;  // sb t1, 0(t0)
+    pmem[0x018/4] = 0x00729023;  // sb t2, 1(t0)
+    pmem[0x01C/4] = 0x0082A023;  // sb t3, 2(t0)
+    pmem[0x020/4] = 0x0092B023;  // sb t4, 3(t0)
+
+    pmem[0x024/4] = 0x0002C003;  // lbu t1, 0(t0)
+    pmem[0x028/4] = 0x0012D003;  // lbu t2, 1(t0)
+    pmem[0x02C/4] = 0x0022E003;  // lbu t3, 2(t0)
+    pmem[0x030/4] = 0x0032F003;  // lbu t4, 3(t0)
+
+    pmem[0x034/4] = 0x9ABC0337;  // lui t1, 0x9ABC
+    pmem[0x038/4] = 0xDEF08313;  // addi t1, t1, 0xDEF0 → 注意：0xDEF0 是负数！
+    
+    pmem[0x03C/4] = 0x0062A023;  // sw t1, 4(t0)
+    pmem[0x040/4] = 0x0042A003;  // lw t2, 4(t0)
+
+    pmem[0x044/4] = 0x0042B003;  // lbu t3, 4(t0)
+    pmem[0x048/4] = 0x0052C003;  // lbu t4, 5(t0)
+    pmem[0x04C/4] = 0x0062D003;  // lbu t1, 6(t0)
+    pmem[0x050/4] = 0x0072E003;  // lbu t2, 7(t0)
+
+    pmem[0x054/4] = 0x0FF00313;  // addi t1, zero, 0xFF
+    pmem[0x058/4] = 0x00C2C023;  // sb t1, 12(t0) —— 注意：offset=12
+    pmem[0x05C/4] = 0x00C2A003;  // lbu t2, 12(t0)
+
+    pmem[0x060/4] = 0x00100073;  // ebreak
+}
 int main(int argc, char** argv) {
     // 初始化 Verilator 命令行参数（用于调试/波形等）
     Verilated::commandArgs(argc, argv);
     Verilated::traceEverOn(true);  // 启用信号追踪（用于生成 VCD）
     
     // 使用绝对路径加载程序
-    const char* program_path = "/home/lz/ysyx-workbench/npc/sum.bin";
-    load_binary(program_path);
+    //const char* program_path = "/home/lz/ysyx-workbench/npc/sum.bin";
+    //load_binary(program_path);
     
-    // 在内存末尾放置 ebreak 指令作为 halt 函数
-    pmem[0x224/4] = 0x00100073; // ebreak 指令
-    //  顶层模块
+    //pmem[0x224/4] = 0x00100073; // ebreak 指令
+     setup_simple_memory_test();
+
+
+    
     Vtop* top = new Vtop();
 
     // 创建 VCD 波形文件对象（用于 GTKWave 查看）
@@ -106,15 +146,15 @@ int main(int argc, char** argv) {
     int cycle = 0;
     while (!finish) {
         // 1. 根据当前 PC 从内存中取出指令
-        top->inst = pmem_read(top->pc);
+        //top->inst = pmem_read(top->pc);
 
         // 2. 触发所有组合逻辑（译码、ALU、控制信号等）
         top->eval();
 
         // 3. 打印当前周期状态（调试用）
         cout << "Cycle " << dec << cycle 
-             << ": PC=0x" << hex << top->pc
-             << ", inst=0x" << hex << top->inst << dec << endl;
+             << ": PC=0x" << hex << top->pc<< dec << endl;
+            //<< ", inst=0x" << hex << top->inst << dec << endl;
 
         // 4. 时钟上升沿：寄存器更新（如 PC、寄存器堆等）
         top->clk = 1;
@@ -129,7 +169,7 @@ int main(int argc, char** argv) {
         cycle++;
         
         // 安全保护：防止无限循环
-        if (cycle > 10000) {
+        if (cycle > 30) {
             cout << "Simulation timeout, ending..." << endl;
             break;
         }

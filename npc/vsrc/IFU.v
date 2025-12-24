@@ -1,9 +1,3 @@
-// 指令取指单元（Instruction Fetch Unit, IFU）
-// 功能：在每个时钟周期，根据下一条 PC 地址更新当前 PC，
-//       为下一轮指令译码提供取指地址。
-// 注意：本设计中，实际的“取指”动作由 C++ 仿真层完成（通过 inst 输入），
-//       IFU 仅负责维护和输出当前 PC 值。
-
 module IFU (
   input        clk,        // 时钟信号
   input        rst,        // 复位信号（高电平有效）

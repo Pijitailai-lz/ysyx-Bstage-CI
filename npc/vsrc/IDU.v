@@ -59,7 +59,7 @@ assign imm =
 
   assign is_store = (opcode == 7'b0100011);
 
-  assign is_add   = (opcode == 7'b0110011) && (funct3 == 3'b000);
+  assign is_add   = (opcode == 7'b0110011) && (funct3 == 3'b000) && (inst[31:25] == 7'b0000000);
 
   assign is_addi  = (opcode == 7'b0010011) && (funct3 == 3'b000);
 

@@ -2,8 +2,7 @@ module top (
   input  clk,
   input  rst,
 
-  output [31:0] pc,
-  input  [31:0] inst
+  output [31:0] pc
 );
 
   // DPI-C 导入函数声明
@@ -11,14 +10,14 @@ module top (
   import "DPI-C" function int pmem_read_dpi(input int raddr);
   import "DPI-C" function void pmem_write_dpi(input int waddr, input int wdata, input byte wmask);
 
-  // 内部信号
+  wire [31:0] inst;
   wire [31:0] next_pc;
   wire [31:0] rs1_data, rs2_data;
   wire [4:0]  rd;
   wire [31:0] imm, alu_result, load_data, write_data;
   wire is_add, is_addi, is_lui, is_load, is_store, is_jalr, mem_byte, write_en;
   wire is_lbu, is_ebreak,is_lw,is_sw, is_sb;
-  //5 位寄存器索引
+  
   wire [4:0] rs1_idx = inst[19:15];   // rs1 字段（源寄存器1）
   wire [4:0] rs2_idx = inst[24:20];   // rs2 字段（源寄存器2）
   wire [4:0] rd_idx  = rd;            // 目标寄存器索引（来自指令译码单元 IDU）
@@ -26,10 +25,12 @@ module top (
   // 寄存器堆读出数据
   wire [31:0] rf_rdata1, rf_rdata2;
 
+  assign inst = pmem_read_dpi(pc);  // 自动取指！
+  
   // 实例化 32 寄存器堆
   RegisterFile #(.ADDR_WIDTH(5), .DATA_WIDTH(32)) regfile_inst (
       .clk(clk),
-      .wen(write_en && (rd_idx != 5'd0)),  // ← 关键：x0 (5'd0) 不允许写入
+      .wen(write_en),
       .waddr(rd_idx),
       .wdata(write_data),
       .raddr1(rs1_idx),
@@ -38,9 +39,8 @@ module top (
       .rdata2(rf_rdata2)
   );
 
-  // 强制 x0 读出为 0（即使内部 rf[0] 被错误写入）
-  assign rs1_data = (rs1_idx == 5'd0) ? 32'b0 : rf_rdata1;
-  assign rs2_data = (rs2_idx == 5'd0) ? 32'b0 : rf_rdata2;
+  assign rs1_data = rf_rdata1;
+  assign rs2_data = rf_rdata2;
 
   // 检测 ebreak 指令并调用 C++ 函数
   always @(posedge clk) begin
