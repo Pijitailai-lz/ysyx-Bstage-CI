@@ -1,99 +1,153 @@
-module top(
-    input clk, rst,
-    input ps2_clk, ps2_data,        // PS/2接口信号（时钟和数据）
-    output [6:0] seg0,              // 第0个数码管：显示键码低4位
-    output [6:0] seg1,              // 第1个数码管：显示键码高4位
-    output [6:0] seg2,              // 第2个数码管：显示ASCII码低4位
-    output [6:0] seg3,              // 第3个数码管：显示ASCII码高4位
-    output [6:0] seg4,              // 第4个数码管：显示计数低4位
-    output [6:0] seg5               // 第5个数码管：显示计数高4位
-);
-    // 内部信号定义
-    wire [7:0] keycode;             // PS/2键盘输出的键码
-    wire key_valid;                 // 键码有效信号
-    wire key_pressed;               // 按键按下状态信号
-    wire [7:0] ascii;               // 键码转换得到的ASCII码
-    wire [7:0] key_count;           // 按键计数结果
-    
-    // 实例化PS/2键盘模块
-    ps2_keyboard ps2_keyboard_inst(
-        .clk(clk),
-        .rst(rst),
-        .ps2_clk(ps2_clk),
-        .ps2_data(ps2_data),
-        .out(keycode),
-        .valid(key_valid),
-        .key_pressed(key_pressed)   // 输出按键按下状态信号
-    );
+module top (
+  input  clk,
+  input  rst,
 
-    // 将PS/2键码转换为标准ASCII码
-    keycode_to_ascii keycode_to_ascii_inst(
-        .clk(clk),
-        .rst(rst),
-        .keycode(keycode),
-        .key_valid(key_valid),
-        .ascii(ascii)
-    );
-    
-    // 实例化按键计数模块
-    key_counter key_counter_inst(
-        .clk(clk),
-        .rst(rst),
-        .key_valid(key_valid),
-        .count(key_count)
-    );
-    
-    // 第0个数码管：显示键码低4位
-    seven_seg_decoder seg0_decoder(
-        .clk(clk),
-        .rst(rst),
-        .data(keycode[3:0]),
-        .enable(key_pressed),       // 按键按下时使能
-        .seg(seg0)
-    );
-    
-    // 第1个数码管：显示键码高4位
-    seven_seg_decoder seg1_decoder(
-        .clk(clk),
-        .rst(rst),
-        .data(keycode[7:4]),
-        .enable(key_pressed),       // 按键按下时使能
-        .seg(seg1)
-    );
-    
-    // 第2个数码管：显示ASCII码低4位
-    seven_seg_decoder seg2_decoder(
-        .clk(clk),
-        .rst(rst),
-        .data(ascii[3:0]),
-        .enable(key_pressed),       // 按键按下时使能
-        .seg(seg2)
-    );
-    
-    // 第3个数码管：显示ASCII码高4位
-    seven_seg_decoder seg3_decoder(
-        .clk(clk),
-        .rst(rst),
-        .data(ascii[7:4]),
-        .enable(key_pressed),       // 按键按下时使能
-        .seg(seg3)
-    );
-    
-    // 第4个数码管：显示计数低4位
-    seven_seg_decoder seg4_decoder(
-        .clk(clk),
-        .rst(rst),
-        .data(key_count[3:0]),
-        .enable(1'b1),              
-        .seg(seg4)
-    );
-    
-    // 第5个数码管：显示计数高4位
-    seven_seg_decoder seg5_decoder(
-        .clk(clk),
-        .rst(rst),
-        .data(key_count[7:4]),
-        .enable(1'b1),           
-        .seg(seg5)
-    );
+  output [31:0] pc
+);
+
+  // DPI-C 导入函数声明
+  import "DPI-C" function void notify_ebreak();
+  import "DPI-C" function int pmem_read_dpi(input int raddr);
+  import "DPI-C" function void pmem_write_dpi(input int waddr, input int wdata, input byte wmask);
+
+  wire [31:0] inst;
+  wire [31:0] next_pc;
+  wire [31:0] rs1_data, rs2_data;
+  wire [4:0]  rd;
+  wire [31:0] imm, alu_result, load_data, write_data;
+  wire is_add, is_addi, is_lui, is_load, is_store, is_jalr, mem_byte, write_en;
+  wire is_lbu, is_ebreak,is_lw,is_sw, is_sb;
+  
+  wire [4:0] rs1_idx = inst[19:15];   // rs1
+  wire [4:0] rs2_idx = inst[24:20];   // rs2
+  wire [4:0] rd_idx  = rd;            // rd
+
+  // 寄存器堆读出数据
+  wire [31:0] rf_rdata1, rf_rdata2;
+
+  assign inst = pmem_read_dpi(pc - 32'h80000000);  // 自动取指！
+  
+  // 实例化寄存器堆
+  RegisterFile #(.ADDR_WIDTH(5), .DATA_WIDTH(32)) regfile_inst (
+      .clk(clk),
+      .wen(write_en),
+      .waddr(rd_idx),
+      .wdata(write_data),
+      .raddr1(rs1_idx),
+      .raddr2(rs2_idx),
+      .rdata1(rf_rdata1),
+      .rdata2(rf_rdata2)
+  );
+
+  assign rs1_data = rf_rdata1;
+  assign rs2_data = rf_rdata2;
+
+  // 检测 ebreak 指令并调用 C++ 函数
+  always @(posedge clk) begin
+    if (is_ebreak) begin
+      $display("EBREAK instruction detected at PC: 0x%08x", pc);
+      notify_ebreak();
+    end
+  end
+
+  // 访存逻辑load_data
+  reg [31:0] rdata;
+  wire [31:0] mem_rdata;
+  wire [31:0] mem_addr;
+  wire mem_ren;
+  wire mem_wen;
+  wire [31:0] mem_wdata;
+  wire [3:0] wmask;
+
+  // 访存单元实例化
+  LSU lsu_inst (
+    .is_load(is_load),
+    .is_store(is_store),
+    .is_lbu(is_lbu),
+    .is_lw(is_lw),
+    .mem_byte(mem_byte),
+    .alu_result(alu_result),
+    .rs2_data(rs2_data),
+    .mem_rdata(rdata),
+    .mem_addr(mem_addr),
+    .mem_wen(mem_wen),
+    .mem_ren(mem_ren),
+    .mem_wdata(mem_wdata),
+    .wmask(wmask),
+    .load_data(load_data)
+  );
+
+  // 访存操作
+  //读内存：组合逻辑
+always @(*) begin
+  if (mem_ren)
+    rdata = pmem_read_dpi(mem_addr);
+  else
+    rdata = 32'b0;
+end
+
+//写内存：时序逻辑
+always @(posedge clk) begin
+  if (mem_wen) begin
+    pmem_write_dpi(mem_addr, mem_wdata, {4'b0, wmask});
+  end
+end
+
+
+  // 功能模块实例化
+  IFU ifu_inst (
+    .clk(clk),
+    .rst(rst),
+    .next_pc(next_pc),
+    .pc(pc)
+  );
+
+  IDU idu_inst (
+    .inst(inst),
+    .rd(rd),
+    .imm(imm),
+    .is_add(is_add),
+    .is_addi(is_addi),
+    .is_lui(is_lui),
+    .is_load(is_load),
+    .is_store(is_store),
+    .is_jalr(is_jalr),
+    .is_ebreak(is_ebreak),
+    .mem_byte(mem_byte),
+    .is_lbu(is_lbu),
+    .is_lw(is_lw),
+    .is_sw(is_sw),   
+    .is_sb(is_sb)     
+  );
+
+  EXU exu_inst (
+    .is_add(is_add),
+    .is_addi(is_addi),
+    .is_lui(is_lui),
+    .is_jalr(is_jalr),
+    .is_load(is_load),
+    .is_store(is_store),
+    .rs1_data(rs1_data),
+    .rs2_data(rs2_data),
+    .imm(imm),
+    .alu_result(alu_result)
+  );
+
+  WBU wbu_inst (
+    .clk(clk),
+    .rst(rst),
+    .rd(rd),
+    .is_add(is_add),
+    .is_addi(is_addi),
+    .is_lui(is_lui),
+    .is_load(is_load),
+    .is_jalr(is_jalr),
+    .alu_result(alu_result),
+    .load_data(load_data),
+    .current_pc(pc),
+    .next_pc(next_pc),
+    .write_data(write_data),
+    .write_en(write_en)
+  );
+
 endmodule
