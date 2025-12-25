@@ -31,14 +31,6 @@ void load_binary(const char *filename) {
 // DPI-C 函数实现
 extern "C" void notify_ebreak() {
     cout << "EBREAK instruction executed, ending simulation..." << endl;
-
-//    uint32_t addr = 0x01000004;
-//    uint32_t word = pmem[addr >> 2];
-//  printf("word = 0x%08x\n", word);
-//  printf("byte0 = 0x%02x\n", (word >> 0) & 0xff);
-//  printf("byte1 = 0x%02x\n", (word >> 8) & 0xff);
-//  printf("byte2 = 0x%02x\n", (word >> 16) & 0xff);
-//  printf("byte3 = 0x%02x\n", (word >> 24) & 0xff);
     finish = true;
 }
 
@@ -83,12 +75,22 @@ int main(int argc, char** argv) {
     Verilated::traceEverOn(true);          // 启用信号追踪（用于生成 VCD）
     
     // 使用绝对路径加载程序
-    const char* program_path = "/home/lz/ysyx-workbench/npc/mem.bin";  
-    load_binary(program_path);
-    pmem[0x1218/4] = 0x00100073; // ebreak 指令
+    //const char* program_path = "/home/lz/ysyx-workbench/npc/mem.bin";  
+    //load_binary(program_path);
+    //pmem[0x1218/4] = 0x00100073; // ebreak 指令
 
     // 测试用例
     //setup_simple_memory_test();
+
+
+    if (argc < 2) {
+    std::cerr << "Usage: " << argv[0] << " <program.bin>" << std::endl;
+    return 1;
+    }
+
+    const char* program_path = argv[1];
+    load_binary(program_path);
+
 
     Vtop* top = new Vtop();
 
