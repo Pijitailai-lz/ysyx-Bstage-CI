@@ -25,7 +25,7 @@ module top (
   // 寄存器堆读出数据
   wire [31:0] rf_rdata1, rf_rdata2;
 
-  assign inst = pmem_read_dpi(pc - 32'h80000000);  // 自动取指！
+  assign inst = pmem_read_dpi(pc);  // 自动取指！
   
   // 实例化寄存器堆
   RegisterFile #(.ADDR_WIDTH(5), .DATA_WIDTH(32)) regfile_inst (

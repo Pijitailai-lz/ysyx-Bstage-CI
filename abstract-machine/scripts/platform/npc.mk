@@ -27,5 +27,5 @@ image: image-dep
 
 run: insert-arg
 	echo "TODO: add command here to run simulation"
-	/home/lz/ysyx-workbench/npc/build/top $(IMAGE).bin
+
 .PHONY: insert-arg

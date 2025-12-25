@@ -12,7 +12,7 @@ using namespace std;
 // 全局变量:用于控制仿真结束
 static bool finish = false;
 
-vector<uint32_t> pmem(409600000, 0);
+vector<uint32_t> pmem(102400000, 0);
 
 // 加载二进制文件到内存
 void load_binary(const char *filename) {
@@ -82,21 +82,10 @@ int main(int argc, char** argv) {
     Verilated::commandArgs(argc, argv);    // 初始化 Verilator 命令行参数（用于调试/波形等）
     Verilated::traceEverOn(true);          // 启用信号追踪（用于生成 VCD）
     
-
-    if (argc < 2) {
-    std::cerr << "Usage: " << argv[0] << " <program.bin>" << std::endl;
-    return 1;
-}
-
-const char* program_path = argv[1];
-load_binary(program_path);
-
-
-
-
-    //const char* program_path = "/home/lz/ysyx-workbench/npc/mem.bin";  
-    //load_binary(program_path);
-    //pmem[0x1218/4] = 0x00100073; // ebreak 指令
+    // 使用绝对路径加载程序
+    const char* program_path = "/home/lz/ysyx-workbench/npc/mem.bin";  
+    load_binary(program_path);
+    pmem[0x1218/4] = 0x00100073; // ebreak 指令
 
     // 测试用例
     //setup_simple_memory_test();
@@ -149,7 +138,7 @@ load_binary(program_path);
         cycle++;
         
         // 安全保护：防止无限循环
-        if (cycle > 30) {
+        if (cycle > 7000) {
             cout << "Simulation timeout, ending..." << endl;
             break;
         }
