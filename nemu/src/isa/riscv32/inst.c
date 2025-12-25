@@ -124,17 +124,30 @@ static int decode_exec(Decode *s) {
   INSTPAT("0000001 ????? ????? 000 ????? 01100 11", mul   , R, R(rd) = src1 * src2);
   INSTPAT("0000001 ????? ????? 001 ????? 01100 11", mulh  , R, R(rd) = ((int64_t)(sword_t)src1 * (int64_t)(sword_t)src2) >> 32);
 
-  INSTPAT("0000001 ????? ????? 100 ????? 01100 11", div   , R,
-    R(rd) = (src2 == 0) ? -1 : (sword_t)src1 / (sword_t)src2
-  );
+  INSTPAT("0000001 ????? ????? 100 ????? 01100 11", div, R,
+  if (src2 == 0) {
+    R(rd) = -1;
+  } else if (src1 == 0x80000000 && src2 == 0xFFFFFFFF) {
+    R(rd) = 0x80000000;
+  } else {
+    R(rd) = (sword_t)src1 / (sword_t)src2;
+  });
+
 
   INSTPAT("0000001 ????? ????? 101 ????? 01100 11", divu  , R,
     R(rd) = (src2 == 0) ? 0xFFFFFFFFu : (word_t)src1 / (word_t)src2
   );
 
-  INSTPAT("0000001 ????? ????? 110 ????? 01100 11", rem   , R,
-    R(rd) = (src2 == 0) ? src1 : (sword_t)src1 % (sword_t)src2
-  );
+  INSTPAT("0000001 ????? ????? 110 ????? 01100 11", rem, R,
+  if (src2 == 0) {
+    R(rd) = src1;
+  } else if (src1 == 0x80000000 && src2 == 0xFFFFFFFF) {
+    R(rd) = 0;
+  } else {
+    R(rd) = (sword_t)src1 % (sword_t)src2;
+  }
+);
+
 
   INSTPAT("0000001 ????? ????? 111 ????? 01100 11", remu  , R,
     R(rd) = (src2 == 0) ? src1 : (word_t)src1 % (word_t)src2
