@@ -74,4 +74,5 @@ module IDU (
   // 内存访问粒度控制：
   assign mem_byte = is_lbu || is_sb;
 
+  //assign error = is_load | is_store | is_add | is_addi | is_lui | is_jalr | is_ebreak | is_lbu | is_lw | is_sw | is_sb;
 endmodule
