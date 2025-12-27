@@ -29,8 +29,12 @@ void load_binary(const char *filename) {
 }
 
 // DPI-C 函数实现
-extern "C" void notify_ebreak() {
-    cout << "EBREAK instruction executed, ending simulation..." << endl;
+extern "C" void notify_ebreak(int ebreak_code) {
+     if (ebreak_code == 0) {
+        cout << "HIT GOOD TRAP" << endl;
+    } else {
+        cout << "HIT BAD TRAP, code = " << ebreak_code << endl;
+    }
     finish = true;
 }
 
@@ -140,7 +144,7 @@ int main(int argc, char** argv) {
         cycle++;
         
         // 安全保护：防止无限循环
-        if (cycle > 7000) {
+        if (cycle > 10) {
             cout << "Simulation timeout, ending..." << endl;
             break;
         }

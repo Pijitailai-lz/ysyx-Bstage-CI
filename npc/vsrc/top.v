@@ -6,7 +6,7 @@ module top (
 );
 
   // DPI-C 导入函数声明
-  import "DPI-C" function void notify_ebreak();
+  import "DPI-C" function void notify_ebreak(input int ebreak_code);
   import "DPI-C" function int pmem_read_dpi(input int raddr);
   import "DPI-C" function void pmem_write_dpi(input int waddr, input int wdata, input byte wmask);
 
@@ -20,6 +20,7 @@ module top (
   
   wire [4:0] rs1_idx = inst[19:15];   // rs1
   wire [4:0] rs2_idx = inst[24:20];   // rs2
+  wire [31:0] ebreak_code;
   wire [4:0] rd_idx  = rd;            // rd
 
   // 寄存器堆读出数据
@@ -36,17 +37,17 @@ module top (
       .raddr1(rs1_idx),
       .raddr2(rs2_idx),
       .rdata1(rf_rdata1),
-      .rdata2(rf_rdata2)
+      .rdata2(rf_rdata2),
+      .rdata10(ebreak_code)
   );
 
   assign rs1_data = rf_rdata1;
   assign rs2_data = rf_rdata2;
-
   // 检测 ebreak 指令并调用 C++ 函数
   always @(posedge clk) begin
     if (is_ebreak) begin
       $display("EBREAK instruction detected at PC: 0x%08x", pc);
-      notify_ebreak();
+      notify_ebreak(ebreak_code);
     end
   end
 
