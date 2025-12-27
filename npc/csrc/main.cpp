@@ -144,10 +144,10 @@ int main(int argc, char** argv) {
         cycle++;
         
         // 安全保护：防止无限循环
-        if (cycle > 10) {
-            cout << "Simulation timeout, ending..." << endl;
-            break;
-        }
+        //if (cycle > 999990) {
+        //    cout << "Simulation timeout, ending..." << endl;
+        //    break;
+        //}
     }
 
     // 关闭并释放波形文件资源

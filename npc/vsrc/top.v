@@ -82,7 +82,7 @@ module top (
   //读内存：组合逻辑
 always @(*) begin
   if (mem_ren)
-    rdata = pmem_read_dpi(mem_addr);
+    rdata = pmem_read_dpi(mem_addr - 32'h80000000);
   else
     rdata = 32'b0;
 end
@@ -90,7 +90,7 @@ end
 //写内存：时序逻辑
 always @(posedge clk) begin
   if (mem_wen) begin
-    pmem_write_dpi(mem_addr, mem_wdata, {4'b0, wmask});
+    pmem_write_dpi(mem_addr - 32'h80000000, mem_wdata, {4'b0, wmask});
   end
 end
 
@@ -143,6 +143,7 @@ end
     .is_lui(is_lui),
     .is_load(is_load),
     .is_jalr(is_jalr),
+    .is_ebreak(is_ebreak),
     .alu_result(alu_result),
     .load_data(load_data),
     .current_pc(pc),
