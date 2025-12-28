@@ -2,9 +2,14 @@
 #include <klib.h>
 #include <klib-macros.h>
 #include <stdarg.h>
+#include <limits.h>
 
 #if !defined(__ISA_NATIVE__) || defined(__NATIVE_USE_KLIB__)
 
+/* 输出一个字符：
+ * - out != NULL: 写入字符串
+ * - out == NULL: 调用 putch 输出到串口
+ */
 static void put_char(char **out, char c, size_t *cnt, size_t limit) {
   if (out) {
     if (*cnt + 1 < limit) {
@@ -17,6 +22,7 @@ static void put_char(char **out, char c, size_t *cnt, size_t limit) {
   (*cnt)++;
 }
 
+/* 打印无符号整数（base = 10 / 16） */
 static void print_uint(char **out, uint32_t val, int base,
                        size_t *cnt, size_t limit) {
   char buf[32];
@@ -38,13 +44,18 @@ static void print_uint(char **out, uint32_t val, int base,
   }
 }
 
+/* 打印有符号整数（修复 INT32_MIN 溢出问题） */
 static void print_int(char **out, int32_t val,
                       size_t *cnt, size_t limit) {
   if (val < 0) {
     put_char(out, '-', cnt, limit);
-    val = -val;
+
+    /* 使用 uint32_t 避免 INT32_MIN 溢出 */
+    uint32_t u = (uint32_t)(-(int64_t)val);
+    print_uint(out, u, 10, cnt, limit);
+  } else {
+    print_uint(out, (uint32_t)val, 10, cnt, limit);
   }
-  print_uint(out, (uint32_t)val, 10, cnt, limit);
 }
 
 int vsnprintf(char *out, size_t n, const char *fmt, va_list ap) {
@@ -92,13 +103,14 @@ int vsnprintf(char *out, size_t n, const char *fmt, va_list ap) {
         break;
       }
       default:
-        // unknown format, print it literally
+        /* 未知格式符，按字面输出 */
         put_char(out ? &ptr : NULL, '%', &cnt, n);
         put_char(out ? &ptr : NULL, *fmt, &cnt, n);
         break;
     }
   }
 
+  /* 保证字符串以 '\0' 结尾 */
   if (out && n > 0) {
     if (cnt < n) *ptr = '\0';
     else out[n - 1] = '\0';
@@ -136,4 +148,3 @@ int printf(const char *fmt, ...) {
 }
 
 #endif
-
