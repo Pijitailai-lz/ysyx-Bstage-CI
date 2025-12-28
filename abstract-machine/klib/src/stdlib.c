@@ -29,17 +29,46 @@ int atoi(const char* nptr) {
   return x;
 }
 
-void *malloc(size_t size) {
+/* void *malloc(size_t size) {
   // On native, malloc() will be called during initializaion of C runtime.
   // Therefore do not call panic() here, else it will yield a dead recursion:
   //   panic() -> putchar() -> (glibc) -> malloc() -> panic()
 #if !(defined(__ISA_NATIVE__) && defined(__NATIVE_USE_KLIB__))
   panic("Not implemented");
 #endif
+  return NULL; 
+}   */
+
+
+
+extern Area heap;
+
+void *malloc(size_t size) {
+#if !(defined(__ISA_NATIVE__) && defined(__NATIVE_USE_KLIB__))
+  static uintptr_t cur = 0;
+
+  if (cur == 0) {
+    cur = (uintptr_t)heap.start;
+  }
+
+  // 按 8 字节对齐（RTFM 要求）
+  size = (size + 7) & ~7;
+
+  if (cur + size > (uintptr_t)heap.end) {
+    return NULL;  // 堆耗尽
+  }
+
+  void *ret = (void *)cur;
+  cur += size;
+  return ret;
+#else
+  // native + klib 情况下，交给系统 malloc
   return NULL;
+#endif
 }
 
 void free(void *ptr) {
+   (void)ptr;
 }
 
 #endif
