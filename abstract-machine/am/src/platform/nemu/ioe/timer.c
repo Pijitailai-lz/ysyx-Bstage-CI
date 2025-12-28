@@ -5,7 +5,14 @@ void __am_timer_init() {
 }
 
 void __am_timer_uptime(AM_TIMER_UPTIME_T *uptime) {
-  uptime->us = 0;
+  uint32_t hi1, hi2, lo;
+  do {
+    hi1 = inl(RTC_ADDR + 4);  // 先读高位
+    lo  = inl(RTC_ADDR + 0);  // 再读低位
+    hi2 = inl(RTC_ADDR + 4);  // 再读一次高位
+  } while (hi1 != hi2);       // 如果变了，重读
+
+  uptime->us = ((uint64_t)hi1 << 32) | lo;
 }
 
 void __am_timer_rtc(AM_TIMER_RTC_T *rtc) {
