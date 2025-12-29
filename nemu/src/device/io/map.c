@@ -58,6 +58,10 @@ word_t map_read(paddr_t addr, int len, IOMap *map) {
   paddr_t offset = addr - map->low;
   invoke_callback(map->callback, offset, len, false); // prepare data to read
   word_t ret = host_read(map->space + offset, len);
+
+  Log("[MMIO READ ] %-10s addr=0x%08x len=%d data=0x%08x pc=0x%08x",
+      map->name, addr, len, ret, cpu.pc);
+
   return ret;
 }
 
@@ -65,6 +69,10 @@ void map_write(paddr_t addr, int len, word_t data, IOMap *map) {
   assert(len >= 1 && len <= 8);
   check_bound(map, addr);
   paddr_t offset = addr - map->low;
+
+  Log("[MMIO WRITE] %-10s addr=0x%08x len=%d data=0x%08x pc=0x%08x",
+      map->name, addr, len, data, cpu.pc);
+
   host_write(map->space + offset, len, data);
   invoke_callback(map->callback, offset, len, true);
 }
