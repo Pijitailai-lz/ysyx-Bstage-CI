@@ -151,6 +151,13 @@ config ITRACE_COND
   string "Only trace instructions when the condition is true"
   default "true"
 
+config WATCHPOINT
+  bool "Enable watchpoint support"
+  default n
+  help
+    Enable watchpoint functionality for debugging.
+    Watchpoints allow monitoring memory access at specific addresses.
+    
 config DTRACE
   depends on TRACE && MODE_SYSTEM
   bool "Enable device access trace (MMIO)"
