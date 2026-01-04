@@ -30,7 +30,7 @@ module RegisterFile #(
   end
 
   // 显示前16个寄存器值
-  always @(posedge clk) begin
+/*  always @(posedge clk) begin
     $display("Cycle: Register values");
     $display("x0:  0x%08x  x1:  0x%08x  x2:  0x%08x  x3:  0x%08x", 
              rf[0], rf[1], rf[2], rf[3]);
@@ -41,7 +41,7 @@ module RegisterFile #(
     $display("x12: 0x%08x  x13: 0x%08x  x14: 0x%08x  x15: 0x%08x", 
              rf[12], rf[13], rf[14], rf[15]);
     $display("----------------------------------------");
-  end
+  end  */
 
   assign rdata1 = rf[raddr1];
   assign rdata2 = rf[raddr2];

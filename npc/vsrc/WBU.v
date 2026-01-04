@@ -40,7 +40,7 @@ module WBU (
 
   always @(posedge clk) begin
     if (!rst && write_en) begin
-      $display("write data : x%0d <= 0x%08x", rd, write_data);
+//      $display("write data : x%0d <= 0x%08x", rd, write_data);
     end
   end
 

@@ -26,7 +26,7 @@ module top (
   // 寄存器堆读出数据
   wire [31:0] rf_rdata1, rf_rdata2;
 
-  assign inst = pmem_read_dpi(pc - 32'h80000000);    // 自动取指！
+  assign inst = pmem_read_dpi(pc);    // 自动取指！
   
   // 实例化寄存器堆
   RegisterFile #(.ADDR_WIDTH(5), .DATA_WIDTH(32)) regfile_inst (
@@ -46,7 +46,7 @@ module top (
   // 检测 ebreak 指令并调用 C++ 函数
   always @(posedge clk) begin
     if (is_ebreak) begin
-      $display("EBREAK instruction detected at PC: 0x%08x", pc);
+//      $display("EBREAK instruction detected at PC: 0x%08x", pc);
       notify_ebreak(ebreak_code);
     end
   end
@@ -82,7 +82,7 @@ module top (
   //读内存：组合逻辑
 always @(*) begin
   if (mem_ren)
-    rdata = pmem_read_dpi(mem_addr - 32'h80000000);
+    rdata = pmem_read_dpi(mem_addr);
   else
     rdata = 32'b0;
 end
@@ -90,7 +90,7 @@ end
 //写内存：时序逻辑
 always @(posedge clk) begin
   if (mem_wen) begin
-    pmem_write_dpi(mem_addr - 32'h80000000, mem_wdata, {4'b0, wmask});
+    pmem_write_dpi(mem_addr, mem_wdata, {4'b0, wmask});
   end
 end
 
