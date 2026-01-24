@@ -143,13 +143,26 @@ config TRACE_END
 
 config ITRACE
   depends on TRACE && TARGET_NATIVE_ELF && ENGINE_INTERPRETER
-  bool "Enable instruction tracer"
+  bool "Enable instruction tracer (ITrace)"
   default y
 
 config ITRACE_COND
   depends on ITRACE
   string "Only trace instructions when the condition is true"
   default "true"
+
+  config MTRACE
+  bool "Enable memory tracer (MTrace)"
+  default n
+  help
+    Log all physical memory read/write operations to the log file.
+
+config MTRACE_COND
+  string "MTrace condition"
+  default "true"
+  depends on MTRACE
+  help
+    C-style expression to filter MTrace. Example: (addr >= 0x80000000 && addr < 0x80001000)
 
 config WATCHPOINT
   bool "Enable watchpoint support"
@@ -160,7 +173,7 @@ config WATCHPOINT
     
 config DTRACE
   depends on TRACE && MODE_SYSTEM
-  bool "Enable device access trace (MMIO)"
+  bool "Enable device access tracer (DTrace)"
   default n
   help
     Trace MMIO device read/write operations.
