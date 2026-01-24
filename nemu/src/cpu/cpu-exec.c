@@ -12,7 +12,7 @@
 *
 * See the Mulan PSL v2 for more details.
 ***************************************************************************************/
-
+#include <string.h>
 #include <cpu/cpu.h>
 #include <cpu/decode.h>
 #include <cpu/difftest.h>
@@ -25,6 +25,23 @@
  */
 #define MAX_INST_TO_PRINT 10
 
+
+#define IRINGBUF_SIZE 16
+#define IRINGBUF_LEN  128
+
+typedef struct {
+  char log[IRINGBUF_LEN];
+} IringEntry;
+static IringEntry iring_buffer[IRINGBUF_SIZE];
+static int iring_ptr = 0;   // 总是指向下一个要写入的位置
+static bool iring_full = false; // 缓冲区是否已经写满过一圈
+static void iringbuf_write(const char *log) {
+  strncpy(iring_buffer[iring_ptr].log, log, IRINGBUF_LEN - 1);
+  iring_buffer[iring_ptr].log[IRINGBUF_LEN - 1] = '\0'; // 确保字符串结尾
+  iring_ptr = (iring_ptr + 1) % IRINGBUF_SIZE;
+  if (iring_ptr == 0) iring_full = true;
+}
+
 CPU_state cpu = {};
 uint64_t g_nr_guest_inst = 0;
 static uint64_t g_timer = 0; // unit: us
@@ -33,6 +50,7 @@ static bool g_print_step = false;
 void device_update();
 
 static void trace_and_difftest(Decode *_this, vaddr_t dnpc) {
+  iringbuf_write(_this->logbuf);
 #ifdef CONFIG_ITRACE_COND
   if (ITRACE_COND) { log_write("%s\n", _this->logbuf); }
 #endif
@@ -93,9 +111,28 @@ static void statistic() {
   if (g_timer > 0) Log("simulation frequency = " NUMBERIC_FMT " inst/s", g_nr_guest_inst * 1000000 / g_timer);
   else Log("Finish running in less than 1 us and can not calculate the simulation frequency");
 }
+static void iringbuf_display() {
+  if (!iring_full && iring_ptr == 0) return;
+
+  printf(ANSI_FMT("\n=== Instruction Ring Buffer ===\n", ANSI_FG_YELLOW));
+  
+  int i = iring_full ? iring_ptr : 0; // 如果满了，从 ptr 开始（最旧的）；没满从 0 开始
+  int end = iring_ptr;
+
+  do {
+    if (i == (iring_ptr - 1 + IRINGBUF_SIZE) % IRINGBUF_SIZE) {
+      printf(ANSI_FMT("  --> %s\n", ANSI_FG_RED), iring_buffer[i].log);
+    } else {
+      printf("      %s\n", iring_buffer[i].log);
+    }
+    i = (i + 1) % IRINGBUF_SIZE;
+  } while (i != end);
+  printf(ANSI_FMT("===============================\n", ANSI_FG_YELLOW));
+}
 
 void assert_fail_msg() {
   isa_reg_display();
+  iringbuf_display();
   statistic();
 }
 
