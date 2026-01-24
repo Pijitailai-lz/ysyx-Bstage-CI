@@ -54,7 +54,7 @@ word_t paddr_read(paddr_t addr, int len) {
   if (likely(in_pmem(addr))) {
     word_t ret = pmem_read(addr, len);
 #ifdef CONFIG_MTRACE
-    if (MTRACE_COND) {
+    if (CONFIG_MTRACE_COND) {
       log_write("[pmem read ] addr = " FMT_PADDR " len = %d data = " FMT_WORD " pc = " FMT_WORD "\n",
           addr, len, ret, cpu.pc);
     }
@@ -69,7 +69,7 @@ word_t paddr_read(paddr_t addr, int len) {
 void paddr_write(paddr_t addr, int len, word_t data) {
 if (likely(in_pmem(addr))) {
 #ifdef CONFIG_MTRACE
-    if (MTRACE_COND) {
+    if (CONFIG_MTRACE_COND) {
       log_write("[pmem write] addr = " FMT_PADDR " len = %d data = " FMT_WORD " pc = " FMT_WORD "\n",
           addr, len, data, cpu.pc);
     }
