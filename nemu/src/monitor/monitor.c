@@ -117,10 +117,10 @@ void init_monitor(int argc, char *argv[]) {
 
   /* Initialize memory. */
   init_mem();
-
+#ifdef CONFIG_FTRACE
   /* ---  ftrace 的初始化 --- */
   init_ftrace(elf_file);
-
+#endif
   /* Initialize devices. */
   IFDEF(CONFIG_DEVICE, init_device());
 

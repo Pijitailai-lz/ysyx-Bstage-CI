@@ -2,7 +2,7 @@
 #include <common.h>
 #include <errno.h>
 #include <string.h>
-
+#ifdef CONFIG_FTRACE
 // 1. 定义存储函数信息的结构体
 typedef struct {
   char name[64];
@@ -110,3 +110,4 @@ void ftrace_ret(vaddr_t pc) {
     printf("0x%08x: %*sret  [%s]\n", (unsigned int)pc, stack_depth * 2, "", name);
   }
 }
+#endif

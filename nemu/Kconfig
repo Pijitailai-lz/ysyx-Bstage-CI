@@ -164,13 +164,6 @@ config MTRACE_COND
   help
     C-style expression to filter MTrace. Example: (addr >= 0x80000000 && addr < 0x80001000)
 
-config WATCHPOINT
-  bool "Enable watchpoint support"
-  default n
-  help
-    Enable watchpoint functionality for debugging.
-    Watchpoints allow monitoring memory access at specific addresses.
-    
 config DTRACE
   depends on TRACE && MODE_SYSTEM
   bool "Enable device access tracer (DTrace)"
@@ -178,6 +171,19 @@ config DTRACE
   help
     Trace MMIO device read/write operations.
 
+config FTRACE
+  bool "Enable function trace (Ftrace)"
+  default n
+  help
+    Enable function call/return tracing. 
+    You need to provide an ELF file to parse symbols.
+
+config WATCHPOINT
+  bool "Enable watchpoint support"
+  default n
+  help
+    Enable watchpoint functionality for debugging.
+    Watchpoints allow monitoring memory access at specific addresses.
 config DIFFTEST
   depends on TARGET_NATIVE_ELF
   bool "Enable differential testing"
