@@ -1,5 +1,7 @@
 #include <elf.h>
 #include <common.h>
+#include <errno.h>
+#include <string.h>
 
 // 1. 定义存储函数信息的结构体
 typedef struct {
@@ -13,18 +15,33 @@ FtraceSymbol *funcs = NULL;
 int func_cnt = 0;
 
 void init_ftrace(const char *elf_file) {
-  if (elf_file == NULL) return;
+  if (elf_file == NULL) {
+    printf("Ftrace: No ELF file provided, skipping...\n");
+    return;
+  }
+
+  // --- 调试打印：检查传入的路径到底长什么样 ---
+  printf("Ftrace debug: attempt to open [%s]\n", elf_file);
 
   FILE *fp = fopen(elf_file, "rb");
-  Assert(fp, "Can not open '%s'", elf_file);
+  if (!fp) {
+    // 如果打开失败，打印详细原因和路径的十六进制，检查是否有不可见字符
+    printf("Ftrace Error: %s (errno: %d)\n", strerror(errno), errno);
+    printf("Path hex dump: ");
+    for(int i = 0; elf_file[i] != '\0'; i++) {
+        printf("%02x ", (unsigned char)elf_file[i]);
+    }
+    printf("\n");
+    Assert(fp, "Can not open '%s'. Check the path and permissions.", elf_file);
+  }
 
   // --- 读取 ELF Header ---
   Elf32_Ehdr ehdr;
-  // 修复：检查返回值，防止 -Werror=unused-result
   size_t n = fread(&ehdr, sizeof(Elf32_Ehdr), 1, fp);
   Assert(n == 1, "Fail to read ELF header");
 
   if (memcmp(ehdr.e_ident, ELFMAG, SELFMAG) != 0) {
+    fclose(fp);
     Assert(0, "Not a valid ELF file");
   }
 
@@ -41,34 +58,35 @@ void init_ftrace(const char *elf_file) {
 
   for (int i = 0; i < ehdr.e_shnum; i++) {
     if (shdr[i].sh_type == SHT_SYMTAB) {
-      // 找到符号表
       nr_sym = shdr[i].sh_size / sizeof(Elf32_Sym);
       symtab = malloc(shdr[i].sh_size);
       fseek(fp, shdr[i].sh_offset, SEEK_SET);
-      // 修复：检查返回值
-      n = fread(symtab, shdr[i].sh_size, 1, fp);
-      Assert(n == 1, "Fail to read symtab");
+      size_t rs = fread(symtab, shdr[i].sh_size, 1, fp);
+      Assert(rs == 1, "Fail to read symtab");
 
-      // 找到对应的字符串表
       int strtab_idx = shdr[i].sh_link;
       strtab = malloc(shdr[strtab_idx].sh_size);
       fseek(fp, shdr[strtab_idx].sh_offset, SEEK_SET);
-      // 修复：检查返回值
-      n = fread(strtab, shdr[strtab_idx].sh_size, 1, fp);
-      Assert(n == 1, "Fail to read strtab");
+      rs = fread(strtab, shdr[strtab_idx].sh_size, 1, fp);
+      Assert(rs == 1, "Fail to read strtab");
       break; 
     }
+  }
+
+  if (symtab == NULL || strtab == NULL) {
+    fclose(fp);
+    free(shdr);
+    Assert(0, "Symbol table or string table not found in ELF");
   }
 
   // --- 提取函数符号 ---
   funcs = malloc(sizeof(FtraceSymbol) * nr_sym); 
 
   for (int i = 0; i < nr_sym; i++) {
-    // 过滤：只有类型为函数的符号才记录
     if (ELF32_ST_TYPE(symtab[i].st_info) == STT_FUNC) {
       const char *name = strtab + symtab[i].st_name;
       strncpy(funcs[func_cnt].name, name, 63);
-      funcs[func_cnt].name[63] = '\0'; // 确保字符串结尾
+      funcs[func_cnt].name[63] = '\0';
       funcs[func_cnt].addr = symtab[i].st_value;
       funcs[func_cnt].size = symtab[i].st_size;
       func_cnt++;
@@ -80,9 +98,9 @@ void init_ftrace(const char *elf_file) {
   free(symtab);
   free(strtab); 
   fclose(fp);
+  printf("Ftrace: successfully loaded %d symbols\n", func_cnt);
 }
 
-// 给定一个地址，返回函数名
 const char* find_func_name(vaddr_t addr) {
   for (int i = 0; i < func_cnt; i++) {
     if (addr >= funcs[i].addr && addr < funcs[i].addr + funcs[i].size) {
@@ -96,18 +114,12 @@ static int stack_depth = 0;
 
 void ftrace_call(vaddr_t pc, vaddr_t target) {
   const char *name = find_func_name(target);
-  printf("0x%08x: ", (unsigned int)pc);
-  for (int i = 0; i < stack_depth; i++) printf("  ");
-  printf("call [%s@0x%08x]\n", name, (unsigned int)target);
-  
+  printf("0x%08x: %*scall [%s@0x%08x]\n", (unsigned int)pc, stack_depth * 2, "", name, (unsigned int)target);
   stack_depth++;
 }
 
 void ftrace_ret(vaddr_t pc) {
   if (stack_depth > 0) stack_depth--; 
-  
   const char *name = find_func_name(pc);
-  printf("0x%08x: ", (unsigned int)pc);
-  for (int i = 0; i < stack_depth; i++) printf("  ");
-  printf("ret  [%s]\n", name);
+  printf("0x%08x: %*sret  [%s]\n", (unsigned int)pc, stack_depth * 2, "", name);
 }
