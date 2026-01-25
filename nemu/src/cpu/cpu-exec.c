@@ -29,6 +29,7 @@
 #define IRINGBUF_SIZE 16
 #define IRINGBUF_LEN  128
 
+#ifdef CONFIG_ITRACE
 typedef struct {
   char log[IRINGBUF_LEN];
 } IringEntry;
@@ -41,6 +42,7 @@ static void iringbuf_write(const char *log) {
   iring_ptr = (iring_ptr + 1) % IRINGBUF_SIZE;
   if (iring_ptr == 0) iring_full = true;
 }
+#endif
 
 CPU_state cpu = {};
 uint64_t g_nr_guest_inst = 0;
@@ -50,7 +52,9 @@ static bool g_print_step = false;
 void device_update();
 
 static void trace_and_difftest(Decode *_this, vaddr_t dnpc) {
+#ifdef CONFIG_ITRACE
   iringbuf_write(_this->logbuf);
+#endif
 #ifdef CONFIG_ITRACE_COND
   if (ITRACE_COND) { log_write("%s\n", _this->logbuf); }
 #endif
@@ -111,6 +115,8 @@ static void statistic() {
   if (g_timer > 0) Log("simulation frequency = " NUMBERIC_FMT " inst/s", g_nr_guest_inst * 1000000 / g_timer);
   else Log("Finish running in less than 1 us and can not calculate the simulation frequency");
 }
+
+#ifdef CONFIG_ITRACE
 static void iringbuf_display() {
   if (!iring_full && iring_ptr == 0) return;
 
@@ -129,10 +135,13 @@ static void iringbuf_display() {
   } while (i != end);
   printf(ANSI_FMT("===============================\n", ANSI_FG_YELLOW));
 }
+#endif
 
 void assert_fail_msg() {
   isa_reg_display();
+#ifdef CONFIG_ITRACE
   iringbuf_display();
+#endif
   statistic();
 }
 
