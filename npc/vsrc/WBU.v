@@ -1,3 +1,4 @@
+//WBU(WriteBack Unit): 将数据写入寄存器, 并更新PC
 module WBU (
   input        clk,
   input        rst,
@@ -12,11 +13,13 @@ module WBU (
   input [31:0] alu_result,
   input [31:0] load_data,
   input [31:0] current_pc,
+  input [31:0] ebreak_code,
 
   output [31:0] next_pc,
   output [31:0] write_data,
   output        write_en
 );
+  import "DPI-C" function void notify_ebreak(input int ebreak_code);
 
   // 写回数据选择
   assign write_data =
@@ -37,11 +40,11 @@ module WBU (
     is_jalr   ? (alu_result & 32'hfffffffe) :
                 (current_pc + 4);
 
-
   always @(posedge clk) begin
-    if (!rst && write_en) begin
-      $display("write data : x%0d <= 0x%08x", rd, write_data);
+        if (is_ebreak && !rst) begin 
+            notify_ebreak(ebreak_code);
+        end
     end
-  end
+
 
 endmodule

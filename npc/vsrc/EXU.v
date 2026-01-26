@@ -1,3 +1,4 @@
+//EXU(EXecution Unit): 负责根据控制信号控制ALU, 对数据进行计算
 module EXU (
   input        is_add,      // add（R-type 加法）
   input        is_addi,     // addi（I-type 加法）

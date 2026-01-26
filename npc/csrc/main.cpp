@@ -1,3 +1,4 @@
+#include <sys/time.h>
 #include <iostream>
 #include <vector>
 #include <cstdint>
@@ -5,14 +6,28 @@
 #include <cstring>
 #include "Vtop.h"              // 由 Verilator 生成的顶层模块头文件
 #include "verilated.h"         // Verilator 运行时库
-#include "verilated_vcd_c.h"   // VCD 波形文件支持
+//#include "verilated_vcd_c.h"   // VCD 波形文件支持
 
 using namespace std;
+
+#define PMEM_BASE  0x80000000
+#define UART_ADDR  0x10000000
+#define UPTIME_LO_ADDR   0x10000018
+#define UPTIME_HI_ADDR   0x1000001c
 
 // 全局变量:用于控制仿真结束
 static bool finish = false;
 
+static uint64_t boot_time_us = 0;
+
 vector<uint32_t> pmem(102400000, 0);
+
+
+static uint64_t get_time_us() {
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    return tv.tv_sec * 1000000ULL + tv.tv_usec;
+}
 
 // 加载二进制文件到内存
 void load_binary(const char *filename) {
@@ -21,45 +36,67 @@ void load_binary(const char *filename) {
         cerr << "Error: Cannot open file " << filename << endl;
         exit(1);
     }
-    
-    // 读取二进制数据到内存（按字读取）
     size_t words_read = fread(pmem.data(), sizeof(uint32_t), pmem.size(), file);
-    cout << "Loaded " << words_read << " words from " << filename << " into memory" << endl;
+    cout << "\033[1;34mLoaded " << words_read << " words from " << filename << " into memory\033[0m" << endl;
     fclose(file);
 }
 
-// DPI-C 函数实现
 extern "C" void notify_ebreak(int ebreak_code) {
      if (ebreak_code == 0) {
-        cout << "HIT GOOD TRAP" << endl;
+        cout << "\033[1;32mHIT GOOD TRAP\033[0m" << endl;
     } else {
-        cout << "HIT BAD TRAP, code = " << ebreak_code << endl;
+        cout << "\033[1;31mHIT BAD TRAP\033[0m, exit_code = " << ebreak_code << endl;
     }
     finish = true;
 }
 
 
 extern "C" int pmem_read_dpi(int raddr) {
-    if ((raddr & 0x3) == 0 && raddr < pmem.size() * 4) {
-        uint32_t data = pmem[raddr >> 2];
-        cout << "Reading 0x" << hex << data
-             << " from memory[" << (raddr >> 2) << "]" << endl;
-        return data;
+    uint32_t addr = (uint32_t)raddr;
+    static uint64_t latch_uptime = 0;
+
+    if (addr == UPTIME_LO_ADDR) {
+        latch_uptime = get_time_us() - boot_time_us;
+        return (int)(latch_uptime & 0xffffffff);
+    }
+    if (addr == UPTIME_HI_ADDR) {
+        return (int)(latch_uptime >> 32);
+    }
+    if (addr >= PMEM_BASE) {
+        uint32_t offset = addr - PMEM_BASE;
+        if ((offset >> 2) < pmem.size()) {
+            return pmem[offset >> 2];
+        }
     }
     return 0;
 }
 
-extern "C" void pmem_write_dpi(int waddr, int wdata, char wmask) {
-    // 总是往地址为`waddr & ~0x3u`的4字节按写掩码`wmask`写入`wdata`
-    uint32_t aligned_addr = waddr & ~0x3u;
-    if (aligned_addr < pmem.size() * 4) {
-        uint32_t& mem_word = pmem[aligned_addr >> 2];
+extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask) {
+    uint32_t addr = (uint32_t)waddr;
+
+    if (addr == UART_ADDR) {
         for (int i = 0; i < 4; i++) {
             if (wmask & (1 << i)) {
-                mem_word = (mem_word & ~(0xFF << (i * 8))) | (((wdata >> (i * 8)) & 0xFF) << (i * 8));
+                char ch = (wdata >> (i * 8)) & 0xFF;
+                putchar(ch);
+                fflush(stdout);
             }
         }
-        cout << "Writing to memory[" << (aligned_addr >> 2) << "] = 0x" << hex << mem_word << dec << endl;
+        return;
+    }
+
+    if (addr >= PMEM_BASE) {
+        uint32_t offset = addr - PMEM_BASE;
+        if ((offset >> 2) < pmem.size()) {
+            uint32_t &word = pmem[offset >> 2];
+            for (int i = 0; i < 4; i++) {
+                if (wmask & (1 << i)) {
+                    word = (word & ~(0xFF << (i * 8)))
+                         | ((wdata >> (i * 8) & 0xFF) << (i * 8));
+                }
+            }
+        }
+        return;
     }
 }
 
@@ -75,15 +112,19 @@ void setup_simple_memory_test() {
 
 int main(int argc, char** argv) {
     
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    boot_time_us = tv.tv_sec * 1000000ULL + tv.tv_usec;
+
     Verilated::commandArgs(argc, argv);    // 初始化 Verilator 命令行参数（用于调试/波形等）
-    Verilated::traceEverOn(true);          // 启用信号追踪（用于生成 VCD）
+    //Verilated::traceEverOn(true);          // 启用信号追踪（用于生成 VCD）
     
     // 使用绝对路径加载程序
     //const char* program_path = "/home/lz/ysyx-workbench/npc/mem.bin";  
     //load_binary(program_path);
     //pmem[0x1218/4] = 0x00100073; // ebreak 指令
 
-    // 测试用例
+
     //setup_simple_memory_test();
 
 
@@ -99,9 +140,9 @@ int main(int argc, char** argv) {
     Vtop* top = new Vtop();
 
     // 创建 VCD 波形文件对象（用于 GTKWave 查看）
-    VerilatedVcdC* tfp = new VerilatedVcdC;
-    top->trace(tfp, 99);       // 追踪所有信号，深度设为 99
-    tfp->open("npc.vcd");      // 输出文件名
+    //VerilatedVcdC* tfp = new VerilatedVcdC;
+    //top->trace(tfp, 99);       // 追踪所有信号，深度设为 99
+    //tfp->open("npc.vcd");      // 输出文件名
 
     // 初始状态：复位
     top->clk = 0;
@@ -110,7 +151,7 @@ int main(int argc, char** argv) {
 
     top->clk = 1;
     top->eval();
-    if (tfp) tfp->dump(0);
+    //if (tfp) tfp->dump(0);
 
     top->clk = 0;
     top->eval();
@@ -127,23 +168,21 @@ int main(int argc, char** argv) {
         // 2. 时钟上升沿：寄存器更新（如 PC、寄存器堆等）
         top->clk = 1;
         top->eval();
-        if (tfp) tfp->dump(cycle * 2 + 1);  // 记录上升沿波形
+        //if (tfp) tfp->dump(cycle * 2 + 1);  // 记录上升沿波形
 
         if (finish) {
             break;   // 立刻退出，不再打印 PC
         }   
 
-          cout << "[Cycle " << dec << cycle
-         << "] PC = 0x" << hex << top->pc << dec << endl;
+        //  cout << "[Cycle " << dec << cycle
+        // << "] PC = 0x" << hex << top->pc << dec << endl;
 
         // 3. 时钟下降沿：完成一个完整时钟周期
         top->clk = 0;
         top->eval();
-        if (tfp) tfp->dump(cycle * 2 + 2);  // 记录下降沿波形
+        //if (tfp) tfp->dump(cycle * 2 + 2);  // 记录下降沿波形
 
         cycle++;
-        
-        // 安全保护：防止无限循环
         //if (cycle > 999990) {
         //    cout << "Simulation timeout, ending..." << endl;
         //    break;
@@ -151,11 +190,11 @@ int main(int argc, char** argv) {
     }
 
     // 关闭并释放波形文件资源
-    if (tfp) {
-        tfp->close();
-        cout << "Waveform written to npc.vcd" << endl;
-        delete tfp;
-    }
+    //if (tfp) {
+    //    tfp->close();
+    //    cout << "Waveform written to npc.vcd" << endl;
+    //    delete tfp;
+    //}
 
     // 释放顶层模块
     delete top;
