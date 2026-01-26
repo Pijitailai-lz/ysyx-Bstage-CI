@@ -128,6 +128,7 @@ static int cmd_watchpoint(char *args) {
   printf("已设置监视点 %d: %s(初始值: 0x%08x)\n", wp->NO, wp->expr, wp->old_val);
   return 0;
 }
+
 static int cmd_delete_watchpoint(char *args) { 
   if (args == NULL || args[0] == '\0') {
     printf("用法: d <监视点序号>\n示例: d 1\n");

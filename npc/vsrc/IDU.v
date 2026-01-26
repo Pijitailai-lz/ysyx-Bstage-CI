@@ -1,0 +1,80 @@
+//IDU(Instruction Decode Unit): 负责对当前指令进行译码, 准备执行阶段需要使用的数据和控制信号
+
+module IDU (
+  input  [31:0] inst,        // 当前待译码的指令
+
+  output [4:0]  rd,          // 目标寄存器rd
+  output [31:0] imm,         // 扩展后的32位立即数
+  output        is_add,      
+  output        is_addi,     
+  output        is_lui,      
+  output        is_load,     // 加载类指令（lw/lbu）
+  output        is_store,    // 存储类指令（sw/sb）
+  output        is_jalr,     
+  output        is_ebreak,   
+  output        mem_byte,    // 字节访问：1 表示 lbu/sb，0 表示 lw/sw
+  output        is_lbu,
+  output        is_lw,
+  output        is_sw,      
+  output        is_sb         
+);
+
+
+  wire [6:0] opcode;   // 操作码
+  wire [2:0] funct3;   // 功能码
+
+  assign opcode = inst[6:0];
+  assign funct3 = inst[14:12];
+
+  
+  assign rd = inst[11:7]; // 目标寄存器rd
+
+
+  wire [11:0] imm_i = inst[31:20];
+  wire [11:0] imm_s = {inst[31:25], inst[11:7]};
+  wire [19:0] imm_u = inst[31:12];
+
+  // 指令类型判断
+  wire is_itype = (opcode == 7'b0010011) ||  // addi
+                (opcode == 7'b0000011) ||  // load lw ibu
+                (opcode == 7'b1100111);    // jalr
+
+  wire is_stype = (opcode == 7'b0100011);    // store sw sb
+  wire is_utype = (opcode == 7'b0110111);    // lui
+  wire is_rtype = (opcode == 7'b0110011);    // add
+
+  // 32位符号/零扩展立即数
+  assign imm =
+      is_itype ? {{20{imm_i[11]}}, imm_i} :
+      is_stype ? {{20{imm_s[11]}}, imm_s} :
+      is_utype ? {imm_u, 12'b0} :
+      32'b0;
+
+
+  assign is_load  = (opcode == 7'b0000011);
+
+  assign is_store = (opcode == 7'b0100011);
+
+  assign is_add   = (opcode == 7'b0110011) && (funct3 == 3'b000) && (inst[31:25] == 7'b0000000);
+
+  assign is_addi  = (opcode == 7'b0010011) && (funct3 == 3'b000);
+
+  assign is_lui   = (opcode == 7'b0110111);
+
+  assign is_jalr  = (opcode == 7'b1100111) && (funct3 == 3'b000);
+
+  assign is_ebreak = (inst == 32'h00100073);
+
+  assign is_lbu   = is_load && (funct3 == 3'b100);
+
+  assign is_lw    = is_load && (funct3 == 3'b010);
+
+  assign is_sw    = is_store && (funct3 == 3'b010);
+
+  assign is_sb    = is_store && (funct3 == 3'b000);
+
+  // 内存访问粒度控制：
+  assign mem_byte = is_lbu || is_sb;
+
+  //assign error = is_load | is_store | is_add | is_addi | is_lui | is_jalr | is_ebreak | is_lbu | is_lw | is_sw | is_sb;
+endmodule

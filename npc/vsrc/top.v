@@ -1,99 +1,111 @@
-module top(
-    input clk, rst,
-    input ps2_clk, ps2_data,        // PS/2接口信号（时钟和数据）
-    output [6:0] seg0,              // 第0个数码管：显示键码低4位
-    output [6:0] seg1,              // 第1个数码管：显示键码高4位
-    output [6:0] seg2,              // 第2个数码管：显示ASCII码低4位
-    output [6:0] seg3,              // 第3个数码管：显示ASCII码高4位
-    output [6:0] seg4,              // 第4个数码管：显示计数低4位
-    output [6:0] seg5               // 第5个数码管：显示计数高4位
-);
-    // 内部信号定义
-    wire [7:0] keycode;             // PS/2键盘输出的键码
-    wire key_valid;                 // 键码有效信号
-    wire key_pressed;               // 按键按下状态信号
-    wire [7:0] ascii;               // 键码转换得到的ASCII码
-    wire [7:0] key_count;           // 按键计数结果
-    
-    // 实例化PS/2键盘模块
-    ps2_keyboard ps2_keyboard_inst(
-        .clk(clk),
-        .rst(rst),
-        .ps2_clk(ps2_clk),
-        .ps2_data(ps2_data),
-        .out(keycode),
-        .valid(key_valid),
-        .key_pressed(key_pressed)   // 输出按键按下状态信号
-    );
+module top (
+  input  clk,
+  input  rst,
 
-    // 将PS/2键码转换为标准ASCII码
-    keycode_to_ascii keycode_to_ascii_inst(
-        .clk(clk),
-        .rst(rst),
-        .keycode(keycode),
-        .key_valid(key_valid),
-        .ascii(ascii)
-    );
+  output [31:0] pc
+);
+
+  import "DPI-C" function void notify_ebreak(input int ebreak_code);
+  import "DPI-C" function int pmem_read_dpi(input int raddr);
+  import "DPI-C" function void pmem_write_dpi(input int waddr, input int wdata, input byte wmask);
+
+  wire [31:0] inst;
+  wire [31:0] next_pc;
+  wire [4:0]  rd , rs1, rs2;
+  wire [31:0] rs1_data, rs2_data;
+  wire [31:0] imm, alu_result, load_data, write_data;
+  wire is_add, is_addi, is_lui, is_load, is_store, is_jalr, is_lbu, is_ebreak,is_lw,is_sw, is_sb;
+  wire mem_byte, write_en;
+  wire [31:0] ebreak_code;
+
+  assign rs1 = inst[19:15];
+  assign rs2 = inst[24:20];
+  
+  RegisterFile #(.ADDR_WIDTH(5), .DATA_WIDTH(32)) regfile_inst (
+      .clk(clk),
+      .wen(write_en),
+      .waddr(rd),
+      .wdata(write_data),
+      .raddr1(rs1),
+      .raddr2(rs2),
+
+      .rdata1(rs1_data),
+      .rdata2(rs2_data),
+      .rdata10(ebreak_code)
+  );
+
+  IFU ifu_inst (
+    .clk(clk),
+    .rst(rst),
+    .next_pc(next_pc),
+
+    .inst(inst),
+    .pc(pc)
+  );
+
+  IDU idu_inst (
+    .inst(inst),
+
+    .rd(rd),
+    .imm(imm),
+    .is_add(is_add),
+    .is_addi(is_addi),
+    .is_lui(is_lui),
+    .is_load(is_load),
+    .is_store(is_store),
+    .is_jalr(is_jalr),
+    .is_ebreak(is_ebreak),
+    .mem_byte(mem_byte),
+    .is_lbu(is_lbu),
+    .is_lw(is_lw),
+    .is_sw(is_sw),   
+    .is_sb(is_sb)     
+  );
+
+  EXU exu_inst (
+    .is_add(is_add),
+    .is_addi(is_addi),
+    .is_lui(is_lui),
+    .is_jalr(is_jalr),
+    .is_load(is_load),
+    .is_store(is_store),
+    .rs1_data(rs1_data),
+    .rs2_data(rs2_data),
+    .imm(imm),
+
+    .alu_result(alu_result)
+  );
+
+  LSU lsu_inst (
+    .clk(clk),           
+    .is_load(is_load),
+    .is_store(is_store),
+    .is_lbu(is_lbu),
+    .is_lw(is_lw),
+    .mem_byte(mem_byte),
+    .alu_result(alu_result),
+    .rs2_data(rs2_data),
     
-    // 实例化按键计数模块
-    key_counter key_counter_inst(
-        .clk(clk),
-        .rst(rst),
-        .key_valid(key_valid),
-        .count(key_count)
-    );
-    
-    // 第0个数码管：显示键码低4位
-    seven_seg_decoder seg0_decoder(
-        .clk(clk),
-        .rst(rst),
-        .data(keycode[3:0]),
-        .enable(key_pressed),       // 按键按下时使能
-        .seg(seg0)
-    );
-    
-    // 第1个数码管：显示键码高4位
-    seven_seg_decoder seg1_decoder(
-        .clk(clk),
-        .rst(rst),
-        .data(keycode[7:4]),
-        .enable(key_pressed),       // 按键按下时使能
-        .seg(seg1)
-    );
-    
-    // 第2个数码管：显示ASCII码低4位
-    seven_seg_decoder seg2_decoder(
-        .clk(clk),
-        .rst(rst),
-        .data(ascii[3:0]),
-        .enable(key_pressed),       // 按键按下时使能
-        .seg(seg2)
-    );
-    
-    // 第3个数码管：显示ASCII码高4位
-    seven_seg_decoder seg3_decoder(
-        .clk(clk),
-        .rst(rst),
-        .data(ascii[7:4]),
-        .enable(key_pressed),       // 按键按下时使能
-        .seg(seg3)
-    );
-    
-    // 第4个数码管：显示计数低4位
-    seven_seg_decoder seg4_decoder(
-        .clk(clk),
-        .rst(rst),
-        .data(key_count[3:0]),
-        .enable(1'b1),              
-        .seg(seg4)
-    );
-    
-    // 第5个数码管：显示计数高4位
-    seven_seg_decoder seg5_decoder(
-        .clk(clk),
-        .rst(rst),
-        .data(key_count[7:4]),
-        .enable(1'b1),           
-        .seg(seg5)
-    );
+    .load_data(load_data)
+  );
+
+  WBU wbu_inst (
+    .clk(clk),
+    .rst(rst),
+    .rd(rd),
+    .is_add(is_add),
+    .is_addi(is_addi),
+    .is_lui(is_lui),
+    .is_load(is_load),
+    .is_jalr(is_jalr),
+    .is_ebreak(is_ebreak),
+    .alu_result(alu_result),
+    .load_data(load_data),
+    .current_pc(pc),
+    .ebreak_code(ebreak_code),
+
+    .next_pc(next_pc),
+    .write_data(write_data),
+    .write_en(write_en)
+  );
 endmodule

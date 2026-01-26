@@ -26,6 +26,7 @@ image: image-dep
 	@$(OBJCOPY) -S --set-section-flags .bss=alloc,contents -O binary $(IMAGE).elf $(IMAGE).bin
 
 run: insert-arg
-	echo "TODO: add command here to run simulation"
+	echo " Running NPC"
+	/home/lz/ysyx-workbench/npc/build/top $(IMAGE).bin
 
 .PHONY: insert-arg
