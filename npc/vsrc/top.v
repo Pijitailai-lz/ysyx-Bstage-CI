@@ -5,10 +5,6 @@ module top (
   output [31:0] pc
 );
 
-  import "DPI-C" function void notify_ebreak(input int ebreak_code);
-  import "DPI-C" function int pmem_read_dpi(input int raddr);
-  import "DPI-C" function void pmem_write_dpi(input int waddr, input int wdata, input byte wmask);
-
   wire [31:0] inst;
   wire [31:0] next_pc;
   wire [4:0]  rd , rs1, rs2;

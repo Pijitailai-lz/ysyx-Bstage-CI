@@ -2,15 +2,15 @@ TOPNAME = top
 BUILD_DIR = ./build
 OBJ_DIR = $(BUILD_DIR)/obj_dir
 BIN = $(BUILD_DIR)/$(TOPNAME)
-
 VERILATOR = verilator
+INC_PATH = $(abspath ./include)
 # 编译选项
 VERILATOR_CFLAGS += -MMD --build -cc \
 				-O3 --x-assign fast --x-initial fast --noassert \
 				--trace \
 				--public-flat-rw
 VERILATOR_LDFLAGS += -lreadline
-
+VERILATOR_CFLAGS += -CFLAGS -I$(INC_PATH)
 # 源文件
 VSRCS = $(shell find $(abspath ./vsrc) -name "*.v")
 CSRCS = $(shell find $(abspath ./csrc) -name "*.c" -o -name "*.cc" -o -name "*.cpp")

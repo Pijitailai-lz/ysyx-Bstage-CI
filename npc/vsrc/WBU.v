@@ -19,7 +19,7 @@ module WBU (
   output [31:0] write_data,
   output        write_en
 );
-  import "DPI-C" function void notify_ebreak(input int ebreak_code);
+  import "DPI-C" function void notify_ebreak(input int ebreak_code,input int pc);
 
   // 写回数据选择
   assign write_data =
@@ -42,7 +42,7 @@ module WBU (
 
   always @(posedge clk) begin
         if (is_ebreak && !rst) begin 
-            notify_ebreak(ebreak_code);
+            notify_ebreak(ebreak_code,current_pc);
         end
     end
 
