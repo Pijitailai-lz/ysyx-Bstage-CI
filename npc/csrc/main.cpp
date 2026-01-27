@@ -29,7 +29,6 @@ static uint64_t get_time_us() {
     return tv.tv_sec * 1000000ULL + tv.tv_usec;
 }
 
-// 加载二进制文件到内存
 void load_binary(const char *filename) {
     FILE *file = fopen(filename, "rb");
     if (!file) {
@@ -100,6 +99,14 @@ extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask) {
     }
 }
 
+void execute_once(Vtop* top) {
+    top->eval();
+    top->clk = 1;
+    top->eval();
+    top->clk = 0;
+    top->eval();
+}
+
 //test:
 void setup_simple_memory_test() {
     for (int i = 0; i < 100; i++) pmem[i] = 0;
@@ -116,14 +123,12 @@ int main(int argc, char** argv) {
     gettimeofday(&tv, NULL);
     boot_time_us = tv.tv_sec * 1000000ULL + tv.tv_usec;
 
-    Verilated::commandArgs(argc, argv);    // 初始化 Verilator 命令行参数（用于调试/波形等）
-    //Verilated::traceEverOn(true);          // 启用信号追踪（用于生成 VCD）
+    Verilated::commandArgs(argc, argv);    // 初始化 Verilator 命令行参数
     
     // 使用绝对路径加载程序
     //const char* program_path = "/home/lz/ysyx-workbench/npc/mem.bin";  
     //load_binary(program_path);
     //pmem[0x1218/4] = 0x00100073; // ebreak 指令
-
 
     //setup_simple_memory_test();
 
@@ -138,63 +143,41 @@ int main(int argc, char** argv) {
 
 
     Vtop* top = new Vtop();
-
-    // 创建 VCD 波形文件对象（用于 GTKWave 查看）
-    //VerilatedVcdC* tfp = new VerilatedVcdC;
-    //top->trace(tfp, 99);       // 追踪所有信号，深度设为 99
-    //tfp->open("npc.vcd");      // 输出文件名
-
-    // 初始状态：复位
     top->clk = 0;
     top->rst = 1;
     top->eval();
 
     top->clk = 1;
     top->eval();
-    //if (tfp) tfp->dump(0);
 
     top->clk = 0;
     top->eval();
 
     top->rst = 0;
 
-    // 开始仿真:
-    int cycle = 0;
+
+    char line[128];
+    printf("\n\033[1;32mNPC Debugger (SDB) Started!\033[0m\n");
     while (!finish) {
-        
-        // 1. 触发所有组合逻辑（译码、ALU、控制信号等）
-        top->eval();
+        printf("(npc) "); 
+        if (fgets(line, sizeof(line), stdin) == NULL) break;
 
-        // 2. 时钟上升沿：寄存器更新（如 PC、寄存器堆等）
-        top->clk = 1;
-        top->eval();
-        //if (tfp) tfp->dump(cycle * 2 + 1);  // 记录上升沿波形
+        char *arg = strtok(line, " \n");
+        if (arg == NULL) continue;
 
-        if (finish) {
-            break;   // 立刻退出，不再打印 PC
-        }   
-
-        //  cout << "[Cycle " << dec << cycle
-        // << "] PC = 0x" << hex << top->pc << dec << endl;
-
-        // 3. 时钟下降沿：完成一个完整时钟周期
-        top->clk = 0;
-        top->eval();
-        //if (tfp) tfp->dump(cycle * 2 + 2);  // 记录下降沿波形
-
-        cycle++;
-        //if (cycle > 999990) {
-        //    cout << "Simulation timeout, ending..." << endl;
-        //    break;
-        //}
+        if (strcmp(arg, "q") == 0) { break; } 
+        else if (strcmp(arg, "si") == 0) {
+            char *n_str = strtok(NULL, " \n");
+            int n = (n_str == NULL) ? 1 : atoi(n_str);
+            for (int i = 0; i < n && !finish; i++) {
+                execute_once(top);
+                printf("  step %d: PC = 0x%08x\n", i + 1, top->pc);
+            }
+        } 
+        else {
+            printf("Unknown command: %s\n", arg);
+        }
     }
-
-    // 关闭并释放波形文件资源
-    //if (tfp) {
-    //    tfp->close();
-    //    cout << "Waveform written to npc.vcd" << endl;
-    //    delete tfp;
-    //}
 
     // 释放顶层模块
     delete top;
