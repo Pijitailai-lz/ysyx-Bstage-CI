@@ -6,6 +6,8 @@
 #include <cstring>
 #include "Vtop.h"              // 由 Verilator 生成的顶层模块头文件
 #include "verilated.h"         // Verilator 运行时库
+#include <readline/readline.h>
+#include <readline/history.h>
 //#include "verilated_vcd_c.h"   // VCD 波形文件支持
 
 using namespace std;
@@ -107,6 +109,52 @@ void execute_once(Vtop* top) {
     top->eval();
 }
 
+static int cmd_si(char *args, Vtop *top) {
+    char *arg = strtok(NULL, " ");
+    int n = (arg == NULL) ? 1 : atoi(arg);
+    
+    for (int i = 0; i < n && !finish; i++) {
+        execute_once(top);
+        if (n <= 10) printf("  step %d: PC = 0x%08x\n", i + 1, top->pc);
+    }
+    return 0;
+}
+
+static int cmd_q(char *args, Vtop *top) {
+    return -1;
+}
+
+static struct {
+  const char *name;
+  const char *description;
+  int (*handler) (char *, Vtop *);
+} cmd_table [] = {
+  { "q", "Exit NPC", cmd_q },
+  { "si", "Step into the next instruction", cmd_si },
+};
+
+#define NR_CMD (sizeof(cmd_table) / sizeof(cmd_table[0]))
+
+void sdb_mainloop(Vtop *top) {
+    for (char *str; (str = readline("(npc) ")) != NULL; ) {
+        add_history(str);
+        char *cmd = strtok(str, " ");
+        if (cmd == NULL) { free(str); continue; }
+
+        int i;
+        for (i = 0; i < NR_CMD; i++) {
+            if (strcmp(cmd, cmd_table[i].name) == 0) {
+                if (cmd_table[i].handler(NULL, top) < 0) { 
+                    free(str); 
+                    return; 
+                }
+                break;
+            }
+        }
+        if (i == NR_CMD) { printf("Unknown command '%s'\n", cmd); }
+        free(str);
+    }
+}
 //test:
 void setup_simple_memory_test() {
     for (int i = 0; i < 100; i++) pmem[i] = 0;
@@ -130,9 +178,6 @@ int main(int argc, char** argv) {
     //load_binary(program_path);
     //pmem[0x1218/4] = 0x00100073; // ebreak 指令
 
-    //setup_simple_memory_test();
-
-
     if (argc < 2) {
     std::cerr << "Usage: " << argv[0] << " <program.bin>" << std::endl;
     return 1;
@@ -140,44 +185,15 @@ int main(int argc, char** argv) {
 
     const char* program_path = argv[1];
     load_binary(program_path);
-
+   //setup_simple_memory_test();
 
     Vtop* top = new Vtop();
-    top->clk = 0;
-    top->rst = 1;
-    top->eval();
-
-    top->clk = 1;
-    top->eval();
-
-    top->clk = 0;
-    top->eval();
-
+    top->clk = 0; top->rst = 1; top->eval();
+    top->clk = 1; top->eval();
+    top->clk = 0; top->eval();
     top->rst = 0;
 
-
-    char line[128];
-    printf("\n\033[1;32mNPC Debugger (SDB) Started!\033[0m\n");
-    while (!finish) {
-        printf("(npc) "); 
-        if (fgets(line, sizeof(line), stdin) == NULL) break;
-
-        char *arg = strtok(line, " \n");
-        if (arg == NULL) continue;
-
-        if (strcmp(arg, "q") == 0) { break; } 
-        else if (strcmp(arg, "si") == 0) {
-            char *n_str = strtok(NULL, " \n");
-            int n = (n_str == NULL) ? 1 : atoi(n_str);
-            for (int i = 0; i < n && !finish; i++) {
-                execute_once(top);
-                printf("  step %d: PC = 0x%08x\n", i + 1, top->pc);
-            }
-        } 
-        else {
-            printf("Unknown command: %s\n", arg);
-        }
-    }
+    sdb_mainloop(top);
 
     // 释放顶层模块
     delete top;
