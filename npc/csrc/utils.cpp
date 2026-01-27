@@ -84,6 +84,12 @@ extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask) {
     }
 }
 
+extern "C" void itrace( int pc,  int inst) {
+    char buf[128];
+    disassemble(buf, sizeof(buf), (uint64_t)pc, (uint8_t *)&inst, 4);
+    printf("itrace: 0x%08x:  %08x  %-20s\n", (uint32_t)pc, (uint32_t)inst, buf);
+}
+
 void isa_reg_display() {
     if (g_top == NULL) {
         printf("Error: g_top_ptr is NULL\n");

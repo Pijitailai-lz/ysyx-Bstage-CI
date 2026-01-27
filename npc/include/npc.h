@@ -27,7 +27,10 @@ extern vector<uint32_t> pmem;
 extern Vtop* g_top;
 extern "C" int pmem_read_dpi(int raddr);
 extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask);
+extern "C" void itrace(int pc,int inst);
 
+void init_disasm();
+void disassemble(char *str, int size, uint64_t pc, uint8_t *code, int nbyte) ;
 void reset(Vtop* top) ;
 void isa_reg_display();
 uint64_t get_time_us();

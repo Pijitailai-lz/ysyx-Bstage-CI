@@ -20,6 +20,7 @@ int main(int argc, char** argv) {
     Vtop* top = new Vtop();
     g_top = top;
     reset(top);
+    init_disasm();
     printf("\033[1;32mNPC Reset Finished.\033[0m\n");
     sdb_mainloop();
 
