@@ -1,5 +1,7 @@
 #include "npc.h"
 
+Vtop* g_top = NULL;
+
 int main(int argc, char** argv) {
     
     struct timeval tv;
@@ -11,20 +13,16 @@ int main(int argc, char** argv) {
     if (argc < 2) {
     std::cerr << "Usage: " << argv[0] << " <program.bin>" << std::endl;
     return 1;
-    }
-
+}
     const char* program_path = argv[1];
     load_binary(program_path);
 
     Vtop* top = new Vtop();
-    top->clk = 0; top->rst = 1; top->eval();
-    top->clk = 1; top->eval();
-    top->clk = 0; top->eval();
-    top->rst = 0;
+    g_top = top;
+    reset(top);
+    printf("\033[1;32mNPC Reset Finished.\033[0m\n");
+    sdb_mainloop();
 
-    sdb_mainloop(top);
-
-    // 释放顶层模块
     delete top;
     return 0;
 }

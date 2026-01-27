@@ -24,13 +24,17 @@ using namespace std;
 extern bool finish;
 extern uint64_t boot_time_us;
 extern vector<uint32_t> pmem;
+extern Vtop* g_top;
+extern "C" int pmem_read_dpi(int raddr);
+extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask);
 
-// 函数原型
+void reset(Vtop* top) ;
+void isa_reg_display();
 uint64_t get_time_us();
 void load_binary(const char *filename);
 void execute_once(Vtop* top);
 void execute_n_times(Vtop* top, uint64_t n);
-void sdb_mainloop(Vtop *top);
+void sdb_mainloop();
 void setup_simple_memory_test();
 
 #endif
