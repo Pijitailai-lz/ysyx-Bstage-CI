@@ -46,18 +46,22 @@ extern "C" void notify_ebreak(int ebreak_code, int pc) {
 extern "C" int pmem_read_dpi(int raddr) {
     uint32_t addr = (uint32_t)raddr;
     static uint64_t latch_uptime = 0;
+    int rdata = 0;
+
     if (addr == UPTIME_LO_ADDR) {
         latch_uptime = get_time_us() - boot_time_us;
-        return (int)(latch_uptime & 0xffffffff);
+        rdata = (int)(latch_uptime & 0xffffffff);
     }
     if (addr == UPTIME_HI_ADDR) {
-        return (int)(latch_uptime >> 32);
+        rdata = (int)(latch_uptime >> 32);
     }
     if (addr >= PMEM_BASE) {
         uint32_t offset = addr - PMEM_BASE;
-        if ((offset >> 2) < pmem.size()) return pmem[offset >> 2];
+        if ((offset >> 2) < pmem.size()) {
+            rdata = pmem[offset >> 2];
+        }
     }
-    return 0;
+    return rdata;
 }
 
 extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask) {
@@ -84,10 +88,24 @@ extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask) {
     }
 }
 
-extern "C" void itrace( int pc,  int inst) {
+extern "C" void itrace(int pc, int inst) {
     char buf[128];
-    disassemble(buf, sizeof(buf), (uint64_t)pc, (uint8_t *)&inst, 4);
-    printf("itrace: 0x%08x:  %08x  %-20s\n", (uint32_t)pc, (uint32_t)inst, buf);
+    disassemble(buf, sizeof(buf), (uint64_t)(uint32_t)pc, (uint8_t *)&inst, 4);
+    uint8_t *byte = (uint8_t *)&inst;
+    printf("\033[1;32m[Itrace]\033[0m 0x%08x:  %02x %02x %02x %02x    \033[1;33m%-20s\033[0m\n", 
+        (uint32_t)pc, byte[0], byte[1], byte[2], byte[3], buf);
+}
+
+extern "C" void mtrace(int mem_ren, int mem_wen, int mem_addr , int mem_wdata, unsigned char wmask){
+    uint32_t addr = (uint32_t)mem_addr;
+    uint32_t data = (uint32_t)mem_wdata;
+
+    if (mem_ren) {
+        printf("\033[1;36m[mtrace]\033[0m read  at 0x%08x, data: 0x%08x\n", addr, data);
+    } 
+    if (mem_wen) {
+        printf("\033[1;35m[mtrace]\033[0m write at 0x%08x, data: 0x%08x, mask: 0x%02x\n",addr, data, (uint8_t)wmask);
+    }
 }
 
 void isa_reg_display() {

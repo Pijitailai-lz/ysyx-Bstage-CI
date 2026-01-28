@@ -7,13 +7,15 @@ module LSU (
   input         mem_byte,
   input  [31:0] alu_result,
   input  [31:0] rs2_data,
-  input         clk,         
+  input         clk,
+  input         rst,
 
   output reg [31:0] load_data
 );
 
   import "DPI-C" function int pmem_read_dpi(input int raddr);
   import "DPI-C" function void pmem_write_dpi(input int waddr, input int wdata, input byte wmask);
+  import "DPI-C" function void mtrace(input bit mem_ren, input bit mem_wen, input int mem_addr, input int mem_wdata, input byte wmask);
 
   reg [31:0] rdata; 
   reg [31:0] mem_wdata;
@@ -82,6 +84,13 @@ module LSU (
       pmem_write_dpi(mem_addr, mem_wdata, {4'b0, wmask});
     end
   end
+
+  always @(posedge clk) begin
+  if (rst) begin
+  end else if (mem_ren || mem_wen) begin
+    mtrace(mem_ren, mem_wen, mem_addr, mem_wdata,{4'b0, wmask});
+  end
+end
 
 endmodule
 

@@ -20,7 +20,7 @@ using namespace std;
 #define UPTIME_LO_ADDR   0x10000018
 #define UPTIME_HI_ADDR   0x1000001c
 
-// 全局变量声明 (在 utils.cpp 中定义)
+extern uint64_t total_steps;
 extern bool finish;
 extern uint64_t boot_time_us;
 extern vector<uint32_t> pmem;
@@ -28,6 +28,10 @@ extern Vtop* g_top;
 extern "C" int pmem_read_dpi(int raddr);
 extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask);
 extern "C" void itrace(int pc,int inst);
+extern "C" void mtrace(int mem_ren, int mem_wen, int mem_addr , int mem_wdata, unsigned char wmask);
+extern "C" void ftrace(uint32_t pc, uint32_t target, bool is_call,bool is_ret);
+void init_ftrace(const char *elf_file) ;
+void check_ftrace(Vtop* top);
 
 void init_disasm();
 void disassemble(char *str, int size, uint64_t pc, uint8_t *code, int nbyte) ;

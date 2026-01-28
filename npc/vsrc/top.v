@@ -2,11 +2,11 @@ module top (
   input  clk,
   input  rst,
 
-  output [31:0] pc
+  output [31:0] pc,
+  output [31:0] inst,    
+  output [31:0] next_pc
 );
 
-  wire [31:0] inst;
-  wire [31:0] next_pc;
   wire [4:0]  rd , rs1, rs2;
   wire [31:0] rs1_data, rs2_data;
   wire [31:0] imm, alu_result, load_data, write_data;
@@ -81,6 +81,7 @@ module top (
     .mem_byte(mem_byte),
     .alu_result(alu_result),
     .rs2_data(rs2_data),
+    .rst(rst),
     
     .load_data(load_data)
   );

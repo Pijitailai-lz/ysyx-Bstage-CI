@@ -23,6 +23,8 @@ module IDU (
   wire [6:0] opcode;   // 操作码
   wire [2:0] funct3;   // 功能码
 
+  import "DPI-C" function void ftrace(input int pc, input int target, input bit is_call, input bit is_ret);
+
   assign opcode = inst[6:0];
   assign funct3 = inst[14:12];
 
@@ -73,8 +75,6 @@ module IDU (
 
   assign is_sb    = is_store && (funct3 == 3'b000);
 
-  // 内存访问粒度控制：
   assign mem_byte = is_lbu || is_sb;
-
-  //assign error = is_load | is_store | is_add | is_addi | is_lui | is_jalr | is_ebreak | is_lbu | is_lw | is_sw | is_sb;
+  
 endmodule
