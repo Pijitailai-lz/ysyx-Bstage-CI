@@ -36,7 +36,7 @@ void disassemble(char *str, int size, uint64_t pc, uint8_t *code, int nbyte) ;
 #endif
 
 #ifdef CONFIG_MTRACE
-void mtrace(int mem_ren, int mem_wen, int mem_addr , int mem_wdata, unsigned char wmask);
+void mtrace(Vtop* top);
 #endif
 
 #ifdef CONFIG_FTRACE

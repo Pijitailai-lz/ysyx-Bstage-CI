@@ -4,7 +4,13 @@ module top (
 
   output [31:0] pc,
   output [31:0] inst,    
-  output [31:0] next_pc
+  output [31:0] next_pc,
+  
+  output        mem_ren,
+  output        mem_wen,
+  output [31:0] mem_addr,
+  output [31:0] mem_wdata,
+  output  [7:0] mem_wmask
 );
 
   wire [4:0]  rd , rs1, rs2;
@@ -83,7 +89,12 @@ module top (
     .rs2_data(rs2_data),
     .rst(rst),
     
-    .load_data(load_data)
+    .load_data(load_data),
+    .mem_ren(mem_ren),
+    .mem_wen(mem_wen),
+    .mem_addr(mem_addr),
+    .mem_wdata(mem_wdata),
+    .mem_wmask(mem_wmask)
   );
 
   WBU wbu_inst (

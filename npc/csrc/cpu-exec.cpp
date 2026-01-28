@@ -7,6 +7,10 @@ void execute_once(Vtop* top) {
     itrace(top); 
 #endif
 
+#ifdef CONFIG_MTRACE
+    mtrace(top);
+#endif
+
 #ifdef CONFIG_FTRACE
     check_ftrace(top);
 #endif

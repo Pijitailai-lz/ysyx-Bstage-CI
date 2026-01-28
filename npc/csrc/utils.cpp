@@ -100,16 +100,21 @@ void itrace(Vtop* top) {
 #endif
 
 #ifdef CONFIG_MTRACE
-void mtrace(int mem_ren, int mem_wen, int mem_addr , int mem_wdata, unsigned char wmask){
-    uint32_t addr = (uint32_t)mem_addr;
-    uint32_t data = (uint32_t)mem_wdata;
+void mtrace(Vtop* top) {
+    if(!top->rst){
+        if(top->mem_ren || top->mem_wen){
+    uint32_t addr = (uint32_t)top->mem_addr;
+    uint32_t data = (uint32_t)top->mem_wdata;
+    uint8_t wmask = top->mem_wmask;
 
-    if (mem_ren) {
+    if (top->mem_ren) {
         printf("\033[1;36m[mtrace]\033[0m read  at 0x%08x, data: 0x%08x\n", addr, data);
     } 
-    if (mem_wen) {
+    if (top->mem_wen) {
         printf("\033[1;35m[mtrace]\033[0m write at 0x%08x, data: 0x%08x, mask: 0x%02x\n",addr, data, (uint8_t)wmask);
     }
+}
+}
 }
 #endif
 
