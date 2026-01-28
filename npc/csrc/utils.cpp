@@ -87,9 +87,8 @@ extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask) {
         }
     }
 }
-
-void itrace(Vtop* top) {
 #ifdef CONFIG_ITRACE
+void itrace(Vtop* top) {
     if(!top->rst){
     char buf[128];
     disassemble(buf, sizeof(buf), (uint64_t)(uint32_t)top->pc, (uint8_t *)&top->inst, 4);
@@ -97,10 +96,11 @@ void itrace(Vtop* top) {
     printf("\033[1;32m[Itrace]\033[0m 0x%08x:  %02x %02x %02x %02x    \033[1;33m%-20s\033[0m\n", 
         (uint32_t)top->pc, byte[0], byte[1], byte[2], byte[3], buf);
     }
-#endif
 }
+#endif
 
-extern "C" void mtrace(int mem_ren, int mem_wen, int mem_addr , int mem_wdata, unsigned char wmask){
+#ifdef CONFIG_MTRACE
+void mtrace(int mem_ren, int mem_wen, int mem_addr , int mem_wdata, unsigned char wmask){
     uint32_t addr = (uint32_t)mem_addr;
     uint32_t data = (uint32_t)mem_wdata;
 
@@ -111,6 +111,7 @@ extern "C" void mtrace(int mem_ren, int mem_wen, int mem_addr , int mem_wdata, u
         printf("\033[1;35m[mtrace]\033[0m write at 0x%08x, data: 0x%08x, mask: 0x%02x\n",addr, data, (uint8_t)wmask);
     }
 }
+#endif
 
 void isa_reg_display() {
     if (g_top == NULL) {
