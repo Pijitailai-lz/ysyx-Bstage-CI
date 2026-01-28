@@ -7,7 +7,7 @@
 #include <string.h>
 #include <assert.h>
 #include <string>
-
+#ifdef CONFIG_FTRACE
 typedef struct {
     char name[64];
     uint32_t addr;
@@ -137,3 +137,4 @@ void check_ftrace(Vtop* top) {
         ftrace(pc, next_pc, false, true);
     }
 }
+#endif

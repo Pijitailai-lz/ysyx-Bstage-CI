@@ -3,7 +3,14 @@
 uint64_t total_steps= 1;
 
 void execute_once(Vtop* top) {
+#ifdef CONFIG_ITRACE
+    itrace(top); 
+#endif
+
+#ifdef CONFIG_FTRACE
     check_ftrace(top);
+#endif
+
     top->clk = 1;
     top->eval();
     

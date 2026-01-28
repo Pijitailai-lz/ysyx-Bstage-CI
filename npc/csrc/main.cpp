@@ -15,21 +15,26 @@ int main(int argc, char** argv) {
     return 1;
 }
     const char* program_path = argv[1];
-    const char* elf_file = (argc >= 3) ? argv[2] : NULL;
     load_binary(program_path);
 
     Vtop* top = new Vtop();
     g_top = top;
     reset(top);
-    init_disasm();
 
+#ifdef CONFIG_ITRACE
+    init_disasm();
+#endif
+
+#ifdef CONFIG_FTRACE
+    const char* elf_file = (argc >= 3) ? argv[2] : NULL;
     if (elf_file != NULL) {
         init_ftrace(elf_file);
     } else {
         printf("\033[1;33m[ftrace] Warning: No ELF file provided, ftrace disabled.\033[0m\n");
     }
+#endif
+
     printf("\033[1;32mNPC Reset Finished.\033[0m\n");
-    
     sdb_mainloop();
 
     delete top;

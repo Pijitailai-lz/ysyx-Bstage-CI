@@ -23,8 +23,6 @@ module IDU (
   wire [6:0] opcode;   // 操作码
   wire [2:0] funct3;   // 功能码
 
-  import "DPI-C" function void ftrace(input int pc, input int target, input bit is_call, input bit is_ret);
-
   assign opcode = inst[6:0];
   assign funct3 = inst[14:12];
 

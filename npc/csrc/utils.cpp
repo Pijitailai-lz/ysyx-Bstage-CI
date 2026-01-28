@@ -88,12 +88,16 @@ extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask) {
     }
 }
 
-extern "C" void itrace(int pc, int inst) {
+void itrace(Vtop* top) {
+#ifdef CONFIG_ITRACE
+    if(!top->rst){
     char buf[128];
-    disassemble(buf, sizeof(buf), (uint64_t)(uint32_t)pc, (uint8_t *)&inst, 4);
-    uint8_t *byte = (uint8_t *)&inst;
+    disassemble(buf, sizeof(buf), (uint64_t)(uint32_t)top->pc, (uint8_t *)&top->inst, 4);
+    uint8_t *byte = (uint8_t *)&top->inst;
     printf("\033[1;32m[Itrace]\033[0m 0x%08x:  %02x %02x %02x %02x    \033[1;33m%-20s\033[0m\n", 
-        (uint32_t)pc, byte[0], byte[1], byte[2], byte[3], buf);
+        (uint32_t)top->pc, byte[0], byte[1], byte[2], byte[3], buf);
+    }
+#endif
 }
 
 extern "C" void mtrace(int mem_ren, int mem_wen, int mem_addr , int mem_wdata, unsigned char wmask){
