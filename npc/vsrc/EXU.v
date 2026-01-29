@@ -15,19 +15,28 @@ module EXU (
   input [31:0] rs2_data,    // 寄存器 rs2 的值
   input [31:0] imm,         // 扩展后的立即数
 
-  output [31:0] alu_result  // 运算结果（计算结果/地址）
+  output reg [31:0] alu_result  // 运算结果（计算结果/地址）
 );
 
-  assign alu_result =
-    is_add   ? (rs1_data + rs2_data) :   // R-type: rd = rs1 + rs2
-    is_sub   ? (rs1_data - rs2_data) :   // R-type: rd = rs1 - rs2
-    is_addi  ? (rs1_data + imm)      :   // I-type: rd = rs1 + imm
-    is_lui   ? imm                   :   // U-type: rd = imm
-    is_auipc ? (pc + imm)            :   // U-type: rd = pc + imm
-    is_jalr  ? (rs1_data + imm)      :   // I-type: 跳转目标地址 = rs1 + imm]
-    is_jal   ? (pc + imm)            :   // J-type: 跳转目标地址 = pc + imm
-    is_load  ? (rs1_data + imm)      :   // I-type: 加载地址 = rs1 + offset
-    is_store ? (rs1_data + imm)      :   // S-type: 存储地址 = rs1 + offset
-    is_sltiu ? ((rs1_data < imm) ? 32'd1 : 32'd0) : // I-type: rd = (rs1 < imm) ? 1 : 0
-    32'h0;
+  always @(*) begin
+  case (1'b1)
+    (is_add || is_sub):
+    alu_result = is_add ? (rs1_data + rs2_data) : (rs1_data - rs2_data);
+
+    (is_addi || is_load || is_store || is_jalr):
+    alu_result = rs1_data + imm;
+
+    (is_auipc || is_jal):
+    alu_result = pc + imm;
+
+    is_lui:
+    alu_result = imm;
+
+    is_sltiu:
+    alu_result = (rs1_data < imm) ? 32'd1 : 32'd0;
+
+    default:
+    alu_result = 32'h0;
+  endcase
+end
 endmodule

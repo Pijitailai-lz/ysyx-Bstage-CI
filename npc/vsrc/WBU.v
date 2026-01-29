@@ -19,31 +19,46 @@ module WBU (
   input [31:0] current_pc,
   input [31:0] ebreak_code,
 
-  output [31:0] next_pc,
-  output [31:0] write_data,
+  output reg [31:0] next_pc,
+  output reg [31:0] write_data,
   output        write_en
 );
   import "DPI-C" function void notify_ebreak(input int ebreak_code,input int pc);
 
   // 写回数据选择
-  assign write_data =
-      (is_jal || is_jalr) ? (current_pc + 4) :
-      is_load ? load_data :
-                alu_result;
+  always @(*) begin
+  case (1'b1)
+    (is_jal || is_jalr): 
+      write_data = current_pc + 4;
+      
+    is_load:
+      write_data = load_data; 
+      
+    default:
+      write_data = alu_result;
+  endcase
+  end
 
   // 写使能
-  assign write_en =
-    !is_ebreak &&
-    (rd != 5'd0) &&
-    (is_add || is_addi || is_lui || is_load || is_jalr || is_auipc || is_jal || is_sub||is_sltiu);
+  assign write_en =!is_ebreak &&(rd != 5'd0) &&
+       (is_add || is_addi || is_lui || is_load || is_jalr || is_auipc || is_jal || is_sub||is_sltiu);
 
 
-  // PC更新
-  assign next_pc =
-    is_ebreak ? current_pc :             
-    is_jalr   ? (alu_result & 32'hfffffffe) :
-    is_jal    ?  alu_result:
-                (current_pc + 4);
+  always @(*) begin
+  case (1'b1)
+    is_ebreak: 
+      next_pc = current_pc;
+
+    is_jal:
+      next_pc = alu_result;
+      
+    is_jalr:   
+      next_pc = alu_result & 32'hfffffffe;
+
+    default:   
+      next_pc = current_pc + 4;
+  endcase
+  end
 
   always @(posedge clk) begin
         if (is_ebreak && !rst) begin 
