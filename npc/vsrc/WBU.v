@@ -41,7 +41,7 @@ module WBU (
   assign next_pc =
     is_ebreak ? current_pc :             
     is_jalr   ? (alu_result & 32'hfffffffe) :
-    is_jal    ? (alu_result & 32'hfffffffe) :
+    is_jal    ?  alu_result:
                 (current_pc + 4);
 
   always @(posedge clk) begin
