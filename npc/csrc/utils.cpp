@@ -23,15 +23,16 @@ void reset(Vtop* top) {
     top->clk = 0; top->eval();
 }
 
-void load_binary(const char *filename) {
+long load_binary(const char *filename) {
     FILE *file = fopen(filename, "rb");
     if (!file) {
         cerr << "Error: Cannot open file " << filename << endl;
         exit(1);
     }
-    size_t words_read = fread(pmem.data(), sizeof(uint32_t), pmem.size(), file);
-    cout << "\033[1;34mLoaded " << words_read << " words from " << filename << " into memory\033[0m" << endl;
+    size_t bytes_read = fread(pmem.data(), 1, pmem.size() * sizeof(uint32_t), file);
+    cout << "\033[1;34mLoaded " << bytes_read << " bytes from " << filename << " into memory\033[0m" << endl;
     fclose(file);
+    return (long)bytes_read;
 }
 
 extern "C" void notify_ebreak(int ebreak_code, int pc) {
@@ -137,4 +138,11 @@ void isa_reg_display() {
         if ((i + 1) % 4 == 0) printf("\n");
     }
     printf("---------------------------------------------------\n");
+}
+
+void npc_to_nemu_state(CPU_state *s) {
+    s->pc = g_top->pc; 
+    for (int i = 0; i < 32; i++) {
+        s->gpr[i] = g_top->rootp->top__DOT__regfile_inst__DOT__rf[i];
+    }
 }

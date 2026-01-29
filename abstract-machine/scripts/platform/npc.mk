@@ -24,9 +24,10 @@ image: image-dep
 	@$(OBJDUMP) -d $(IMAGE).elf > $(IMAGE).txt
 	@echo + OBJCOPY "->" $(IMAGE_REL).bin
 	@$(OBJCOPY) -S --set-section-flags .bss=alloc,contents -O binary $(IMAGE).elf $(IMAGE).bin
+	
+NEMU_SO = $(NEMU_HOME)/build/riscv32-nemu-interpreter-so
 
 run: insert-arg
-	echo " Running NPC"
-	/home/lz/ysyx-workbench/npc/build/top $(IMAGE).bin $(IMAGE).elf
-
+	@echo " Running NPC"
+	/home/lz/ysyx-workbench/npc/build/top $(IMAGE).bin $(IMAGE).elf --diff $(NEMU_SO)
 .PHONY: insert-arg

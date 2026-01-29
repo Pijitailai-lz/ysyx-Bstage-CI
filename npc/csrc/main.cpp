@@ -1,6 +1,7 @@
 #include "npc.h"
 
 Vtop* g_top = NULL;
+long img_size = 0;
 
 int main(int argc, char** argv) {
     
@@ -10,12 +11,28 @@ int main(int argc, char** argv) {
 
     Verilated::commandArgs(argc, argv);  // 初始化 Verilator 命令行参数
 
-    if (argc < 2) {
-    std::cerr << "Usage: " << argv[0] << " <program.bin>" << std::endl;
-    return 1;
-}
-    const char* program_path = argv[1];
-    load_binary(program_path);
+    char *bin_file = NULL;
+    char *elf_file = NULL;
+    char *diff_so_file = NULL;
+
+    for (int i = 1; i < argc; i++) {
+        if (strcmp(argv[i], "--diff") == 0 && i + 1 < argc) {
+            diff_so_file = argv[++i];
+        }
+        else if (strstr(argv[i], ".bin")) {
+            bin_file = argv[i];
+        }
+        else if (strstr(argv[i], ".elf")) {
+            elf_file = argv[i];
+        }
+    }
+
+    if (bin_file != NULL) {
+        img_size=load_binary(bin_file);
+    } else {
+        printf("Error: bin file is required!\n");
+        return -1;
+    }
 
     Vtop* top = new Vtop();
     g_top = top;
@@ -26,7 +43,6 @@ int main(int argc, char** argv) {
 #endif
 
 #ifdef CONFIG_FTRACE
-    const char* elf_file = (argc >= 3) ? argv[2] : NULL;
     if (elf_file != NULL) {
         init_ftrace(elf_file);
     } else {
@@ -34,7 +50,12 @@ int main(int argc, char** argv) {
     }
 #endif
 
+    if (diff_so_file != NULL) {
+        init_difftest(diff_so_file, img_size);
+    }
+
     printf("\033[1;32mNPC Reset Finished.\033[0m\n");
+    
     sdb_mainloop();
 
     delete top;

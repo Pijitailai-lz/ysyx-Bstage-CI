@@ -20,7 +20,6 @@ static int stack_depth = 0;
 
 static std::vector<FtraceSymbol> funcs;
 
-// 初始化 ftrace：解析 ELF 符号表
 void init_ftrace(const char *elf_file) {
     if (elf_file == NULL) return;
 

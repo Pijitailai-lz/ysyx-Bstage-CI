@@ -20,7 +20,11 @@ void execute_once(Vtop* top) {
     
     top->clk = 0;
     top->eval();
-    
+
+    if (ref_difftest_exec != NULL) {
+        difftest_step();
+    }
+
     total_steps++;
 }
 
