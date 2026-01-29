@@ -25,11 +25,9 @@ module LSU (
   reg [3:0]  wmask;
 
   wire [31:0] addr ;
-  wire [31:0] addr_word ;
   assign addr      = alu_result;               // byte 地址
-  assign addr_word = {alu_result[31:2], 2'b0}; // word 对齐地址
+  assign mem_addr = {alu_result[31:2], 2'b0}; // word 对齐地址
 
-  assign mem_addr = addr_word;
   assign mem_wen  = is_store;
   assign mem_ren  = is_load;
 
@@ -58,6 +56,13 @@ module LSU (
   assign mem_wmask = {4'b0, wmask};
   // Load
   always @(*) begin
+    if (mem_ren)
+      rdata = pmem_read_dpi(mem_addr);
+    else
+      rdata = 32'b0;
+  end
+
+  always @(*) begin
     load_data = 32'b0;
 
     if (is_load) begin
@@ -72,13 +77,6 @@ module LSU (
         load_data = rdata;
       end
     end
-  end
-
-  always @(*) begin
-    if (mem_ren)
-      rdata = pmem_read_dpi(mem_addr);
-    else
-      rdata = 32'b0;
   end
 
   always @(posedge clk) begin
