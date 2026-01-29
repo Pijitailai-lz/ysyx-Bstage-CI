@@ -124,10 +124,9 @@ void ftrace(Vtop* top) {
     uint32_t rd     = (inst >> 7) & 0x1f;
     uint32_t rs1    = (inst >> 15) & 0x1f;
 
+    bool is_jal  = (opcode == 0x6f);
     bool is_jalr = (opcode == 0x67);
-    //bool is_jal  = (opcode == 0x6f);
-    //bool is_call = (is_jal || is_jalr) && (rd == 1 || rd == 5);
-    bool is_call = is_jalr&& (rd == 1 || rd == 5);
+    bool is_call = (is_jal || is_jalr) && (rd == 1 || rd == 5);
     bool is_ret  = is_jalr && (rd == 0) && (rs1 == 1 || rs1 == 5);
 
     if (is_call) {

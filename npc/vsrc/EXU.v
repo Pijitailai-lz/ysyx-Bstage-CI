@@ -11,6 +11,8 @@ module EXU (
   input        is_jal,      // jal (jump and link)
   input        is_sub,      // sub (R-type 减法)
   input        is_sltiu,    // sltiu (set less than immediate unsigned)
+  input        is_beq,      // beq (branch equal)
+  input        is_bne,      // bne (branch not equal)
   input [31:0] rs1_data,    // 寄存器 rs1 的值
   input [31:0] rs2_data,    // 寄存器 rs2 的值
   input [31:0] imm,         // 扩展后的立即数
@@ -34,6 +36,12 @@ module EXU (
 
     is_sltiu:
     alu_result = (rs1_data < imm) ? 32'd1 : 32'd0;
+
+    is_beq:
+    alu_result = (rs1_data == rs2_data) ? (pc + imm) : (pc + 4);
+
+    is_bne:
+    alu_result = (rs1_data!= rs2_data) ? (pc + imm) : (pc + 4);
 
     default:
     alu_result = 32'h0;

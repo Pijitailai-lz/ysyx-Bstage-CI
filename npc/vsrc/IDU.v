@@ -21,6 +21,8 @@ module IDU (
   output        is_jal,
   output        is_sub,
   output        is_sltiu,
+  output        is_beq,
+  output        is_bne,
   output        illegal_inst      
 );
 
@@ -39,6 +41,7 @@ module IDU (
   wire [11:0] imm_s = {inst[31:25], inst[11:7]};
   wire [19:0] imm_u = inst[31:12];
   wire [19:0] imm_j = {inst[31], inst[19:12], inst[20], inst[30:21]};
+  wire [12:0] imm_b = {inst[31], inst[7], inst[30:25], inst[11:8], 1'b0};
 
   // 指令类型判断
   wire is_itype = (opcode == 7'b0010011) ||  // addi sltiu
@@ -50,6 +53,7 @@ module IDU (
                   (opcode == 7'b0010111);  // auipc
   wire is_rtype = (opcode == 7'b0110011);    // add sub
   wire is_jtype = (opcode == 7'b1101111);    // jal
+  wire is_btype = (opcode == 7'b1100011);    // beq bne
 
   // 32位立即数扩展
   assign imm =
@@ -57,41 +61,29 @@ module IDU (
       is_itype ? {{20{imm_i[11]}}, imm_i} :
       is_stype ? {{20{imm_s[11]}}, imm_s} :
       is_utype ? {imm_u, 12'b0} :
+      is_btype ? {{19{imm_b[12]}}, imm_b} :
       32'b0;
 
 
   assign is_load  = (opcode == 7'b0000011);
-
   assign is_store = (opcode == 7'b0100011);
-
   assign is_add   = (opcode == 7'b0110011) && (funct3 == 3'b000) && (inst[31:25] == 7'b0000000);
-
   assign is_addi  = (opcode == 7'b0010011) && (funct3 == 3'b000);
-
   assign is_sltiu = (opcode == 7'b0010011) && (funct3 == 3'b011);
-
   assign is_sub   = (opcode == 7'b0110011) && (funct3 == 3'b000) && (inst[31:25] == 7'b0100000);
-
   assign is_lui   = (opcode == 7'b0110111);
-
   assign is_jalr  = (opcode == 7'b1100111) && (funct3 == 3'b000);
-
   assign is_ebreak = (inst == 32'h00100073);
-
   assign is_lbu   = is_load && (funct3 == 3'b100);
-
   assign is_lw    = is_load && (funct3 == 3'b010);
-
   assign is_sw    = is_store && (funct3 == 3'b010);
-
   assign is_sb    = is_store && (funct3 == 3'b000);
-
   assign mem_byte = is_lbu || is_sb;
-  
   assign is_auipc = (opcode == 7'b0010111);
-
   assign is_jal = (opcode == 7'b1101111);
+  assign is_beq = (opcode == 7'b1100011) && (funct3 == 3'b000);
+  assign is_bne = (opcode == 7'b1100011) && (funct3 == 3'b001);
 
-  assign illegal_inst = ~(is_add || is_addi || is_lui || is_load || is_store || is_jalr || is_ebreak || is_lbu || is_lw || is_sw || is_sb || is_auipc || is_jal|| is_sub||is_sltiu);
+  assign illegal_inst = ~(is_add || is_addi || is_lui || is_load || is_store || is_jalr || is_ebreak || is_lbu || is_lw || is_sw || is_sb || is_auipc || is_jal|| is_sub||is_sltiu || is_beq || is_bne);
   
 endmodule

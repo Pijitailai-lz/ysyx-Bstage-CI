@@ -14,6 +14,8 @@ module WBU (
   input        is_jal,
   input        is_sub,
   input        is_sltiu,
+  input        is_beq,
+  input        is_bne,
   input [31:0] alu_result,
   input [31:0] load_data,
   input [31:0] current_pc,
@@ -49,7 +51,7 @@ module WBU (
     is_ebreak: 
       next_pc = current_pc;
 
-    is_jal:
+    (is_jal || is_beq || is_bne):
       next_pc = alu_result;
       
     is_jalr:   
