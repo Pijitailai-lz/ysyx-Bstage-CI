@@ -19,6 +19,7 @@ module IDU (
   output        is_sb,
   output        is_auipc,
   output        is_jal,
+  output        is_sub,
   output        illegal_inst      
 );
 
@@ -66,6 +67,8 @@ module IDU (
 
   assign is_addi  = (opcode == 7'b0010011) && (funct3 == 3'b000);
 
+  assign is_sub   = (opcode == 7'b0110011) && (funct3 == 3'b000) && (inst[31:25] == 7'b0100000);
+
   assign is_lui   = (opcode == 7'b0110111);
 
   assign is_jalr  = (opcode == 7'b1100111) && (funct3 == 3'b000);
@@ -86,6 +89,6 @@ module IDU (
 
   assign is_jal = (opcode == 7'b1101111);
 
-  assign illegal_inst = ~(is_add || is_addi || is_lui || is_load || is_store || is_jalr || is_ebreak || is_lbu || is_lw || is_sw || is_sb || is_auipc || is_jal);
+  assign illegal_inst = ~(is_add || is_addi || is_lui || is_load || is_store || is_jalr || is_ebreak || is_lbu || is_lw || is_sw || is_sb || is_auipc || is_jal|| is_sub);
   
 endmodule
