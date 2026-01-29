@@ -12,7 +12,7 @@ void execute_once(Vtop* top) {
 #endif
 
 #ifdef CONFIG_FTRACE
-    check_ftrace(top);
+    ftrace(top);
 #endif
 
     top->clk = 1;
@@ -21,19 +21,50 @@ void execute_once(Vtop* top) {
     top->clk = 0;
     top->eval();
 
+    notify_illegal_inst(top);
+    if (npc_state.state != NPC_RUNNING) return;
+
+#ifdef CONFIG_DIFFTEST
     if (ref_difftest_exec != NULL) {
         difftest_step();
     }
+#endif
 
     total_steps++;
 }
 
 void execute_n_times(Vtop* top, uint64_t n) {
-    for (uint64_t i = 0; i < n && !finish; i++) {
+    if (npc_state.state == NPC_END || npc_state.state == NPC_ABORT) {
+        printf("Simulation has already ended.\n");
+        return;
+    }
+    npc_state.state = NPC_RUNNING;
+    for (uint64_t i = 0; i < n ; i++) {
         if (n <= 10) {
             printf("  step %lu: PC [0x%08x -> 0x%08x]\n",total_steps , top->pc, top->next_pc);
             
         }
         execute_once(top);
-    } 
+        if (npc_state.state != NPC_RUNNING) break;
+    }
+    if (npc_state.state == NPC_RUNNING) npc_state.state = NPC_STOP;
+
+    switch (npc_state.state) {
+        case NPC_END:
+            if (npc_state.halt_ret == 0) {
+                printf("\033[1;32mHIT GOOD TRAP\033[0m at PC = 0x%08x\n", npc_state.halt_pc);
+            } else {
+                printf("\033[1;31mHIT BAD TRAP\033[0m at PC = 0x%08x, code: %d\n", 
+                       npc_state.halt_pc, npc_state.halt_ret);
+            }
+            break;
+
+        case NPC_ABORT:
+            printf("\033[1;31mNPC ABORT\033[0m at PC = 0x%08x\n", npc_state.halt_pc);
+            printf("Check for Difftest mismatch or illegal instructions above.\n");
+            break;
+
+        case NPC_STOP:
+            break;
+    }
 }

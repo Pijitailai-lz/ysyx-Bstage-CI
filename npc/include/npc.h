@@ -24,8 +24,15 @@ typedef struct {
     uint32_t pc;
 } CPU_state;
 
+enum { NPC_RUNNING, NPC_STOP, NPC_END, NPC_ABORT };
+typedef struct {
+  int state;
+  uint32_t halt_pc;
+  uint32_t halt_ret;
+} NPCState;
+
+extern NPCState npc_state;
 extern uint64_t total_steps;
-extern bool finish;
 extern uint64_t boot_time_us;
 extern vector<uint32_t> pmem;
 extern Vtop* g_top;
@@ -33,6 +40,7 @@ extern long img_size;
 extern "C" int pmem_read_dpi(int raddr);
 extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask);
 void reset(Vtop* top) ;
+void notify_illegal_inst(Vtop* top);
 
 void npc_to_nemu_state(CPU_state *s);
 extern void (*ref_difftest_memcpy)(uint32_t addr, void *buf, size_t n, bool direction);
@@ -42,21 +50,15 @@ extern void (*ref_difftest_init)(int port);
 void init_difftest(char *ref_so_file, long img_size);
 void difftest_step();
 
-#ifdef CONFIG_ITRACE
 void itrace(Vtop* top);
 void init_disasm();
 void disassemble(char *str, int size, uint64_t pc, uint8_t *code, int nbyte) ;
-#endif
 
-#ifdef CONFIG_MTRACE
 void mtrace(Vtop* top);
-#endif
 
-#ifdef CONFIG_FTRACE
-void ftrace(uint32_t pc, uint32_t target, bool is_call,bool is_ret);
+void check_ftrace(uint32_t pc, uint32_t target, bool is_call,bool is_ret);
 void init_ftrace(const char *elf_file) ;
-void check_ftrace(Vtop* top);
-#endif
+void ftrace(Vtop* top);
 
 void isa_reg_display();
 uint64_t get_time_us();

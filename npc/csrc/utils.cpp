@@ -1,7 +1,6 @@
 #include "npc.h"
 #include "Vtop___024root.h"
 
-bool finish = false;
 uint64_t boot_time_us = 0;
 vector<uint32_t> pmem(102400000, 0);
 
@@ -36,12 +35,9 @@ long load_binary(const char *filename) {
 }
 
 extern "C" void notify_ebreak(int ebreak_code, int pc) {
-    if (ebreak_code == 0) {
-        printf("\033[1;32mHIT GOOD TRAP\033[0m at PC = 0x%08x\n", (unsigned int)pc);
-    } else {
-        printf("\033[1;31mHIT BAD TRAP\033[0m at PC = 0x%08x, exit_code = %d\n", (unsigned int)pc, ebreak_code);
-    }
-    finish = true;
+    npc_state.state = NPC_END;
+    npc_state.halt_pc = pc;
+    npc_state.halt_ret = ebreak_code;
 }
 
 extern "C" int pmem_read_dpi(int raddr) {
@@ -88,7 +84,7 @@ extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask) {
         }
     }
 }
-#ifdef CONFIG_ITRACE
+
 void itrace(Vtop* top) {
     if(!top->rst){
     char buf[128];
@@ -98,9 +94,7 @@ void itrace(Vtop* top) {
         (uint32_t)top->pc, byte[0], byte[1], byte[2], byte[3], buf);
     }
 }
-#endif
 
-#ifdef CONFIG_MTRACE
 void mtrace(Vtop* top) {
     if(!top->rst){
         if(top->mem_ren || top->mem_wen){
@@ -117,7 +111,6 @@ void mtrace(Vtop* top) {
 }
 }
 }
-#endif
 
 void isa_reg_display() {
     if (g_top == NULL) {
@@ -140,9 +133,11 @@ void isa_reg_display() {
     printf("---------------------------------------------------\n");
 }
 
-void npc_to_nemu_state(CPU_state *s) {
-    s->pc = g_top->pc; 
-    for (int i = 0; i < 32; i++) {
-        s->gpr[i] = g_top->rootp->top__DOT__regfile_inst__DOT__rf[i];
+void notify_illegal_inst(Vtop* top) {
+    if(top->illegal_inst){
+    printf("\033[1;31m[Runtime Error] Illegal instruction 0x%08x at PC = 0x%08x\033[0m\n", top->inst, top->pc);
+    itrace(top);
+    npc_state.state = NPC_ABORT;
+    npc_state.halt_pc = top->pc;
     }
 }

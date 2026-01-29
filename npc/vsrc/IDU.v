@@ -16,7 +16,8 @@ module IDU (
   output        is_lbu,
   output        is_lw,
   output        is_sw,      
-  output        is_sb         
+  output        is_sb,
+  output        illegal_inst      
 );
 
 
@@ -74,5 +75,7 @@ module IDU (
   assign is_sb    = is_store && (funct3 == 3'b000);
 
   assign mem_byte = is_lbu || is_sb;
+
+  assign illegal_inst = ~(is_add || is_addi || is_lui || is_load || is_store || is_jalr || is_ebreak || is_lbu || is_lw || is_sw || is_sb);
   
 endmodule

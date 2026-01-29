@@ -7,7 +7,7 @@
 #include <string.h>
 #include <assert.h>
 #include <string>
-#ifdef CONFIG_FTRACE
+
 typedef struct {
     char name[64];
     uint32_t addr;
@@ -89,7 +89,7 @@ static const char* find_func_name(uint32_t addr) {
     return "???";
 }
 
-void ftrace(uint32_t pc, uint32_t target, bool is_call, bool is_ret) {
+void check_ftrace(uint32_t pc, uint32_t target, bool is_call, bool is_ret) {
     const char* ftrace_tag = "\033[1;36m[ftrace]\033[0m";
 
     if (is_call) {
@@ -115,7 +115,7 @@ void ftrace(uint32_t pc, uint32_t target, bool is_call, bool is_ret) {
     }
 }
 
-void check_ftrace(Vtop* top) {
+void ftrace(Vtop* top) {
     uint32_t inst = top->inst;
     uint32_t pc = top->pc;
     uint32_t next_pc = top->next_pc;
@@ -131,9 +131,8 @@ void check_ftrace(Vtop* top) {
     bool is_ret  = is_jalr && (rd == 0) && (rs1 == 1 || rs1 == 5);
 
     if (is_call) {
-        ftrace(pc, next_pc, true, false); 
+        check_ftrace(pc, next_pc, true, false); 
     } else if (is_ret) {
-        ftrace(pc, next_pc, false, true);
+        check_ftrace(pc, next_pc, false, true);
     }
 }
-#endif

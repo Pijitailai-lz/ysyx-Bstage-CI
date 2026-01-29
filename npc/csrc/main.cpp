@@ -2,6 +2,7 @@
 
 Vtop* g_top = NULL;
 long img_size = 0;
+NPCState npc_state = { .state = NPC_STOP };
 
 int main(int argc, char** argv) {
     
@@ -36,6 +37,7 @@ int main(int argc, char** argv) {
 
     Vtop* top = new Vtop();
     g_top = top;
+    npc_state.state = NPC_STOP;
     reset(top);
 
 #ifdef CONFIG_ITRACE
@@ -50,14 +52,17 @@ int main(int argc, char** argv) {
     }
 #endif
 
+#ifdef CONFIG_DIFFTEST
     if (diff_so_file != NULL) {
         init_difftest(diff_so_file, img_size);
     }
+#endif
 
     printf("\033[1;32mNPC Reset Finished.\033[0m\n");
-    
+
     sdb_mainloop();
+    int ret = (npc_state.state == NPC_END && npc_state.halt_ret == 0) ? 0 : 1;
 
     delete top;
-    return 0;
+    return ret;
 }

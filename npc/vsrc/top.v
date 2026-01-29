@@ -10,7 +10,8 @@ module top (
   output        mem_wen,
   output [31:0] mem_addr,
   output [31:0] mem_wdata,
-  output  [7:0] mem_wmask
+  output  [7:0] mem_wmask,
+  output        illegal_inst
 );
 
   wire [4:0]  rd , rs1, rs2;
@@ -61,7 +62,8 @@ module top (
     .is_lbu(is_lbu),
     .is_lw(is_lw),
     .is_sw(is_sw),   
-    .is_sb(is_sb)     
+    .is_sb(is_sb),
+    .illegal_inst(illegal_inst)
   );
 
   EXU exu_inst (
