@@ -10,6 +10,7 @@ module EXU (
   input        is_auipc,    // auipc (add upper immediate to pc)
   input        is_jal,      // jal (jump and link)
   input        is_sub,      // sub (R-type 减法)
+  input        is_sltiu,    // sltiu (set less than immediate unsigned)
   input [31:0] rs1_data,    // 寄存器 rs1 的值
   input [31:0] rs2_data,    // 寄存器 rs2 的值
   input [31:0] imm,         // 扩展后的立即数
@@ -27,5 +28,6 @@ module EXU (
     is_jal   ? (pc + imm)            :   // J-type: 跳转目标地址 = pc + imm
     is_load  ? (rs1_data + imm)      :   // I-type: 加载地址 = rs1 + offset
     is_store ? (rs1_data + imm)      :   // S-type: 存储地址 = rs1 + offset
+    is_sltiu ? ((rs1_data < imm) ? 32'd1 : 32'd0) : // I-type: rd = (rs1 < imm) ? 1 : 0
     32'h0;
 endmodule

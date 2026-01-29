@@ -13,6 +13,7 @@ module WBU (
   input        is_auipc,
   input        is_jal,
   input        is_sub,
+  input        is_sltiu,
   input [31:0] alu_result,
   input [31:0] load_data,
   input [31:0] current_pc,
@@ -34,7 +35,7 @@ module WBU (
   assign write_en =
     !is_ebreak &&
     (rd != 5'd0) &&
-    (is_add || is_addi || is_lui || is_load || is_jalr || is_auipc || is_jal || is_sub);
+    (is_add || is_addi || is_lui || is_load || is_jalr || is_auipc || is_jal || is_sub||is_sltiu);
 
 
   // PC更新

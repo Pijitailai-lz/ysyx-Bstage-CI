@@ -20,6 +20,7 @@ module IDU (
   output        is_auipc,
   output        is_jal,
   output        is_sub,
+  output        is_sltiu,
   output        illegal_inst      
 );
 
@@ -40,14 +41,14 @@ module IDU (
   wire [19:0] imm_j = {inst[31], inst[19:12], inst[20], inst[30:21]};
 
   // 指令类型判断
-  wire is_itype = (opcode == 7'b0010011) ||  // addi
+  wire is_itype = (opcode == 7'b0010011) ||  // addi sltiu
                 (opcode == 7'b0000011) ||  // load lw ibu
                 (opcode == 7'b1100111);    // jalr
 
   wire is_stype = (opcode == 7'b0100011);    // store sw sb
   wire is_utype = (opcode == 7'b0110111)||  // lui
                   (opcode == 7'b0010111);  // auipc
-  wire is_rtype = (opcode == 7'b0110011);    // add
+  wire is_rtype = (opcode == 7'b0110011);    // add sub
   wire is_jtype = (opcode == 7'b1101111);    // jal
 
   // 32位立即数扩展
@@ -66,6 +67,8 @@ module IDU (
   assign is_add   = (opcode == 7'b0110011) && (funct3 == 3'b000) && (inst[31:25] == 7'b0000000);
 
   assign is_addi  = (opcode == 7'b0010011) && (funct3 == 3'b000);
+
+  assign is_sltiu = (opcode == 7'b0010011) && (funct3 == 3'b011);
 
   assign is_sub   = (opcode == 7'b0110011) && (funct3 == 3'b000) && (inst[31:25] == 7'b0100000);
 
@@ -89,6 +92,6 @@ module IDU (
 
   assign is_jal = (opcode == 7'b1101111);
 
-  assign illegal_inst = ~(is_add || is_addi || is_lui || is_load || is_store || is_jalr || is_ebreak || is_lbu || is_lw || is_sw || is_sb || is_auipc || is_jal|| is_sub);
+  assign illegal_inst = ~(is_add || is_addi || is_lui || is_load || is_store || is_jalr || is_ebreak || is_lbu || is_lw || is_sw || is_sb || is_auipc || is_jal|| is_sub||is_sltiu);
   
 endmodule
