@@ -17,26 +17,24 @@
 #include <cpu/difftest.h>
 #include "../local-include/reg.h"
 
-bool isa_difftest_checkregs(CPU_state *ref_r, vaddr_t pc) {
-  // 1. 遍历并对比 32 个通用寄存器
+bool isa_difftest_checkregs(CPU_state *ref_r, vaddr_t pc) {//
   for (int i = 0; i < 32; i++) {
     if (ref_r->gpr[i] != cpu.gpr[i]) {
-      printf("Mismatch at PC = 0x%08x: \n", pc);
-      printf("  GPR[%d]: REF = 0x%08x, DUT = 0x%08x\n", 
-              i, ref_r->gpr[i], cpu.gpr[i]);
+      // 使用 ANSI_FG_RED 宏，并确保在结尾使用 ANSI_NONE 重置颜色
+      printf(ANSI_FG_RED "[DiffTest] Check failed at Instruction PC = 0x%08x" ANSI_NONE "\n", pc); 
+      printf("Register " ANSI_FG_YELLOW "%s" ANSI_NONE " mismatch!\n", reg_name(i));
+      printf("  REF expect 0x%08x, DUT got " ANSI_FG_RED "0x%08x" ANSI_NONE "\n", ref_r->gpr[i], cpu.gpr[i]);
       return false;
     }
   }
 
-  // 2. 对比 PC
-  // 注意：REF 的 PC 应该和当前指令的 PC 对应
   if (ref_r->pc != cpu.pc) {
-    printf("Mismatch: PC expected 0x%08x, but DUT is at 0x%08x\n", ref_r->pc, cpu.pc);
+    printf(ANSI_FG_RED "[DiffTest] PC Mismatch after executing instruction at 0x%08x" ANSI_NONE "\n", pc);
+    printf("  Next PC: REF expect 0x%08x, DUT got " ANSI_FG_RED "0x%08x" ANSI_NONE "\n", ref_r->pc, cpu.pc);
     return false;
   }
-
   return true;
-}
+}//
 
 void isa_difftest_attach() {
 }

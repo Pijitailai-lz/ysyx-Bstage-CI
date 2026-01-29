@@ -27,6 +27,6 @@ image: image-dep
 
 run: insert-arg
 	echo " Running NPC"
-	/home/lz/ysyx-workbench/npc/build/top $(IMAGE).bin
+	/home/lz/ysyx-workbench/npc/build/top $(IMAGE).bin $(IMAGE).elf
 
 .PHONY: insert-arg

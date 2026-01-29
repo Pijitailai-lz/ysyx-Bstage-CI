@@ -7,19 +7,19 @@ void __am_gpu_init() {
 }
 
 void __am_gpu_config(AM_GPU_CONFIG_T *cfg) {
-  uint32_t info = inl(VGACTL_ADDR);
+  uint32_t info = inl(VGACTL_ADDR);//
   int w = info >> 16;
   int h = info & 0xffff;
 
   *cfg = (AM_GPU_CONFIG_T) {
     .present = true, .has_accel = false,
     .width = w, .height = h,
-    .vmemsz = w * h *4
+    .vmemsz = w * h *4//
   };
 }
 
 void __am_gpu_fbdraw(AM_GPU_FBDRAW_T *ctl) {
-  if (ctl->pixels != NULL) {
+  if (ctl->pixels != NULL) {//
     AM_GPU_CONFIG_T cfg;
     ioe_read(AM_GPU_CONFIG, &cfg);
     int screen_w = cfg.width;
@@ -35,7 +35,7 @@ void __am_gpu_fbdraw(AM_GPU_FBDRAW_T *ctl) {
         fb[fb_idx] = pixels[p_idx];
       }
     }
-  }
+  }//
 
   if (ctl->sync) {
     outl(SYNC_ADDR, 1);

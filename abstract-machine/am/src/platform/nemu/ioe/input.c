@@ -3,7 +3,7 @@
 
 #define KEYDOWN_MASK 0x8000
 
-void __am_input_keybrd(AM_INPUT_KEYBRD_T *kbd) {
+void __am_input_keybrd(AM_INPUT_KEYBRD_T *kbd) {//
   // i8042 键盘数据寄存器是 32-bit
   // bit15 = keydown
   // 低 15 位 = keycode
@@ -15,5 +15,5 @@ void __am_input_keybrd(AM_INPUT_KEYBRD_T *kbd) {
   } else {
     kbd->keydown = (scancode & KEYDOWN_MASK) != 0;
     kbd->keycode = scancode & ~KEYDOWN_MASK;
-  }
+  }//
 }

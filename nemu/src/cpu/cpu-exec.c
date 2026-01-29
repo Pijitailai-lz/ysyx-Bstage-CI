@@ -25,7 +25,7 @@
  */
 #define MAX_INST_TO_PRINT 10
 
-
+//
 #define IRINGBUF_SIZE 16
 #define IRINGBUF_LEN  128
 
@@ -43,7 +43,7 @@ static void iringbuf_write(const char *log) {
   if (iring_ptr == 0) iring_full = true;
 }
 #endif
-
+//
 CPU_state cpu = {};
 uint64_t g_nr_guest_inst = 0;
 static uint64_t g_timer = 0; // unit: us
@@ -52,9 +52,9 @@ static bool g_print_step = false;
 void device_update();
 
 static void trace_and_difftest(Decode *_this, vaddr_t dnpc) {
-#ifdef CONFIG_ITRACE
+#ifdef CONFIG_ITRACE//
   iringbuf_write(_this->logbuf);
-#endif
+#endif//
 #ifdef CONFIG_ITRACE_COND
   if (ITRACE_COND) { log_write("%s\n", _this->logbuf); }
 #endif

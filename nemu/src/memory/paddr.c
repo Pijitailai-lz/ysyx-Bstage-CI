@@ -50,7 +50,7 @@ void init_mem() {
   Log("physical memory area [" FMT_PADDR ", " FMT_PADDR "]", PMEM_LEFT, PMEM_RIGHT);
 }
 
-word_t paddr_read(paddr_t addr, int len) {
+word_t paddr_read(paddr_t addr, int len) {//
   if (likely(in_pmem(addr))) {
     word_t ret = pmem_read(addr, len);
 #ifdef CONFIG_MTRACE
@@ -79,4 +79,4 @@ if (likely(in_pmem(addr))) {
   }
   IFDEF(CONFIG_DEVICE, mmio_write(addr, len, data); return);
   out_of_bound(addr);
-}
+}//

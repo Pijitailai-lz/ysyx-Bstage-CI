@@ -1,24 +1,33 @@
+//LSU(Load-Store Unit): 负责根据控制信号控制存储器, 从存储器中读出数据, 或将数据写入存储器
 module LSU (
-  input        is_load,
-  input        is_store,
-  input        is_lbu,
-  input        is_lw,
-  input        mem_byte,
-  input [31:0] alu_result,
-  input [31:0] rs2_data,
-  input [31:0] mem_rdata,
+  input         is_load,
+  input         is_store,
+  input         is_lbu,
+  input         is_lw,
+  input         mem_byte,
+  input  [31:0] alu_result,
+  input  [31:0] rs2_data,
+  input         clk,
+  input         rst,
 
-  output [31:0] mem_addr,
-  output        mem_wen,
+  output reg [31:0] load_data,
   output        mem_ren,
+  output        mem_wen,
+  output [31:0] mem_addr,
   output reg [31:0] mem_wdata,
-  output reg [3:0]  wmask,
-  output reg [31:0] load_data
-);
+  output  [7:0] mem_wmask
+  );
 
-  // 地址拆分
-  wire [31:0] addr      = alu_result;               // byte 地址
-  wire [31:0] addr_word = {alu_result[31:2], 2'b0}; // word 对齐地址
+  import "DPI-C" function int pmem_read_dpi(input int raddr);
+  import "DPI-C" function void pmem_write_dpi(input int waddr, input int wdata, input byte wmask);
+
+  reg [31:0] rdata; 
+  reg [3:0]  wmask;
+
+  wire [31:0] addr ;
+  wire [31:0] addr_word ;
+  assign addr      = alu_result;               // byte 地址
+  assign addr_word = {alu_result[31:2], 2'b0}; // word 对齐地址
 
   assign mem_addr = addr_word;
   assign mem_wen  = is_store;
@@ -46,6 +55,7 @@ module LSU (
     end
   end
 
+  assign mem_wmask = {4'b0, wmask};
   // Load
   always @(*) begin
     load_data = 32'b0;
@@ -53,15 +63,29 @@ module LSU (
     if (is_load) begin
       if (is_lbu) begin
         case (addr[1:0])
-          2'b00: load_data = {24'b0, mem_rdata[7:0]};
-          2'b01: load_data = {24'b0, mem_rdata[15:8]};
-          2'b10: load_data = {24'b0, mem_rdata[23:16]};
-          2'b11: load_data = {24'b0, mem_rdata[31:24]};
+          2'b00: load_data = {24'b0, rdata[7:0]};
+          2'b01: load_data = {24'b0, rdata[15:8]};
+          2'b10: load_data = {24'b0, rdata[23:16]};
+          2'b11: load_data = {24'b0, rdata[31:24]};
         endcase
       end else if (is_lw) begin
-        load_data = mem_rdata;
+        load_data = rdata;
       end
     end
   end
 
+  always @(*) begin
+    if (mem_ren)
+      rdata = pmem_read_dpi(mem_addr);
+    else
+      rdata = 32'b0;
+  end
+
+  always @(posedge clk) begin
+    if (mem_wen) begin
+      pmem_write_dpi(mem_addr, mem_wdata, {4'b0, wmask});
+    end
+  end
+
 endmodule
+
