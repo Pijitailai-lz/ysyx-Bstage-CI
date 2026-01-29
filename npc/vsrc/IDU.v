@@ -17,6 +17,7 @@ module IDU (
   output        is_lw,
   output        is_sw,      
   output        is_sb,
+  output        is_auipc,
   output        illegal_inst      
 );
 
@@ -41,7 +42,8 @@ module IDU (
                 (opcode == 7'b1100111);    // jalr
 
   wire is_stype = (opcode == 7'b0100011);    // store sw sb
-  wire is_utype = (opcode == 7'b0110111);    // lui
+  wire is_utype = (opcode == 7'b0110111)||  // lui
+                  (opcode == 7'b0010111);  // auipc
   wire is_rtype = (opcode == 7'b0110011);    // add
 
   // 32位符号/零扩展立即数
@@ -75,7 +77,9 @@ module IDU (
   assign is_sb    = is_store && (funct3 == 3'b000);
 
   assign mem_byte = is_lbu || is_sb;
+  
+  assign is_auipc = (opcode == 7'b0010111);
 
-  assign illegal_inst = ~(is_add || is_addi || is_lui || is_load || is_store || is_jalr || is_ebreak || is_lbu || is_lw || is_sw || is_sb);
+  assign illegal_inst = ~(is_add || is_addi || is_lui || is_load || is_store || is_jalr || is_ebreak || is_lbu || is_lw || is_sw || is_sb || is_auipc);
   
 endmodule

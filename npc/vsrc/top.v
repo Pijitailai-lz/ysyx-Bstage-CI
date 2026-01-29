@@ -17,7 +17,7 @@ module top (
   wire [4:0]  rd , rs1, rs2;
   wire [31:0] rs1_data, rs2_data;
   wire [31:0] imm, alu_result, load_data, write_data;
-  wire is_add, is_addi, is_lui, is_load, is_store, is_jalr, is_lbu, is_ebreak,is_lw,is_sw, is_sb;
+  wire is_add, is_addi, is_lui, is_load, is_store, is_jalr, is_lbu, is_ebreak,is_lw,is_sw, is_sb,is_auipc;
   wire mem_byte, write_en;
   wire [31:0] ebreak_code;
 
@@ -63,13 +63,16 @@ module top (
     .is_lw(is_lw),
     .is_sw(is_sw),   
     .is_sb(is_sb),
+    .is_auipc(is_auipc),
     .illegal_inst(illegal_inst)
   );
 
   EXU exu_inst (
+    .pc(pc),
     .is_add(is_add),
     .is_addi(is_addi),
     .is_lui(is_lui),
+    .is_auipc(is_auipc),
     .is_jalr(is_jalr),
     .is_load(is_load),
     .is_store(is_store),
@@ -109,6 +112,7 @@ module top (
     .is_load(is_load),
     .is_jalr(is_jalr),
     .is_ebreak(is_ebreak),
+    .is_auipc(is_auipc),
     .alu_result(alu_result),
     .load_data(load_data),
     .current_pc(pc),
