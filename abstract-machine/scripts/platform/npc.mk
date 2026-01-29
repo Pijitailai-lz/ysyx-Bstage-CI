@@ -27,7 +27,12 @@ image: image-dep
 	
 NEMU_SO = $(NEMU_HOME)/build/riscv32-nemu-interpreter-so
 
-run: insert-arg
-	@echo " Running NPC"
-	/home/lz/ysyx-workbench/npc/build/top $(IMAGE).bin $(IMAGE).elf --diff $(NEMU_SO)
+NPC_EXEC = $(NPC_HOME)/build/top
+NEMU_SO  = /home/lz/ysyx-workbench/nemu/build/riscv32-nemu-interpreter-so
+
+run: image
+	@echo "--- Checking/Building NPC ---"
+	$(MAKE) -C $(NPC_HOME)  # 调用 NPC 目录下的 Makefile
+	@echo "--- Running NPC Simulation ---"
+	$(NPC_EXEC) $(IMAGE).bin $(IMAGE).elf --diff $(NEMU_SO)
 .PHONY: insert-arg

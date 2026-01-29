@@ -15,6 +15,7 @@ int main(int argc, char** argv) {
     char *bin_file = NULL;
     char *elf_file = NULL;
     char *diff_so_file = NULL;
+    init_disasm();
 
     for (int i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--diff") == 0 && i + 1 < argc) {
@@ -39,10 +40,6 @@ int main(int argc, char** argv) {
     g_top = top;
     npc_state.state = NPC_STOP;
     reset(top);
-
-#ifdef CONFIG_ITRACE
-    init_disasm();
-#endif
 
 #ifdef CONFIG_FTRACE
     if (elf_file != NULL) {
