@@ -11,6 +11,7 @@ module WBU (
   input        is_jalr,
   input        is_ebreak,
   input        is_auipc,
+  input        is_jal,
   input [31:0] alu_result,
   input [31:0] load_data,
   input [31:0] current_pc,
@@ -24,6 +25,7 @@ module WBU (
 
   // 写回数据选择
   assign write_data =
+      is_jal  ? (current_pc + 4) :
       is_jalr ? (current_pc + 4) :
       is_load ? load_data        :
                 alu_result;
@@ -32,13 +34,14 @@ module WBU (
   assign write_en =
     !is_ebreak &&
     (rd != 5'd0) &&
-    (is_add || is_addi || is_lui || is_load || is_jalr || is_auipc);
+    (is_add || is_addi || is_lui || is_load || is_jalr || is_auipc || is_jal);
 
 
   // PC更新
   assign next_pc =
     is_ebreak ? current_pc :             
     is_jalr   ? (alu_result & 32'hfffffffe) :
+    is_jal    ? (alu_result & 32'hfffffffe) :
                 (current_pc + 4);
 
   always @(posedge clk) begin
