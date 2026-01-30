@@ -17,7 +17,7 @@ module top (
   wire [4:0]  rd , rs1, rs2;
   wire [31:0] rs1_data, rs2_data;
   wire [31:0] imm, alu_result, load_data, write_data;
-  wire is_add, is_addi, is_lui, is_load, is_store, is_jalr, is_lbu, is_ebreak, is_lw, is_sw, is_sb, is_auipc, is_jal, is_sub, is_sltiu, is_beq, is_bne, is_sltu, is_xor,is_or, is_srai, is_andi, is_sll, is_and, is_xori, is_srli;
+  wire is_add, is_addi, is_lui, is_load, is_store, is_jalr, is_lbu, is_ebreak, is_lw, is_sw, is_sb, is_auipc, is_jal, is_sub, is_sltiu, is_beq, is_bne, is_sltu, is_xor,is_or, is_srai, is_andi, is_sll, is_and, is_xori, is_srli, is_bgeu, is_slli, is_blt, is_bltu, is_bge;
   wire mem_byte, write_en;
   wire [31:0] ebreak_code;
 
@@ -68,6 +68,7 @@ module top (
     .is_jal(is_jal),
     .is_beq(is_beq),
     .is_bne(is_bne),
+    .is_bgeu(is_bgeu),
     .is_sltu(is_sltu),
     .is_sltiu(is_sltiu),
     .is_xor(is_xor),
@@ -78,6 +79,10 @@ module top (
     .is_and(is_and),
     .is_xori(is_xori),
     .is_srli(is_srli),
+    .is_slli(is_slli),
+    .is_blt(is_blt),
+    .is_bltu(is_bltu),
+    .is_bge(is_bge),
     .illegal_inst(illegal_inst)
   );
 
@@ -93,6 +98,7 @@ module top (
     .is_sltiu(is_sltiu),
     .is_beq(is_beq),
     .is_bne(is_bne),
+    .is_bgeu(is_bgeu),
     .is_sltu(is_sltu),
     .is_xor(is_xor),
     .is_or(is_or),
@@ -102,6 +108,10 @@ module top (
     .is_and(is_and),
     .is_xori(is_xori),
     .is_srli(is_srli),
+    .is_slli(is_slli),
+    .is_blt(is_blt),
+    .is_bltu(is_bltu),
+    .is_bge(is_bge),
     .is_load(is_load),
     .is_store(is_store),
     .rs1_data(rs1_data),
@@ -146,6 +156,7 @@ module top (
     .is_auipc(is_auipc),
     .is_beq(is_beq),
     .is_bne(is_bne),
+    .is_bgeu(is_bgeu),
     .is_sltu(is_sltu),
     .is_xor(is_xor),
     .is_or(is_or),
@@ -155,6 +166,10 @@ module top (
     .is_and(is_and),
     .is_xori(is_xori),
     .is_srli(is_srli),
+    .is_slli(is_slli),
+    .is_blt(is_blt),
+    .is_bge(is_bge),
+    .is_bltu(is_bltu),
     .alu_result(alu_result),
     .load_data(load_data),
     .current_pc(pc),

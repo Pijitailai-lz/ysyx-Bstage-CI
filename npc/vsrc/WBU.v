@@ -16,6 +16,7 @@ module WBU (
   input        is_sltiu,
   input        is_beq,
   input        is_bne,
+  input        is_bgeu,
   input        is_sltu,
   input        is_xor,
   input        is_or,
@@ -25,6 +26,10 @@ module WBU (
   input        is_and,
   input        is_xori,
   input        is_srli,
+  input        is_slli,
+  input        is_blt,
+  input        is_bltu,
+  input        is_bge,
   input [31:0] alu_result,
   input [31:0] load_data,
   input [31:0] current_pc,
@@ -52,7 +57,7 @@ module WBU (
 
   // 写gpr使能
   assign write_en =!is_ebreak &&(rd != 5'd0) &&
-       (is_add || is_addi || is_lui || is_load || is_jalr || is_auipc || is_jal || is_sub||is_sltiu||is_sltu||is_xor||is_or||is_srai||is_andi||is_sll||is_and||is_xori||is_srli);
+       (is_add || is_addi || is_lui || is_load || is_jalr || is_auipc || is_jal || is_sub||is_sltiu||is_sltu||is_xor||is_or||is_srai||is_andi||is_sll||is_and||is_xori||is_srli||is_slli);
 
   //pc选择
   always @(*) begin
@@ -60,7 +65,7 @@ module WBU (
     is_ebreak: 
       next_pc = current_pc;
 
-    (is_jal || is_beq || is_bne):
+    (is_jal || is_beq || is_bne || is_bgeu || is_blt || is_bltu || is_bge):
       next_pc = alu_result;
       
     is_jalr:   

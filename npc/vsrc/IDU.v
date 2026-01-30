@@ -32,6 +32,11 @@ module IDU (
   output        is_sll,
   output        is_xori,
   output        is_srli,
+  output        is_bgeu,
+  output        is_slli,
+  output        is_blt,
+  output        is_bltu,
+  output        is_bge,
   output        illegal_inst      
 );
 
@@ -50,7 +55,7 @@ module IDU (
   wire [12:0] imm_b = {inst[31], inst[7], inst[30:25], inst[11:8], 1'b0};
 
   // 指令类型判断
-  wire is_itype = (opcode == 7'b0010011) ||  // addi sltiu andi srai xori srli
+  wire is_itype = (opcode == 7'b0010011) ||  // addi sltiu andi srai xori srli slli
                   (opcode == 7'b0000011) ||  // load lw ibu
                   (opcode == 7'b1100111);    // jalr
 
@@ -59,7 +64,7 @@ module IDU (
                   (opcode == 7'b0010111);    // auipc
   wire is_rtype = (opcode == 7'b0110011);    // add sub sltu xor or sll
   wire is_jtype = (opcode == 7'b1101111);    // jal
-  wire is_btype = (opcode == 7'b1100011);    // beq bne
+  wire is_btype = (opcode == 7'b1100011);    // beq bne bgeu blt bltu bge
 
   // 32位立即数扩展
   assign imm =
@@ -98,7 +103,12 @@ module IDU (
   assign is_and = (opcode == 7'b0110011) && (funct3 == 3'b111) && (inst[31:25] == 7'b0000000);
   assign is_xori = (opcode == 7'b0010011) && (funct3 == 3'b100);
   assign is_srli = (opcode == 7'b0010011) && (funct3 == 3'b101) && (inst[31:25] == 7'b0000000);
+  assign is_bgeu = (opcode == 7'b1100011) && (funct3 == 3'b111);
+  assign is_slli = (opcode == 7'b0010011) && (funct3 == 3'b001) && (inst[31:25] == 7'b0000000);
+  assign is_blt = (opcode == 7'b1100011) && (funct3 == 3'b100);
+  assign is_bltu = (opcode == 7'b1100011) && (funct3 == 3'b110);
+  assign is_bge = (opcode == 7'b1100011) && (funct3 == 3'b101);
 
-  assign illegal_inst = ~(is_add || is_addi || is_lui || is_load || is_store || is_jalr || is_ebreak || is_lbu || is_lw || is_sw || is_sb || is_auipc || is_jal|| is_sub||is_sltiu || is_beq || is_bne || is_sltu || is_xor || is_or || is_srai || is_andi || is_sll || is_and|| is_xori|| is_srli);
+  assign illegal_inst = ~(is_add || is_addi || is_lui || is_load || is_store || is_jalr || is_ebreak || is_lbu || is_lw || is_sw || is_sb || is_auipc || is_jal|| is_sub||is_sltiu || is_beq || is_bne || is_sltu || is_xor || is_or || is_srai || is_andi || is_sll || is_and|| is_xori|| is_srli || is_bgeu || is_slli||is_blt||is_bltu||is_bge);
   
 endmodule
