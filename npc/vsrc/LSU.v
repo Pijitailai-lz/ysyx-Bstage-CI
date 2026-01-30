@@ -4,7 +4,11 @@ module LSU (
   input         is_store,
   input         is_lbu,
   input         is_lw,
-  input         mem_byte,
+  input         is_lh,
+  input         is_lhu,
+  input         is_sb,
+  input         is_sw,
+  input         is_sh,
   input  [31:0] alu_result,
   input  [31:0] rs2_data,
   input         clk,
@@ -37,23 +41,28 @@ module LSU (
     wmask     = 4'b0000;
 
     if (is_store) begin
-      if (mem_byte) begin
-        // sb
+      if (is_sb) begin
         case (addr[1:0])
           2'b00: begin wmask = 4'b0001; mem_wdata = rs2_data << 0;  end
           2'b01: begin wmask = 4'b0010; mem_wdata = rs2_data << 8;  end
           2'b10: begin wmask = 4'b0100; mem_wdata = rs2_data << 16; end
           2'b11: begin wmask = 4'b1000; mem_wdata = rs2_data << 24; end
         endcase
-      end else begin
-        // sw
+      end else if(is_sw) begin
         wmask     = 4'b1111;
         mem_wdata = rs2_data;
+      end else if(is_sh) begin
+        case (addr[1:0])
+          2'b00: begin wmask = 4'b0011; mem_wdata = rs2_data;  end
+          2'b10: begin wmask = 4'b1100; mem_wdata = rs2_data;  end
+          default: begin wmask = 4'b0000; mem_wdata = 32'b0;   end
+        endcase
       end
     end
   end
 
   assign mem_wmask = {4'b0, wmask};
+  
   // Load
   always @(*) begin
     if (mem_ren)
@@ -75,6 +84,18 @@ module LSU (
         endcase
       end else if (is_lw) begin
         load_data = rdata;
+      end else if (is_lh) begin
+        case (addr[1:0])
+          2'b00: load_data = {{16{rdata[15]}}, rdata[15:0]};
+          2'b10: load_data = {{16{rdata[31]}}, rdata[31:16]};
+          default: load_data = 32'b0;
+        endcase
+      end else if (is_lhu) begin
+        case (addr[1:0])
+          2'b00: load_data = {{16{1'b0}}, rdata[15:0]};
+          2'b10: load_data = {{16{1'b0}}, rdata[31:16]};
+          default: load_data = 32'b0;
+        endcase
       end
     end
   end

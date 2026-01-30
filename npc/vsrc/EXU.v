@@ -5,8 +5,8 @@ module EXU (
   input        is_addi,     // addi（I-type 加法）
   input        is_lui,      // lui（高位立即数加载）
   input        is_jalr,     // jalr（跳转地址计算）
-  input        is_load,     // 加载类（lw / lbu）
-  input        is_store,    // 存储类（sw / sb）
+  input        is_load,     // 加载类（lw / lbu / lh ）
+  input        is_store,    // 存储类（sw / sb / sh）
   input        is_auipc,    // auipc (add upper immediate to pc)
   input        is_jal,      // jal (jump and link)
   input        is_sub,      // sub (R-type 减法)
@@ -27,6 +27,9 @@ module EXU (
   input        is_blt,      // blt (branch less than)
   input        is_bltu,     // bltu (branch less than unsigned)
   input        is_bge,      // bge (branch greater than or equal)
+  input        is_slt,      // slt (set less than)
+  input        is_sra,      // sra (shift right arithmatic)
+  input        is_srl,      // srl (shift right logical)
   input [31:0] rs1_data,    // 寄存器 rs1 的值
   input [31:0] rs2_data,    // 寄存器 rs2 的值
   input [31:0] imm,         // 扩展后的立即数
@@ -60,6 +63,9 @@ module EXU (
     is_sltu:
     alu_result = (rs1_data < rs2_data) ? 32'd1 : 32'd0;
 
+    is_slt:
+    alu_result = ($signed(rs1_data) < $signed(rs2_data)) ? 32'd1 : 32'd0;
+
     is_beq:
     alu_result = (rs1_data == rs2_data) ? (pc + imm) : (pc + 4);
 
@@ -88,8 +94,10 @@ module EXU (
     alu_result = rs1_data | rs2_data;
 
     is_srai:
-    //alu_result = (rs1_data >> imm[4:0]) | ({32{rs1_data[31]}} << (32 - imm[4:0]));
     alu_result = $signed(rs1_data) >>> imm[4:0];
+
+    is_sra:
+    alu_result = $signed(rs1_data) >>> rs2_data[4:0];
 
     is_srli:
     alu_result = rs1_data >> imm[4:0];
@@ -99,6 +107,9 @@ module EXU (
 
     is_slli:
     alu_result = rs1_data << imm[4:0];
+
+    is_srl:
+    alu_result = rs1_data >> rs2_data[4:0];
 
     default:
     alu_result = 32'h0;
