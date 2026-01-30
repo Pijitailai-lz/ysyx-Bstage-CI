@@ -26,9 +26,14 @@ module IDU (
   output        is_sltu,
   output        is_xor,
   output        is_or,
+  output        is_srai,
+  output        is_andi,
+  output        is_and,
+  output        is_sll,
+  output        is_xori,
+  output        is_srli,
   output        illegal_inst      
 );
-
 
   wire [6:0] opcode;   // 操作码
   wire [2:0] funct3;   // 功能码
@@ -36,9 +41,7 @@ module IDU (
   assign opcode = inst[6:0];
   assign funct3 = inst[14:12];
 
-  
   assign rd = inst[11:7]; // 目标寄存器rd
-
 
   wire [11:0] imm_i = inst[31:20];
   wire [11:0] imm_s = {inst[31:25], inst[11:7]};
@@ -47,14 +50,14 @@ module IDU (
   wire [12:0] imm_b = {inst[31], inst[7], inst[30:25], inst[11:8], 1'b0};
 
   // 指令类型判断
-  wire is_itype = (opcode == 7'b0010011) ||  // addi sltiu
-                (opcode == 7'b0000011) ||  // load lw ibu
-                (opcode == 7'b1100111);    // jalr
+  wire is_itype = (opcode == 7'b0010011) ||  // addi sltiu andi srai xori srli
+                  (opcode == 7'b0000011) ||  // load lw ibu
+                  (opcode == 7'b1100111);    // jalr
 
   wire is_stype = (opcode == 7'b0100011);    // store sw sb
-  wire is_utype = (opcode == 7'b0110111)||  // lui
-                  (opcode == 7'b0010111);  // auipc
-  wire is_rtype = (opcode == 7'b0110011); // add sub sltu xor or
+  wire is_utype = (opcode == 7'b0110111) ||  // lui
+                  (opcode == 7'b0010111);    // auipc
+  wire is_rtype = (opcode == 7'b0110011);    // add sub sltu xor or sll
   wire is_jtype = (opcode == 7'b1101111);    // jal
   wire is_btype = (opcode == 7'b1100011);    // beq bne
 
@@ -89,7 +92,13 @@ module IDU (
   assign is_sltu = (opcode == 7'b0110011) && (funct3 == 3'b011);
   assign is_xor = (opcode == 7'b0110011) && (funct3 == 3'b100);
   assign is_or = (opcode == 7'b0110011) && (funct3 == 3'b110);
+  assign is_srai = (opcode == 7'b0010011) && (funct3 == 3'b101) && (inst[31:25] == 7'b0100000);
+  assign is_andi = (opcode == 7'b0010011) && (funct3 == 3'b111);
+  assign is_sll = (opcode == 7'b0110011) && (funct3 == 3'b001) && (inst[31:25] == 7'b0000000);
+  assign is_and = (opcode == 7'b0110011) && (funct3 == 3'b111) && (inst[31:25] == 7'b0000000);
+  assign is_xori = (opcode == 7'b0010011) && (funct3 == 3'b100);
+  assign is_srli = (opcode == 7'b0010011) && (funct3 == 3'b101) && (inst[31:25] == 7'b0000000);
 
-  assign illegal_inst = ~(is_add || is_addi || is_lui || is_load || is_store || is_jalr || is_ebreak || is_lbu || is_lw || is_sw || is_sb || is_auipc || is_jal|| is_sub||is_sltiu || is_beq || is_bne || is_sltu || is_xor || is_or);
+  assign illegal_inst = ~(is_add || is_addi || is_lui || is_load || is_store || is_jalr || is_ebreak || is_lbu || is_lw || is_sw || is_sb || is_auipc || is_jal|| is_sub||is_sltiu || is_beq || is_bne || is_sltu || is_xor || is_or || is_srai || is_andi || is_sll || is_and|| is_xori|| is_srli);
   
 endmodule

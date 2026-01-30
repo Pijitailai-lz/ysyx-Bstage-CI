@@ -19,6 +19,12 @@ module WBU (
   input        is_sltu,
   input        is_xor,
   input        is_or,
+  input        is_srai,
+  input        is_andi,
+  input        is_sll,
+  input        is_and,
+  input        is_xori,
+  input        is_srli,
   input [31:0] alu_result,
   input [31:0] load_data,
   input [31:0] current_pc,
@@ -46,7 +52,7 @@ module WBU (
 
   // 写gpr使能
   assign write_en =!is_ebreak &&(rd != 5'd0) &&
-       (is_add || is_addi || is_lui || is_load || is_jalr || is_auipc || is_jal || is_sub||is_sltiu||is_sltu||is_xor||is_or);
+       (is_add || is_addi || is_lui || is_load || is_jalr || is_auipc || is_jal || is_sub||is_sltiu||is_sltu||is_xor||is_or||is_srai||is_andi||is_sll||is_and||is_xori||is_srli);
 
   //pc选择
   always @(*) begin

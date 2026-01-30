@@ -16,6 +16,12 @@ module EXU (
   input        is_sltu,     // sltu (set less than unsigned)
   input        is_xor,      // xor (R-type 异或)
   input        is_or,       // or (R-type 或)
+  input        is_srai,     // srai (shift right arithmatic immediate)
+  input        is_andi,     // andi (and immediate)
+  input        is_sll,      // sll (shift left logical)
+  input        is_and,      // and (R-type 与)
+  input        is_xori,     // xori (xor immediate)
+  input        is_srli,     // srli (shift right logical immediate)
   input [31:0] rs1_data,    // 寄存器 rs1 的值
   input [31:0] rs2_data,    // 寄存器 rs2 的值
   input [31:0] imm,         // 扩展后的立即数
@@ -30,6 +36,12 @@ module EXU (
 
     (is_addi || is_load || is_store || is_jalr):
     alu_result = rs1_data + imm;
+
+    is_andi:
+    alu_result = rs1_data & imm;
+
+    is_and:
+    alu_result = rs1_data & rs2_data;
 
     (is_auipc || is_jal):
     alu_result = pc + imm;
@@ -52,8 +64,21 @@ module EXU (
     is_xor:
     alu_result = rs1_data ^ rs2_data;
 
+    is_xori:
+    alu_result = rs1_data ^ imm;
+
     is_or:
     alu_result = rs1_data | rs2_data;
+
+    is_srai:
+    //alu_result = (rs1_data >> imm[4:0]) | ({32{rs1_data[31]}} << (32 - imm[4:0]));
+    alu_result = $signed(rs1_data) >>> imm[4:0];
+
+    is_srli:
+    alu_result = rs1_data >> imm[4:0];
+
+    is_sll:
+    alu_result = rs1_data << rs2_data[4:0];
 
     default:
     alu_result = 32'h0;
