@@ -17,7 +17,7 @@ module top (
   wire [4:0]  rd , rs1, rs2;
   wire [31:0] rs1_data, rs2_data;
   wire [31:0] imm, alu_result, load_data, write_data;
-  wire is_add, is_addi, is_lui, is_load, is_store, is_jalr, is_lbu, is_ebreak, is_lw, is_sw, is_sb, is_auipc, is_jal, is_sub, is_sltiu, is_beq, is_bne, is_sltu, is_xor,is_or, is_srai, is_andi, is_sll, is_and, is_xori, is_srli, is_bgeu, is_slli, is_blt, is_bltu, is_bge, is_slt, is_sra, is_srl, is_lh, is_lhu, is_sh;
+  wire is_add, is_addi, is_lui, is_load, is_store, is_jalr, is_lbu, is_ebreak, is_lw, is_sw, is_sb, is_auipc, is_jal, is_sub, is_sltiu, is_beq, is_bne, is_sltu, is_xor,is_or, is_srai, is_andi, is_sll, is_and, is_xori, is_srli, is_bgeu, is_slli, is_blt, is_bltu, is_bge, is_slt, is_sra, is_srl, is_lh, is_lhu, is_sh, is_ori, is_lb, is_slti;
   wire write_en;
   wire [31:0] ebreak_code;
 
@@ -88,6 +88,9 @@ module top (
     .is_lh(is_lh),
     .is_lhu(is_lhu),
     .is_sh(is_sh),
+    .is_ori(is_ori),
+    .is_slti(is_slti),
+    .is_lb(is_lb),
     .illegal_inst(illegal_inst)
   );
 
@@ -101,6 +104,7 @@ module top (
     .is_jal(is_jal),
     .is_sub(is_sub),
     .is_sltiu(is_sltiu),
+    .is_slti(is_slti),
     .is_beq(is_beq),
     .is_bne(is_bne),
     .is_bgeu(is_bgeu),
@@ -120,6 +124,7 @@ module top (
     .is_bge(is_bge),
     .is_sra(is_sra),
     .is_srl(is_srl),
+    .is_ori(is_ori),
     .is_load(is_load),
     .is_store(is_store),
     .rs1_data(rs1_data),
@@ -140,6 +145,7 @@ module top (
     .is_sw(is_sw),
     .is_sb(is_sb),
     .is_sh(is_sh),
+    .is_lb(is_lb),
     .alu_result(alu_result),
     .rs2_data(rs2_data),
     .rst(rst),
@@ -184,7 +190,9 @@ module top (
     .is_blt(is_blt),
     .is_srl(is_srl),
     .is_bge(is_bge),
+    .is_ori(is_ori),
     .is_bltu(is_bltu),
+    .is_slti(is_slti),
     .alu_result(alu_result),
     .load_data(load_data),
     .current_pc(pc),

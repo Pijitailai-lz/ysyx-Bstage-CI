@@ -30,7 +30,7 @@ NEMU_SO = $(NEMU_HOME)/build/riscv32-nemu-interpreter-so
 NPC_EXEC = $(NPC_HOME)/build/top
 NEMU_SO  = /home/lz/ysyx-workbench/nemu/build/riscv32-nemu-interpreter-so
 
-run: image
+run: insert-arg
 	@echo "--- Checking/Building NPC ---"
 	$(MAKE) -C $(NPC_HOME)  # 调用 NPC 目录下的 Makefile
 	@echo "--- Running NPC Simulation ---"

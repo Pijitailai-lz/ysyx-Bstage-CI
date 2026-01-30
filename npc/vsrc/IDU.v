@@ -14,6 +14,7 @@ module IDU (
   output        is_ebreak,   
   output        is_lbu,
   output        is_lw,
+  output        is_lb,
   output        is_sw,      
   output        is_sb,
   output        is_sh,
@@ -42,6 +43,8 @@ module IDU (
   output        is_srl,
   output        is_lh,
   output        is_lhu,
+  output        is_ori,
+  output        is_slti,
   output        illegal_inst   
 );
 
@@ -60,8 +63,8 @@ module IDU (
   wire [12:0] imm_b = {inst[31], inst[7], inst[30:25], inst[11:8], 1'b0};
 
   // 指令类型判断
-  wire is_itype = (opcode == 7'b0010011) ||  // addi sltiu andi srai xori srli slli
-                  (opcode == 7'b0000011) ||  // load lw ibu lh lhu
+  wire is_itype = (opcode == 7'b0010011) ||  // addi sltiu andi srai xori srli slli ori slti
+                  (opcode == 7'b0000011) ||  // load lw lbu lh lhu lb
                   (opcode == 7'b1100111);    // jalr
 
   wire is_stype = (opcode == 7'b0100011);    // store sw sb sh
@@ -117,7 +120,10 @@ module IDU (
   assign is_lh = is_load && (funct3 == 3'b001);
   assign is_lhu = is_load && (funct3 == 3'b101);
   assign is_sh = is_store && (funct3 == 3'b001);
+  assign is_ori = (opcode == 7'b0010011) && (funct3 == 3'b110);
+  assign is_lb = is_load && (funct3 == 3'b000);
+  assign is_slti = (opcode == 7'b0010011) && (funct3 == 3'b010);
 
-  assign illegal_inst = ~(is_add || is_addi || is_lui || is_jalr || is_ebreak || is_lbu || is_lw || is_sw || is_sb || is_auipc || is_jal|| is_sub||is_sltiu || is_beq || is_bne || is_sltu || is_xor || is_or || is_srai || is_andi || is_sll || is_and|| is_xori|| is_srli || is_bgeu || is_slli||is_blt||is_bltu||is_bge||is_slt||is_sra||is_srl||is_lh||is_lhu||is_sh);
+  assign illegal_inst = ~(is_add || is_addi || is_lui || is_jalr || is_ebreak || is_lbu || is_lw || is_sw || is_sb || is_auipc || is_jal|| is_sub||is_sltiu || is_beq || is_bne || is_sltu || is_xor || is_or || is_srai || is_andi || is_sll || is_and|| is_xori|| is_srli || is_bgeu || is_slli||is_blt||is_bltu||is_bge||is_slt||is_sra||is_srl||is_lh||is_lhu||is_sh||is_ori||is_lb||is_slti);
   
 endmodule

@@ -30,6 +30,8 @@ module EXU (
   input        is_slt,      // slt (set less than)
   input        is_sra,      // sra (shift right arithmatic)
   input        is_srl,      // srl (shift right logical)
+  input        is_ori,      // ori (or immediate)
+  input        is_slti,     // slti (set less than immediate)
   input [31:0] rs1_data,    // 寄存器 rs1 的值
   input [31:0] rs2_data,    // 寄存器 rs2 的值
   input [31:0] imm,         // 扩展后的立即数
@@ -108,8 +110,14 @@ module EXU (
     is_slli:
     alu_result = rs1_data << imm[4:0];
 
+    is_slti:
+    alu_result = ($signed(rs1_data) < $signed(imm)) ? 32'd1 : 32'd0;
+
     is_srl:
     alu_result = rs1_data >> rs2_data[4:0];
+
+    is_ori:
+    alu_result = rs1_data | imm;
 
     default:
     alu_result = 32'h0;
