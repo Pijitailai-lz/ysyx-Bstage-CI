@@ -16,6 +16,9 @@ module WBU (
   input        is_sltiu,
   input        is_beq,
   input        is_bne,
+  input        is_sltu,
+  input        is_xor,
+  input        is_or,
   input [31:0] alu_result,
   input [31:0] load_data,
   input [31:0] current_pc,
@@ -27,7 +30,7 @@ module WBU (
 );
   import "DPI-C" function void notify_ebreak(input int ebreak_code,input int pc);
 
-  // 写回数据选择
+  // 写回gpr数据选择
   always @(*) begin
   case (1'b1)
     (is_jal || is_jalr): 
@@ -41,11 +44,11 @@ module WBU (
   endcase
   end
 
-  // 写使能
+  // 写gpr使能
   assign write_en =!is_ebreak &&(rd != 5'd0) &&
-       (is_add || is_addi || is_lui || is_load || is_jalr || is_auipc || is_jal || is_sub||is_sltiu);
+       (is_add || is_addi || is_lui || is_load || is_jalr || is_auipc || is_jal || is_sub||is_sltiu||is_sltu||is_xor||is_or);
 
-
+  //pc选择
   always @(*) begin
   case (1'b1)
     is_ebreak: 

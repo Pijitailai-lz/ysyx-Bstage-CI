@@ -13,6 +13,9 @@ module EXU (
   input        is_sltiu,    // sltiu (set less than immediate unsigned)
   input        is_beq,      // beq (branch equal)
   input        is_bne,      // bne (branch not equal)
+  input        is_sltu,     // sltu (set less than unsigned)
+  input        is_xor,      // xor (R-type 异或)
+  input        is_or,       // or (R-type 或)
   input [31:0] rs1_data,    // 寄存器 rs1 的值
   input [31:0] rs2_data,    // 寄存器 rs2 的值
   input [31:0] imm,         // 扩展后的立即数
@@ -37,11 +40,20 @@ module EXU (
     is_sltiu:
     alu_result = (rs1_data < imm) ? 32'd1 : 32'd0;
 
+    is_sltu:
+    alu_result = (rs1_data < rs2_data) ? 32'd1 : 32'd0;
+
     is_beq:
     alu_result = (rs1_data == rs2_data) ? (pc + imm) : (pc + 4);
 
     is_bne:
     alu_result = (rs1_data!= rs2_data) ? (pc + imm) : (pc + 4);
+
+    is_xor:
+    alu_result = rs1_data ^ rs2_data;
+
+    is_or:
+    alu_result = rs1_data | rs2_data;
 
     default:
     alu_result = 32'h0;

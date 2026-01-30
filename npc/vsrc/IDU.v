@@ -23,6 +23,9 @@ module IDU (
   output        is_sltiu,
   output        is_beq,
   output        is_bne,
+  output        is_sltu,
+  output        is_xor,
+  output        is_or,
   output        illegal_inst      
 );
 
@@ -51,7 +54,7 @@ module IDU (
   wire is_stype = (opcode == 7'b0100011);    // store sw sb
   wire is_utype = (opcode == 7'b0110111)||  // lui
                   (opcode == 7'b0010111);  // auipc
-  wire is_rtype = (opcode == 7'b0110011);    // add sub
+  wire is_rtype = (opcode == 7'b0110011); // add sub sltu xor or
   wire is_jtype = (opcode == 7'b1101111);    // jal
   wire is_btype = (opcode == 7'b1100011);    // beq bne
 
@@ -83,7 +86,10 @@ module IDU (
   assign is_jal = (opcode == 7'b1101111);
   assign is_beq = (opcode == 7'b1100011) && (funct3 == 3'b000);
   assign is_bne = (opcode == 7'b1100011) && (funct3 == 3'b001);
+  assign is_sltu = (opcode == 7'b0110011) && (funct3 == 3'b011);
+  assign is_xor = (opcode == 7'b0110011) && (funct3 == 3'b100);
+  assign is_or = (opcode == 7'b0110011) && (funct3 == 3'b110);
 
-  assign illegal_inst = ~(is_add || is_addi || is_lui || is_load || is_store || is_jalr || is_ebreak || is_lbu || is_lw || is_sw || is_sb || is_auipc || is_jal|| is_sub||is_sltiu || is_beq || is_bne);
+  assign illegal_inst = ~(is_add || is_addi || is_lui || is_load || is_store || is_jalr || is_ebreak || is_lbu || is_lw || is_sw || is_sb || is_auipc || is_jal|| is_sub||is_sltiu || is_beq || is_bne || is_sltu || is_xor || is_or);
   
 endmodule
