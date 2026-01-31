@@ -1,6 +1,10 @@
 #include "npc.h"
 
 static int cmd_si(char *args) {
+    if (npc_state.state == NPC_END || npc_state.state == NPC_ABORT) {
+        printf("\033[1;33m[NPC] The simulation has already halted. Command ignored.\033[0m\n");
+        return 0;
+    }
     char *arg = strtok(NULL, " ");
     int n = (arg == NULL) ? 1 : atoi(arg);
     execute_n_times(g_top, n);
@@ -12,6 +16,10 @@ static int cmd_q(char *args) {
 }
 
 static int cmd_c(char *args) {
+    if (npc_state.state == NPC_END || npc_state.state == NPC_ABORT) {
+        printf("\033[1;33m[NPC] The simulation has already halted. Command ignored.\033[0m\n");
+        return 0; 
+    }
     execute_n_times(g_top, -1);
     return 0;
 }
