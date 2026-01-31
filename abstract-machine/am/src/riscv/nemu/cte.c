@@ -7,6 +7,10 @@ static Context* (*user_handler)(Event, Context*) = NULL;
 Context* __am_irq_handle(Context *c) {
   if (user_handler) {
     Event ev = {0};
+    // 关键调试：检查地址是否重合，以及 mcause 是否正确
+    printf("\n[Debug] ctx addr: %p, pdir addr: %p\n", c, &c->pdir);
+    printf("[Debug] mcause: 0x%lx, mstatus: 0x%lx, mepc: 0x%lx\n", 
+           (unsigned long)c->mcause, (unsigned long)c->mstatus, (unsigned long)c->mepc);
     switch (c->mcause) {
       case 11:
         ev.event = EVENT_YIELD; 
@@ -15,8 +19,6 @@ Context* __am_irq_handle(Context *c) {
         ev.event = EVENT_ERROR; 
         break;
     }
-    printf("pdir address: %p\n", &c->pdir);
-printf("ctx  address: %p\n", c);
     c = user_handler(ev, c);
     assert(c != NULL);
   }
