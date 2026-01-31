@@ -4,8 +4,22 @@ Vtop* g_top = NULL;
 long img_size = 0;
 NPCState npc_state = { .state = NPC_STOP };
 
+const char *npc_logo =
+"\n"
+"██████╗ ██╗███████╗ ██████╗██╗   ██╗      ███╗   ██╗██████╗  ██████╗\n"
+"██╔══██╗██║██╔════╝██╔════╝██║   ██║      ████╗  ██║██╔══██╗██╔════╝\n"
+"██████╔╝██║███████╗██║     ██║   ██║█████╗██╔██╗ ██║██████╔╝██║  \n"
+"██╔══██╗██║╚════██║██║     ╚██╗ ██╔╝╚════╝██║╚██╗██║██╔═══╝ ██║ \n"
+"██║  ██║██║███████║╚██████╗ ╚████╔╝       ██║ ╚████║██║     ╚██████╗\n"
+"╚═╝  ╚═╝╚═╝╚══════╝ ╚═════╝  ╚═══╝        ╚═╝  ╚═══╝╚═╝      ╚═════╝";
+
+static void welcome() {
+    printf("\033[1;5;36m%s\033[0m\n", npc_logo);
+    printf("Welcome to \033[33;41mysyx\033[0m-npc!\n");
+}
+
 int main(int argc, char** argv) {
-    
+
     struct timeval tv;
     gettimeofday(&tv, NULL);
     boot_time_us = tv.tv_sec * 1000000ULL + tv.tv_usec;
@@ -55,6 +69,8 @@ int main(int argc, char** argv) {
     }
 #endif
 
+    welcome();
+    
     printf("\033[1;32mNPC Reset Finished.\033[0m\n");
 
     sdb_mainloop();
