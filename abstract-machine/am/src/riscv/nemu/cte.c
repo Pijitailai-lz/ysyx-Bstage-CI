@@ -15,7 +15,8 @@ Context* __am_irq_handle(Context *c) {
         ev.event = EVENT_ERROR; 
         break;
     }
-
+    printf("pdir address: %p\n", &c->pdir);
+printf("ctx  address: %p\n", c);
     c = user_handler(ev, c);
     assert(c != NULL);
   }
