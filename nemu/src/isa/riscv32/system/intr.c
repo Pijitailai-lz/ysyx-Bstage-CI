@@ -20,10 +20,14 @@ word_t isa_raise_intr(word_t NO, vaddr_t epc) {
    * Then return the address of the interrupt/exception vector.
    */
 
+
+  printf("\33[1;35m[etrace] EXCEPTION: mcause = 0x%x, epc = 0x%08x, jump to mtvec = 0x%08x\33[0m\n", NO, epc, cpu.mtvec);
+
+
   cpu.mepc = epc;
 
   cpu.mcause = NO;
-  
+
   return cpu.mtvec;
 }
 
