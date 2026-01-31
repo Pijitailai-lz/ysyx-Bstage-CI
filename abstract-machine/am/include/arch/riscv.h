@@ -9,13 +9,16 @@
 
 struct Context {
   // TODO: fix the order of these members to match trap.S
-  uintptr_t gpr[NR_REGS]; 
+ void *pdir; 
+  
+  // 接下来是 x1 ~ x31
+  // 注意：因为 pdir 已经占了 4 字节，所以这里的数组长度要减 1
+  uintptr_t gpr[NR_REGS - 1]; 
 
+  // 这里的顺序必须严格匹配 trap.S 中 OFFSET_CAUSE/STATUS/EPC 的顺序
   uintptr_t mcause;
   uintptr_t mstatus;
   uintptr_t mepc;
-
-  void *pdir;
 };
 
 #ifdef __riscv_e
