@@ -20,7 +20,17 @@ word_t isa_raise_intr(word_t NO, vaddr_t epc) {
    * Then return the address of the interrupt/exception vector.
    */
 
-  return 0;
+  cpu.csr.mepc = epc;
+
+  // 2. 设置异常原因 (Environment call 是 11，当然这里由参数 NO 传入)
+  cpu.csr.mcause = NO;
+
+  // 3. 此时 mstatus 可能需要更新（比如为了支持中断嵌套，需要把 MIE 存入 MPIE）
+  // 但 PA 文档说了暂时可以把它当普通寄存器，所以暂时不改也行，或者清零。
+
+  // 4. 返回 mtvec 中保存的异常入口地址
+  // 硬件之后会自动把这个返回值赋给 dnpc (或者是你手动在执行 ecall 时赋值)
+  return cpu.csr.mtvec;
 }
 
 word_t isa_query_intr() {

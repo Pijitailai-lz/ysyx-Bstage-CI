@@ -22,7 +22,7 @@ using namespace std;
 #define UPTIME_LO_ADDR   0x10000018
 #define UPTIME_HI_ADDR   0x1000001c
 typedef struct {
-    uint32_t gpr[32]; 
+    uint32_t gpr[16]; 
     uint32_t pc;
 } CPU_state;
 

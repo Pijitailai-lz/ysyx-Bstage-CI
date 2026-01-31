@@ -9,7 +9,13 @@
 
 struct Context {
   // TODO: fix the order of these members to match trap.S
-  uintptr_t mepc, mcause, gpr[NR_REGS], mstatus;
+  uintptr_t gpr[NR_REGS]; 
+
+  uintptr_t mcause;
+  uintptr_t mstatus;
+  uintptr_t mepc;
+
+  // 最后是给内核用的指针（不占栈空间，但结构体结尾需要对齐）
   void *pdir;
 };
 
