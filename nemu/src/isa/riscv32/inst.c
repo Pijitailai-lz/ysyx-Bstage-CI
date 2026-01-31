@@ -74,7 +74,7 @@ static int decode_exec(Decode *s) {
   INSTPAT_START();
   
   INSTPAT("0000000 00000 00000 000 00000 11100 11", ecall , I, s->dnpc = isa_raise_intr(11, s->pc));
-  INSTPAT("0011000 00010 00000 000 00000 11100 11", mret  , N, s->dnpc = cpu.mepc + 4;);
+  INSTPAT("0011000 00010 00000 000 00000 11100 11", mret  , N, s->dnpc = cpu.mepc;);
   INSTPAT("??????? ????? ????? 001 ????? 11100 11", csrrw , I, {
   uint32_t csr_addr = BITS(s->isa.inst, 31, 20); // 提取 12 位 CSR 地址
   word_t *csr_reg = NULL;
