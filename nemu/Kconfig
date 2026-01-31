@@ -178,6 +178,12 @@ config FTRACE
     Enable function call/return tracing. 
     You need to provide an ELF file to parse symbols.
 
+config ETRACE
+  bool "Enable exception trace (Etrace)"
+  default n
+  help
+    Trace exceptions and interrupts.
+
 config WATCHPOINT
   bool "Enable watchpoint support"
   default n

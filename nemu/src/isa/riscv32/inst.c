@@ -72,6 +72,44 @@ static int decode_exec(Decode *s) {
 }
 
   INSTPAT_START();
+  
+  INSTPAT("0000000 00000 00000 000 00000 11100 11", ecall , I, s->dnpc = isa_raise_intr(11, s->pc));
+  INSTPAT("0011000 00010 00000 000 00000 11100 11", mret  , N, 
+#ifdef CONFIG_ETRACE
+  printf("\33[1;35m[etrace] MRET: return to mepc = 0x%08x\33[0m\n", cpu.mepc);
+#endif
+  s->dnpc = cpu.mepc;);
+  INSTPAT("??????? ????? ????? 001 ????? 11100 11", csrrw , I, {
+  uint32_t csr_addr = BITS(s->isa.inst, 31, 20); // 提取 12 位 CSR 地址
+  word_t *csr_reg = NULL;
+  switch (csr_addr) {
+    case 0x300: csr_reg = &cpu.mstatus; break;
+    case 0x305: csr_reg = &cpu.mtvec;   break;
+    case 0x341: csr_reg = &cpu.mepc;    break;
+    case 0x342: csr_reg = &cpu.mcause;  break;
+    default: panic("Unimplemented CSR address: 0x%x at PC " FMT_WORD, csr_addr, s->pc);
+  }
+  word_t old_val = *csr_reg;
+  *csr_reg = src1;
+  R(rd) = old_val;
+});
+  INSTPAT("??????? ????? ????? 010 ????? 11100 11", csrrs , I, {
+  uint32_t csr_addr = BITS(s->isa.inst, 31, 20);
+  word_t *csr_reg = NULL;
+  
+  // 查找对应的 CSR 指针 (和你 csrrw 的逻辑一样)
+  switch (csr_addr) {
+    case 0x300: csr_reg = &cpu.mstatus; break;
+    case 0x305: csr_reg = &cpu.mtvec;   break;
+    case 0x341: csr_reg = &cpu.mepc;    break;
+    case 0x342: csr_reg = &cpu.mcause;  break;
+    default: panic("Unimplemented CSR address: 0x%x", csr_addr);
+  }
+
+  word_t old_val = *csr_reg;
+  *csr_reg = old_val | src1; 
+  R(rd) = old_val;
+});
 
   INSTPAT("??????? ????? ????? ??? ????? 00101 11", auipc , U, R(rd) = s->pc + imm);
   INSTPAT("??????? ????? ????? ??? ????? 01101 11", lui   , U, R(rd) = imm);
@@ -105,9 +143,6 @@ static int decode_exec(Decode *s) {
   INSTPAT("??????? ????? ????? 101 ????? 11000 11", bge   , B, if ((sword_t)src1 >= (sword_t)src2) s->dnpc = s->pc + imm);
   INSTPAT("??????? ????? ????? 110 ????? 11000 11", bltu  , B, if ((word_t)src1 <  (word_t)src2) s->dnpc = s->pc + imm);
   INSTPAT("??????? ????? ????? 111 ????? 11000 11", bgeu  , B, if ((word_t)src1 >= (word_t)src2) s->dnpc = s->pc + imm);
-  //INSTPAT("??????? ????? ????? ??? ????? 11011 11", jal   , J, R(rd) = s->pc + 4;s->dnpc = s->pc + imm;);
-  //INSTPAT("??????? ????? ????? 000 ????? 11001 11", jalr  , I, R(rd) = s->pc + 4;s->dnpc = (src1 + imm) & ~1;);
-  
   INSTPAT("??????? ????? ????? ??? ????? 11011 11", jal, J, {
 #ifdef CONFIG_FTRACE
     if (rd == 1) ftrace_call(s->pc, s->pc + imm);
@@ -115,9 +150,7 @@ static int decode_exec(Decode *s) {
     R(rd) = s->pc + 4;
     s->dnpc = s->pc + imm;
   });
-
   INSTPAT("??????? ????? ????? 000 ????? 11001 11", jalr, I, {
-
     vaddr_t target = (src1 + imm) & ~1;
 #ifdef CONFIG_FTRACE
     // 从原始指令 s->isa.inst 中手动提取 rs1 的寄存器编号 (bits 19-15)
@@ -132,7 +165,6 @@ static int decode_exec(Decode *s) {
     R(rd) = s->pc + 4;
     s->dnpc = target;
   });
-
   INSTPAT("0000001 ????? ????? 000 ????? 01100 11", mul   , R, R(rd) = src1 * src2);
   INSTPAT("0000001 ????? ????? 001 ????? 01100 11", mulh  , R, R(rd) = ((int64_t)(sword_t)src1 * (int64_t)(sword_t)src2) >> 32);
   INSTPAT("0000001 ????? ????? 100 ????? 01100 11", div   , R,
