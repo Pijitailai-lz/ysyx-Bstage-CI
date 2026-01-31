@@ -88,7 +88,23 @@ static int decode_exec(Decode *s) {
   word_t old_val = *csr_reg;
   *csr_reg = src1;
   R(rd) = old_val;
-  printf("[NEMU] CSR Write: Addr 0x%x, Val " FMT_WORD "\n", csr_addr, src1);
+});
+  INSTPAT("??????? ????? ????? 010 ????? 11100 11", csrrs , I, {
+  uint32_t csr_addr = BITS(s->isa.inst, 31, 20);
+  word_t *csr_reg = NULL;
+  
+  // 查找对应的 CSR 指针 (和你 csrrw 的逻辑一样)
+  switch (csr_addr) {
+    case 0x300: csr_reg = &cpu.csr.mstatus; break;
+    case 0x305: csr_reg = &cpu.csr.mtvec;   break;
+    case 0x341: csr_reg = &cpu.csr.mepc;    break;
+    case 0x342: csr_reg = &cpu.csr.mcause;  break;
+    default: panic("Unimplemented CSR address: 0x%x", csr_addr);
+  }
+
+  word_t old_val = *csr_reg;
+  *csr_reg = old_val | src1; 
+  R(rd) = old_val;
 });
 
   INSTPAT("??????? ????? ????? ??? ????? 00101 11", auipc , U, R(rd) = s->pc + imm);
