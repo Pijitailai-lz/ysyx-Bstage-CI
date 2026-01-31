@@ -7,9 +7,6 @@ static Context* (*user_handler)(Event, Context*) = NULL;
 Context* __am_irq_handle(Context *c) {
   if (user_handler) {
     Event ev = {0};
-    // 在 abstract-machine/am/src/riscv/nemu/cte.c 中
-printf("[Debug] ctx: %p, pdir: %p\n", c, &c->pdir);
-printf("[Debug] cause: %x, status: %x, epc: %x\n", (unsigned int)c->mcause, (unsigned int)c->mstatus, (unsigned int)c->mepc);
     switch (c->mcause) {
       case 11:
         ev.event = EVENT_YIELD; 
