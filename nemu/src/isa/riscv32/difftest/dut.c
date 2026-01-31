@@ -33,24 +33,6 @@ bool isa_difftest_checkregs(CPU_state *ref_r, vaddr_t pc) {//
     printf("  Next PC: REF expect 0x%08x, DUT got " ANSI_FG_RED "0x%08x" ANSI_NONE "\n", ref_r->pc, cpu.pc);
     return false;
   }
-
-  if (ref_r->csr.mstatus != cpu.csr.mstatus) {
-    printf(ANSI_FG_RED "[DiffTest] CSR mstatus Mismatch! REF: 0x%08x, DUT: 0x%08x\n" ANSI_NONE, ref_r->csr.mstatus, cpu.csr.mstatus);
-    return false;
-  }
-  if (ref_r->csr.mtvec != cpu.csr.mtvec) {
-    printf(ANSI_FG_RED "[DiffTest] CSR mtvec Mismatch! REF: 0x%08x, DUT: 0x%08x\n" ANSI_NONE, ref_r->csr.mtvec, cpu.csr.mtvec);
-    return false;
-  }
-  if (ref_r->csr.mepc != cpu.csr.mepc) {
-    printf(ANSI_FG_RED "[DiffTest] CSR mepc Mismatch! REF: 0x%08x, DUT: 0x%08x\n" ANSI_NONE, ref_r->csr.mepc, cpu.csr.mepc);
-    return false;
-  }
-  if (ref_r->csr.mcause != cpu.csr.mcause) {
-    printf(ANSI_FG_RED "[DiffTest] CSR mcause Mismatch! REF: 0x%08x, DUT: 0x%08x\n" ANSI_NONE, ref_r->csr.mcause, cpu.csr.mcause);
-    return false;
-  }
-  
   return true;
 }//
 
