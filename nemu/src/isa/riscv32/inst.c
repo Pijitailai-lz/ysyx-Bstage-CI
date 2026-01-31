@@ -74,15 +74,15 @@ static int decode_exec(Decode *s) {
   INSTPAT_START();
   
   INSTPAT("0000000 00000 00000 000 00000 11100 11", ecall , I, s->dnpc = isa_raise_intr(11, s->pc));
-  INSTPAT("0011000 00010 00000 000 00000 11100 11", mret  , N, s->dnpc = cpu.csr.mepc;);
+  INSTPAT("0011000 00010 00000 000 00000 11100 11", mret  , N, s->dnpc = cpu.mepc + 4;);
   INSTPAT("??????? ????? ????? 001 ????? 11100 11", csrrw , I, {
   uint32_t csr_addr = BITS(s->isa.inst, 31, 20); // 提取 12 位 CSR 地址
   word_t *csr_reg = NULL;
   switch (csr_addr) {
-    case 0x300: csr_reg = &cpu.csr.mstatus; break;
-    case 0x305: csr_reg = &cpu.csr.mtvec;   break;
-    case 0x341: csr_reg = &cpu.csr.mepc;    break;
-    case 0x342: csr_reg = &cpu.csr.mcause;  break;
+    case 0x300: csr_reg = &cpu.mstatus; break;
+    case 0x305: csr_reg = &cpu.mtvec;   break;
+    case 0x341: csr_reg = &cpu.mepc;    break;
+    case 0x342: csr_reg = &cpu.mcause;  break;
     default: panic("Unimplemented CSR address: 0x%x at PC " FMT_WORD, csr_addr, s->pc);
   }
   word_t old_val = *csr_reg;
@@ -95,10 +95,10 @@ static int decode_exec(Decode *s) {
   
   // 查找对应的 CSR 指针 (和你 csrrw 的逻辑一样)
   switch (csr_addr) {
-    case 0x300: csr_reg = &cpu.csr.mstatus; break;
-    case 0x305: csr_reg = &cpu.csr.mtvec;   break;
-    case 0x341: csr_reg = &cpu.csr.mepc;    break;
-    case 0x342: csr_reg = &cpu.csr.mcause;  break;
+    case 0x300: csr_reg = &cpu.mstatus; break;
+    case 0x305: csr_reg = &cpu.mtvec;   break;
+    case 0x341: csr_reg = &cpu.mepc;    break;
+    case 0x342: csr_reg = &cpu.mcause;  break;
     default: panic("Unimplemented CSR address: 0x%x", csr_addr);
   }
 
