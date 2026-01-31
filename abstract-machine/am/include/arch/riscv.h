@@ -15,7 +15,6 @@ struct Context {
   uintptr_t mstatus;
   uintptr_t mepc;
 
-  // 最后是给内核用的指针（不占栈空间，但结构体结尾需要对齐）
   void *pdir;
 };
 
