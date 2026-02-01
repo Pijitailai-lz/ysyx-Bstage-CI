@@ -16,13 +16,19 @@ module top (
 
   wire [4:0]  rd , rs1, rs2;
   wire [31:0] rs1_data, rs2_data;
+  wire [11:0] CSR_addr;
+  wire [31:0] CSR_alu_result ;
+  wire [31:0] CSR_rdata, CSR_wdata, mtvec_data, mepc_data;
+  wire        CSR_en;
   wire [31:0] imm, alu_result, load_data, write_data;
-  wire is_add, is_addi, is_lui, is_load, is_store, is_jalr, is_lbu, is_ebreak, is_lw, is_sw, is_sb, is_auipc, is_jal, is_sub, is_sltiu, is_beq, is_bne, is_sltu, is_xor,is_or, is_srai, is_andi, is_sll, is_and, is_xori, is_srli, is_bgeu, is_slli, is_blt, is_bltu, is_bge, is_slt, is_sra, is_srl, is_lh, is_lhu, is_sh, is_ori, is_lb, is_slti;
+  wire is_add, is_addi, is_lui, is_load, is_store, is_jalr, is_lbu, is_ebreak, is_lw, is_sw, is_sb, is_auipc, is_jal, is_sub, is_sltiu, is_beq, is_bne, is_sltu, is_xor,is_or, is_srai, is_andi, is_sll, is_and, is_xori, is_srli, is_bgeu, is_slli, is_blt, is_bltu, is_bge, is_slt, is_sra, is_srl, is_lh, is_lhu, is_sh, is_ori, is_lb, is_slti, is_csrrs, is_ecall, is_csrrw, is_mret;
   wire write_en;
   wire [31:0] ebreak_code;
 
   assign rs1 = inst[19:15];
   assign rs2 = inst[24:20];
+  assign rd = inst[11:7];
+  assign CSR_addr = inst[31:20];
   
   RegisterFile #(.ADDR_WIDTH(5), .DATA_WIDTH(32)) regfile_inst (
       .clk(clk),
@@ -37,6 +43,19 @@ module top (
       .rdata10(ebreak_code)
   );
 
+  CSR csr_inst (
+    .clk(clk),
+    .rst(rst),
+    .pc(pc),
+    .is_ecall(is_ecall),
+    .mtvec_data(mtvec_data),
+    .mepc_data(mepc_data),
+    .en(CSR_en),
+    .addr(CSR_addr),
+    .wdata(CSR_wdata),
+    .rdata(CSR_rdata)
+  );
+
   IFU ifu_inst (
     .clk(clk),
     .rst(rst),
@@ -49,7 +68,6 @@ module top (
   IDU idu_inst (
     .inst(inst),
 
-    .rd(rd),
     .imm(imm),
     .is_add(is_add),
     .is_addi(is_addi),
@@ -91,6 +109,12 @@ module top (
     .is_ori(is_ori),
     .is_slti(is_slti),
     .is_lb(is_lb),
+
+    .is_csrrs(is_csrrs),
+    .is_csrrw(is_csrrw),
+    .is_ecall(is_ecall),
+    .is_mret(is_mret),
+
     .illegal_inst(illegal_inst)
   );
 
@@ -130,6 +154,11 @@ module top (
     .rs1_data(rs1_data),
     .rs2_data(rs2_data),
     .imm(imm),
+
+    .is_csrrs(is_csrrs),
+    .is_csrrw(is_csrrw),
+    .CSR_rdata(CSR_rdata),
+    .CSR_alu_result(CSR_alu_result),
 
     .alu_result(alu_result)
   );
@@ -197,6 +226,16 @@ module top (
     .load_data(load_data),
     .current_pc(pc),
     .ebreak_code(ebreak_code),
+
+    .is_csrrs(is_csrrs),
+    .is_mret(is_mret),
+    .is_csrrw(is_csrrw),
+    .is_ecall(is_ecall),
+    .CSR_alu_result(CSR_alu_result),
+    .CSR_en(CSR_en),
+    .CSR_wdata(CSR_wdata),
+    .mtvec_data(mtvec_data),
+    .mepc_data(mepc_data),
 
     .next_pc(next_pc),
     .write_data(write_data),
