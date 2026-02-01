@@ -13,15 +13,15 @@ module RegisterFile #(
     output [DATA_WIDTH-1:0] rdata10
 );
 
-  (* public *) reg [DATA_WIDTH-1:0] rf [0 : 15];
+  (* public *) reg [DATA_WIDTH-1:0] rf [0 : 31];
 
   always @(posedge clk) begin
     if (wen && waddr != 0) begin
-      rf[waddr[3:0]] <= wdata;
+      rf[waddr] <= wdata;
     end
   end
 
-  assign rdata1 = rf[raddr1[3:0]];
-  assign rdata2 = rf[raddr2[3:0]];
+  assign rdata1 = rf[raddr1];
+  assign rdata2 = rf[raddr2];
   assign rdata10 = rf[10]; //a0
 endmodule

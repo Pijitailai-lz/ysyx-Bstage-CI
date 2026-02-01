@@ -11,7 +11,7 @@ void (*ref_difftest_init)(int port) = NULL;
 
 void npc_to_nemu_state(CPU_state *s) {
     s->pc = g_top->pc; 
-    for (int i = 0; i < 16; i++) {
+    for (int i = 0; i < 32; i++) {
         s->gpr[i] = g_top->rootp->top__DOT__regfile_inst__DOT__rf[i];
     }
 }
@@ -61,7 +61,7 @@ void difftest_step() {
         npc_state.halt_pc = dut_regs.pc;
         return;
     }
-    for (int i = 0; i < 16; i++) {
+    for (int i = 0; i < 32; i++) {
         if (dut_regs.gpr[i] != ref_regs.gpr[i]) {
             printf("\033[1;31m[Difftest] GPR[%d] Mismatch at PC 0x%08x!\033[0m\n", i, dut_regs.pc);
             printf("Expected: 0x%08x, Actual: 0x%08x\n", ref_regs.gpr[i], dut_regs.gpr[i]);
