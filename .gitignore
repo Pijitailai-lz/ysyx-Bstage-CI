@@ -22,3 +22,4 @@ riscv-arch-test-am/README.md
 .gitignore
 riscv-arch-test-am/Makefile
 E4/EMU/minirvEMU_RGB/Makefile
+rt-thread-am/
