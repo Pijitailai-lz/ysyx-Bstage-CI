@@ -35,7 +35,16 @@ bool cte_init(Context*(*handler)(Event, Context*)) {
 }
 
 Context *kcontext(Area kstack, void (*entry)(void *), void *arg) {
-  return NULL;
+  Context *c = (Context *)(kstack.end - sizeof(Context));
+
+  c->mepc = (uintptr_t)entry;
+
+  c->mstatus = 0x1800; 
+
+  c->gpr[10] = (uintptr_t)arg; 
+
+  // 3. 返回这个伪造好的上下文指针
+  return c;
 }
 
 void yield() {
