@@ -24,6 +24,10 @@ using namespace std;
 typedef struct {
     uint32_t gpr[16]; 
     uint32_t pc;
+    uint32_t mstatus;
+    uint32_t mtvec;
+    uint32_t mepc;
+    uint32_t mcause;
 } CPU_state;
 
 enum { NPC_RUNNING, NPC_STOP, NPC_END, NPC_ABORT };

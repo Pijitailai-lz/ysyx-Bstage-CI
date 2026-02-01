@@ -35,6 +35,14 @@ module WBU (
   input        is_srl,
   input        is_ori,
   input        is_slti,
+  input        is_csrrs,
+  input        is_csrrw,
+  input        is_ecall,
+  input        is_mret,
+
+  input [31:0] CSR_alu_result,
+  input [31:0] mtvec_data,
+  input [31:0] mepc_data,
   input [31:0] alu_result,
   input [31:0] load_data,
   input [31:0] current_pc,
@@ -42,7 +50,9 @@ module WBU (
 
   output reg [31:0] next_pc,
   output reg [31:0] write_data,
-  output        write_en
+  output[31:0] CSR_wdata,
+  output        write_en,
+  output        CSR_en
 );
   import "DPI-C" function void notify_ebreak(input int ebreak_code,input int pc);
 
@@ -62,7 +72,19 @@ module WBU (
 
   // 写gpr使能
   assign write_en =!is_ebreak &&(rd != 5'd0) &&
-       (is_add || is_addi || is_lui || is_load || is_jalr || is_auipc || is_jal || is_sub||is_sltiu||is_sltu||is_xor||is_or||is_srai||is_andi||is_sll||is_and||is_xori||is_srli||is_slli||is_slt||is_sra||is_srl||is_ori||is_slti);
+       (is_add || is_addi || is_lui || is_load || is_jalr || is_auipc || is_jal || is_sub||is_sltiu||is_sltu||is_xor||is_or||is_srai||is_andi||is_sll||is_and||is_xori||is_srli||is_slli||is_slt||is_sra||is_srl||is_ori||is_slti||is_csrrs||is_csrrw);
+
+  // CSR写回
+  always @(*) begin
+    case (1)
+      is_csrrs: CSR_wdata = CSR_alu_result;
+      is_csrrw: CSR_wdata = CSR_alu_result;
+      default: CSR_wdata = 0;
+    endcase
+  end
+ 
+  // CSR使能
+  assign CSR_en = is_csrrs || is_csrrw;
 
   //pc选择
   always @(*) begin
@@ -75,6 +97,12 @@ module WBU (
       
     is_jalr:   
       next_pc = alu_result & 32'hfffffffe;
+
+    is_ecall:
+      next_pc = mtvec_data;
+    
+    is_mret:
+      next_pc = mepc_data;
 
     default:   
       next_pc = current_pc + 4;
