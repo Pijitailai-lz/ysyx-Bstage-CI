@@ -17,6 +17,11 @@ Context* __am_irq_handle(Context *c) {
         break;
     }
     c = user_handler(ev, c);
+    printf("DEBUG: mcause = %d, mepc = %x\n", c->mcause, c->mepc);
+    // 在 __am_irq_handle 中
+printf("Context size: %d, mepc offset: %d\n", 
+        sizeof(Context), 
+        (uintptr_t)&c->mepc - (uintptr_t)c);
     assert(c != NULL);
   }
   return c;
