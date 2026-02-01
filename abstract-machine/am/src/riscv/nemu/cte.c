@@ -43,7 +43,6 @@ Context *kcontext(Area kstack, void (*entry)(void *), void *arg) {
 
   c->gpr[9] = (uintptr_t)arg; 
 
-  // 3. 返回这个伪造好的上下文指针
   return c;
 }
 
