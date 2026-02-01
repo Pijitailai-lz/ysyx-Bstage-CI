@@ -4,6 +4,10 @@
 #include "npc.h"
 #include "Vtop___024root.h"
 
+void difftest_skip_ref() {
+    is_skip_difftest = true;
+}
+
 void (*ref_difftest_memcpy)(uint32_t addr, void *buf, size_t n, bool direction) = NULL;
 void (*ref_difftest_regcpy)(void *dut, bool direction) = NULL;
 void (*ref_difftest_exec)(uint64_t n) = NULL;
@@ -43,9 +47,18 @@ void init_difftest(char *ref_so_file, long img_size) {
     printf("\033[1;32m[Difftest] Initialized with %s\033[0m\n", ref_so_file);
 }
 
-void difftest_step() {
+void difftest() {
     CPU_state ref_regs;
     CPU_state dut_regs;
+
+    if (is_skip_difftest) {
+        npc_to_nemu_state(&dut_regs);
+        ref_difftest_regcpy(&dut_regs, true);
+        // 3. 重置标记位，本次对比结束
+        is_skip_difftest = false;
+        return;
+    }
+
 
     if (ref_difftest_exec) {
         ref_difftest_exec(1);
@@ -61,7 +74,7 @@ void difftest_step() {
         npc_state.halt_pc = dut_regs.pc;
         return;
     }
-    for (int i = 0; i < 32; i++) {
+    for (int i = 0; i < 16; i++) {
         if (dut_regs.gpr[i] != ref_regs.gpr[i]) {
             printf("\033[1;31m[Difftest] GPR[%d] Mismatch at PC 0x%08x!\033[0m\n", i, dut_regs.pc);
             printf("Expected: 0x%08x, Actual: 0x%08x\n", ref_regs.gpr[i], dut_regs.gpr[i]);

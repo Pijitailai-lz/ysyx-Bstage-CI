@@ -2,6 +2,7 @@
 
 Vtop* g_top = NULL;
 long img_size = 0;
+bool is_skip_difftest = false;
 NPCState npc_state = { .state = NPC_STOP };
 
 const char *npc_logo =

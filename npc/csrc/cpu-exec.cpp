@@ -26,7 +26,7 @@ void execute_once(Vtop* top) {
 
 #ifdef CONFIG_DIFFTEST
     if (ref_difftest_exec != NULL) {
-        difftest_step();
+        difftest();
     }
 #endif
 
