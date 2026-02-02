@@ -46,10 +46,12 @@ extern "C" int pmem_read_dpi(int raddr) {
     int rdata = 0;
 
     if (addr == UPTIME_LO_ADDR) {
+        difftest_skip_ref();
         latch_uptime = get_time_us() - boot_time_us;
         rdata = (int)(latch_uptime & 0xffffffff);
     }
     if (addr == UPTIME_HI_ADDR) {
+        difftest_skip_ref();
         rdata = (int)(latch_uptime >> 32);
     }
     if (addr >= PMEM_BASE) {
@@ -64,6 +66,7 @@ extern "C" int pmem_read_dpi(int raddr) {
 extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask) {
     uint32_t addr = (uint32_t)waddr;
     if (addr == UART_ADDR) {
+        difftest_skip_ref();
         for (int i = 0; i < 4; i++) {
             if (wmask & (1 << i)) {
                 char ch = (wdata >> (i * 8)) & 0xFF;

@@ -39,6 +39,7 @@ typedef struct {
 
 extern NPCState npc_state;
 extern uint64_t total_steps;
+extern bool is_skip_difftest;
 extern uint64_t boot_time_us;
 extern vector<uint32_t> pmem;
 extern Vtop* g_top;
@@ -54,7 +55,8 @@ extern void (*ref_difftest_regcpy)(void *dut, bool direction);
 extern void (*ref_difftest_exec)(uint64_t n);
 extern void (*ref_difftest_init)(int port);
 void init_difftest(char *ref_so_file, long img_size);
-void difftest_step();
+void difftest();
+void difftest_skip_ref();
 
 void itrace(Vtop* top);
 void init_disasm();
