@@ -7,47 +7,36 @@ html:
 .PHONY: html
 
 ## 1. Basic Setup and Checks
-## 第一部分：【基础启动车间】
-## 功能：环境安全检查，拆解架构参数，设定默认目标。
 
 ### Default to create a bare-metal kernel image
-# 【MAKECMDGOALS】：用户在命令行输入的命令（如 run）。如果为空，默认执行 image（生成镜像）。
-ifeq ($(MAKECMDGOALS),)
+ifeq ($(MAKECMDGOALS),)   # MAKECMDGOALS：命令行输入的命令(如 run）。如果为空，默认执行image。
   MAKECMDGOALS  = image
   .DEFAULT_GOAL = image
 endif
 
 ### Override checks when `make clean/clean-all/html`
-# 如果是执行清理或生成文档的操作，就跳过后面的环境变量检查，防止报错。
-ifeq ($(findstring $(MAKECMDGOALS),clean|clean-all|html),)
+ifeq ($(findstring $(MAKECMDGOALS),clean|clean-all|html),)   # 如果是执行清理或生成文档的操作，就跳过后面的环境变量检查，防止报错。
 
-### Print build info message
-# $(info ...)：在终端实时打印当前的构建状态信息。
-$(info # Building $(NAME)-$(MAKECMDGOALS) [$(ARCH)])
+### Print build info message。
+$(info # Building $(NAME)-$(MAKECMDGOALS) [$(ARCH)])     # $(info ...)：在终端实时打印当前的构建状态信息
 
 ### Check: environment variable `$AM_HOME` looks sane
-# 【AM_HOME】：AM 项目的根目录。检查关键头文件是否存在，确保路径正确。
-ifeq ($(wildcard $(AM_HOME)/am/include/am.h),)
+ifeq ($(wildcard $(AM_HOME)/am/include/am.h),)               # 没有找到am.h文件，报错退出。
   $(error $$AM_HOME must be an AbstractMachine repo)
 endif
 
 ### Check: environment variable `$ARCH` must be in the supported list
-# 【ARCH】：目标架构全名（如 riscv32-nemu）。检查 scripts 目录下是否有对应的 .mk 配置文件。
-ARCHS = $(basename $(notdir $(shell ls $(AM_HOME)/scripts/*.mk)))
+ARCHS = $(basename $(notdir $(shell ls $(AM_HOME)/scripts/*.mk)))     # 检查scripts目录下是否有对应的.mk配置文件。
 ifeq ($(filter $(ARCHS), $(ARCH)), )
   $(error Expected $$ARCH in {$(ARCHS)}, Got "$(ARCH)")
 endif
 
 ### Extract instruction set architecture (`ISA`) and platform from `$ARCH`. Example: `ARCH=x86_64-qemu -> ISA=x86_64; PLATFORM=qemu`
-# 【ISA】(Instruction Set Architecture)：指令集名（如 riscv32）。
-# 【PLATFORM】：运行平台（如 nemu、npc、qemu）。
-# 通过 subst 将短横线换成空格，再用 word 函数提取各部分。
 ARCH_SPLIT = $(subst -, ,$(ARCH))
 ISA        = $(word 1,$(ARCH_SPLIT))
 PLATFORM   = $(word 2,$(ARCH_SPLIT))
 
 ### Check if there is something to build
-# 【SRCS】：源码文件变量。如果用户没在自己的 Makefile 里写 SRCS，报错退出。
 ifeq ($(flavor SRCS), undefined)
   $(error Nothing to build)
 endif
@@ -56,26 +45,18 @@ endif
 endif
 
 ## 2. General Compilation Targets
-## 第二部分：【目录生成车间】
-## 功能：准备物料清单，创建编译输出目录。
 
 ### Create the destination directory (`build/$ARCH`)
-# 【DST_DIR】：编译产物（.o, .d）的存放路径，通常在当前目录的 build/架构名 下。
 WORK_DIR  = $(shell pwd)
 DST_DIR   = $(WORK_DIR)/build/$(ARCH)
 $(shell mkdir -p $(DST_DIR))
 
 ### Compilation targets (a binary image or archive)
-# 【IMAGE】：最终生成的 ELF 可执行文件的绝对路径。
-# 【ARCHIVE】：如果是编译库项目，最终生成的 .a 静态库路径。
 IMAGE_REL = build/$(NAME)-$(ARCH)
 IMAGE     = $(abspath $(IMAGE_REL))
 ARCHIVE   = $(WORK_DIR)/build/$(NAME)-$(ARCH).a
 
 ### Collect the files to be linked: object files (`.o`) and libraries (`.a`)
-# 【OBJS】：将 .c/.cpp 源文件列表映射为 build 目录下的 .o 对象文件列表。
-# 【LIBS】：依赖库清单。sort 会去重并排序，默认包含 am 和 klib。
-# 【LINKAGE】：总链接清单。初始化为当前项目的 OBJS，后续会加入 .a 库。
 OBJS      = $(addprefix $(DST_DIR)/, $(addsuffix .o, $(basename $(SRCS))))
 LIBS     := $(sort $(LIBS) am klib) # 使用 := 避免循环求值导致死循环。
 LINKAGE   = $(OBJS)
