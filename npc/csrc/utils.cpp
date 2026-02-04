@@ -45,6 +45,15 @@ extern "C" int pmem_read_dpi(int raddr) {
     static uint64_t latch_uptime = 0;
     int rdata = 0;
 
+if (addr == VGACTL_ADDR) {
+        difftest_skip_ref();
+        return (int)vga_ctl[0]; 
+    }
+    if (addr == VGACTL_ADDR + 4) {
+        difftest_skip_ref();
+        return (int)vga_ctl[1];
+    }
+
     if (addr == UPTIME_LO_ADDR) {
         difftest_skip_ref();
         latch_uptime = get_time_us() - boot_time_us;
@@ -65,6 +74,19 @@ extern "C" int pmem_read_dpi(int raddr) {
 
 extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask) {
     uint32_t addr = (uint32_t)waddr;
+
+    if (addr == VGACTL_ADDR + 4) {
+        difftest_skip_ref();
+        vga_ctl[1] = (uint32_t)wdata;
+        return;
+    }
+
+    if (addr >= FB_ADDR && addr < FB_ADDR + SCREEN_W * SCREEN_H * sizeof(uint32_t)) {
+        uint32_t offset = (addr - FB_ADDR) >> 2;
+        vga_vmem[offset] = (uint32_t)wdata; 
+        return;
+    }
+
     if (addr == UART_ADDR) {
         difftest_skip_ref();
         for (int i = 0; i < 4; i++) {

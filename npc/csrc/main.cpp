@@ -54,8 +54,9 @@ int main(int argc, char** argv) {
     Vtop* top = new Vtop();
     g_top = top;
     npc_state.state = NPC_STOP;
+    init_device();
     reset(top);
-
+    
 #ifdef CONFIG_FTRACE
     if (elf_file != NULL) {
         init_ftrace(elf_file);

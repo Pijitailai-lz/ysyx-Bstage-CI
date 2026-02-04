@@ -13,6 +13,7 @@
 #include <readline/history.h>
 #include <stdlib.h>
 #include <string.h>
+#include <SDL2/SDL.h>
 
 using namespace std;
 
@@ -21,6 +22,10 @@ using namespace std;
 #define UART_ADDR  0x10000000
 #define UPTIME_LO_ADDR   0x10000018
 #define UPTIME_HI_ADDR   0x1000001c
+#define VGACTL_ADDR    0x10000100
+#define FB_ADDR        0x21000000
+#define SCREEN_W       400
+#define SCREEN_H       300
 typedef struct {
     uint32_t gpr[32]; 
     uint32_t pc;
@@ -36,6 +41,20 @@ typedef struct {
   uint32_t halt_pc;
   uint32_t halt_ret;
 } NPCState;
+
+
+void device_update();
+void sdl_clear_event_queue();
+void init_device();
+void init_vga();
+void update_screen();
+void vga_update_screen();
+
+
+extern uint32_t *vga_vmem ;
+extern uint32_t vga_ctl[2];     
+extern SDL_Renderer *renderer;
+extern SDL_Texture *texture ;
 
 extern NPCState npc_state;
 extern uint64_t total_steps;

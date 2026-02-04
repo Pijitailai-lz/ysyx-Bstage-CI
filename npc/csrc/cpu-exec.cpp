@@ -29,7 +29,7 @@ void execute_once(Vtop* top) {
         difftest();
     }
 #endif
-
+    device_update();
     total_steps++;
 }
 
