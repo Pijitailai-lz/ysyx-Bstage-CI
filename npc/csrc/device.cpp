@@ -19,6 +19,9 @@ void device_update() {
             default: break;
         }
     }
+    if (i8042_data_port_base == 0) {
+        i8042_data_port_base = key_dequeue();
+    }
 }
 
 void sdl_clear_event_queue() {
