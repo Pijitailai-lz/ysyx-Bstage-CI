@@ -40,7 +40,7 @@ void execute_n_times(Vtop* top, uint64_t n) {
     }
     npc_state.state = NPC_RUNNING;
     for (uint64_t i = 0; i < n ; i++) {
-        if (n <= 10) {
+        if(n <= 10){
             printf("  step %lu: PC [0x%08x -> 0x%08x]\n",total_steps , top->pc, top->next_pc);
             
         }
@@ -53,7 +53,7 @@ void execute_n_times(Vtop* top, uint64_t n) {
         case NPC_END:
             if (npc_state.halt_ret == 0) {
                 printf("\033[1;32mHIT GOOD TRAP\033[0m at PC = 0x%08x\n", npc_state.halt_pc);
-            } else {
+            }else{
                 printf("\033[1;31mHIT BAD TRAP\033[0m at PC = 0x%08x, code: %d\n", 
                        npc_state.halt_pc, npc_state.halt_ret);
             }

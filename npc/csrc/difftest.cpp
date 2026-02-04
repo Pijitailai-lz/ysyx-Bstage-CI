@@ -54,15 +54,11 @@ void difftest() {
     if (is_skip_difftest) {
         npc_to_nemu_state(&dut_regs);
         ref_difftest_regcpy(&dut_regs, true);
-        // 3. 重置标记位，本次对比结束
         is_skip_difftest = false;
         return;
     }
 
-
-    if (ref_difftest_exec) {
         ref_difftest_exec(1);
-    }
     ref_difftest_regcpy(&ref_regs, false);
 
     npc_to_nemu_state(&dut_regs);
