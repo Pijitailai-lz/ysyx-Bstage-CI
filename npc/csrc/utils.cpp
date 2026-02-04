@@ -45,7 +45,12 @@ extern "C" int pmem_read_dpi(int raddr) {
     static uint64_t latch_uptime = 0;
     int rdata = 0;
 
-if (addr == VGACTL_ADDR) {
+    if (raddr == KBD_ADDR) { 
+        i8042_data_port_base = key_dequeue();
+        return i8042_data_port_base;
+    }
+
+    if (addr == VGACTL_ADDR) {
         difftest_skip_ref();
         return (int)vga_ctl[0]; 
     }

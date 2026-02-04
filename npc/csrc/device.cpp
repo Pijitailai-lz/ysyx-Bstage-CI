@@ -2,28 +2,27 @@
 
 
 void device_update() {
-    static uint64_t last = 0;
-    
-    uint64_t now = get_time_us(); 
 
-    // 1000000 / 60 代表每秒更新 60 次
+    static uint64_t last = 0;
+    uint64_t now = get_time_us(); 
     if (now - last < 1000000 / 60) {
-        return;
+        
+        return ;
     }
     last = now;
-
-  vga_update_screen();
-
-  SDL_Event event;
-  while (SDL_PollEvent(&event)) {
-    switch (event.type) {
-      case SDL_QUIT:
-        npc_state.state = NPC_END;
-        npc_state.halt_pc = g_top->pc;
-        break;
-      default: break;
+    vga_update_screen();
+    SDL_Event event;
+    while (SDL_PollEvent(&event)) {
+        switch (event.type) {
+            case SDL_KEYDOWN: send_key(event.key.keysym.scancode, true);  break;
+            case SDL_KEYUP:   send_key(event.key.keysym.scancode, false); break;
+            case SDL_QUIT:    npc_state.state = NPC_END; break;
+            default: break;
+        }
     }
-  }
+    
+
+    
 }
 
 void sdl_clear_event_queue() {
@@ -31,7 +30,7 @@ void sdl_clear_event_queue() {
   while (SDL_PollEvent(&event));
 }
 
-
 void init_device() {
     init_vga();
+    init_i8042();
 }

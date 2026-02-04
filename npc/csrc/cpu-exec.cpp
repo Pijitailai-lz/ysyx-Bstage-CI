@@ -29,7 +29,7 @@ void execute_once(Vtop* top) {
         difftest();
     }
 #endif
-    device_update();
+
     total_steps++;
 }
 
@@ -45,6 +45,8 @@ void execute_n_times(Vtop* top, uint64_t n) {
             
         }
         execute_once(top);
+        device_update();
+
         if (npc_state.state != NPC_RUNNING) break;
     }
     if (npc_state.state == NPC_RUNNING) npc_state.state = NPC_STOP;
