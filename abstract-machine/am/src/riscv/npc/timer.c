@@ -6,10 +6,15 @@ static inline uint32_t inl(uintptr_t addr) {
   return *(volatile uint32_t *)addr;
 }
 
-void __am_timer_uptime(AM_TIMER_UPTIME_T *uptime) {
-  uint32_t lo = inl(0x10000018);
-  uint32_t hi = inl(0x1000001c);
-  uptime->us = ((uint64_t)hi << 32) | lo;
+void __am_timer_uptime(AM_TIMER_UPTIME_T *uptime) {//
+  uint32_t hi1, hi2, lo;
+  do {
+    hi1 = inl(0x1000001c);
+    lo  = inl(0x10000018);
+    hi2 = inl(0x1000001c);
+  } while (hi1 != hi2); 
+
+  uptime->us = ((uint64_t)hi1 << 32) | lo;
 }
 
 

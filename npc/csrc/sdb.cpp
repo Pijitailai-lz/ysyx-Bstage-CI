@@ -74,7 +74,7 @@ void sdb_mainloop() {
         add_history(str);
         char *cmd = strtok(str, " ");
         if (cmd == NULL) { free(str); continue; }
-
+        //sdl_clear_event_queue();
         int i;
         for (i = 0; i < NR_CMD; i++) {
             if (strcmp(cmd, cmd_table[i].name) == 0) {

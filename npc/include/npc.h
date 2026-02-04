@@ -13,14 +13,22 @@
 #include <readline/history.h>
 #include <stdlib.h>
 #include <string.h>
+#include <SDL2/SDL.h>
 
 using namespace std;
 
 // 宏定义
-#define PMEM_BASE  0x80000000
-#define UART_ADDR  0x10000000
-#define UPTIME_LO_ADDR   0x10000018
-#define UPTIME_HI_ADDR   0x1000001c
+#define PMEM_BASE 0x80000000
+#define UART_ADDR 0x10000000
+#define UPTIME_LO_ADDR 0x10000018
+#define UPTIME_HI_ADDR 0x1000001c
+#define VGACTL_ADDR 0x10000100
+#define FB_ADDR   0xa1000000
+#define SCREEN_W  400
+#define SCREEN_H  300
+#define KBD_ADDR  0xa0000060
+#define KEYDOWN_MASK 0x8000
+#define MAP(c, f) c(f)
 typedef struct {
     uint32_t gpr[32]; 
     uint32_t pc;
@@ -36,6 +44,24 @@ typedef struct {
   uint32_t halt_pc;
   uint32_t halt_ret;
 } NPCState;
+
+void key_enqueue();
+void device_update();
+void sdl_clear_event_queue();
+void init_device();
+void init_vga();
+void update_screen();
+void vga_update_screen();
+void init_i8042();
+void send_key(uint8_t scancode, bool is_keydown);
+uint32_t key_dequeue();
+
+void init_keymap() ;
+extern uint32_t *vga_vmem ;
+extern uint32_t vga_ctl[2];     
+extern SDL_Renderer *renderer;
+extern SDL_Texture *texture ;
+extern uint32_t i8042_data_port_base;
 
 extern NPCState npc_state;
 extern uint64_t total_steps;
