@@ -6,10 +6,7 @@
 
 #if !defined(__ISA_NATIVE__) || defined(__NATIVE_USE_KLIB__)
 
-/* 输出一个字符：
- * - out != NULL: 写入字符串
- * - out == NULL: 调用 putch 输出到串口
- */
+// 输出一个字符： out != NULL: 写入字符串   out == NULL: 调用 putch 输出到串口
 static void put_char(char **out, char c, size_t *cnt, size_t limit) {
   if (out) {
     if (*cnt + 1 < limit) {
