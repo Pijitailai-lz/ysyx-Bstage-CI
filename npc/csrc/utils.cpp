@@ -46,6 +46,7 @@ extern "C" int pmem_read_dpi(int raddr) {
     int rdata = 0;
 
     if (raddr == KBD_ADDR) { 
+        difftest_skip_ref();
         i8042_data_port_base = key_dequeue();
         return i8042_data_port_base;
     }

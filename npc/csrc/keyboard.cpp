@@ -19,7 +19,7 @@ enum {
 };
 
 #define SDL_KEYMAP(k) keymap[SDL_SCANCODE_ ## k] = NPC_KEY_ ## k;
-uint32_t keymap[256] = {};
+uint32_t keymap[SDL_NUM_SCANCODES] = {};
 
 void init_keymap() {
   MAP(NPC_KEYS, SDL_KEYMAP);

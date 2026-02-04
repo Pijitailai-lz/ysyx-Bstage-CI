@@ -45,7 +45,7 @@ typedef struct {
   uint32_t halt_ret;
 } NPCState;
 
-
+void key_enqueue();
 void device_update();
 void sdl_clear_event_queue();
 void init_device();
@@ -56,7 +56,7 @@ void init_i8042();
 void send_key(uint8_t scancode, bool is_keydown);
 uint32_t key_dequeue();
 
-
+void init_keymap() ;
 extern uint32_t *vga_vmem ;
 extern uint32_t vga_ctl[2];     
 extern SDL_Renderer *renderer;

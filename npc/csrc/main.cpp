@@ -54,9 +54,8 @@ int main(int argc, char** argv) {
     Vtop* top = new Vtop();
     g_top = top;
     npc_state.state = NPC_STOP;
-    init_device();
     reset(top);
-    
+
 #ifdef CONFIG_FTRACE
     if (elf_file != NULL) {
         init_ftrace(elf_file);
@@ -74,7 +73,7 @@ int main(int argc, char** argv) {
     welcome();
     
     printf("\033[1;32mNPC Reset Finished.\033[0m\n");
-
+    init_device();
     sdb_mainloop();
     int ret = (npc_state.state == NPC_END && npc_state.halt_ret == 0) ? 0 : 1;
 
