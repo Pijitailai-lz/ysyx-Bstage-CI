@@ -45,14 +45,10 @@ extern "C" int pmem_read_dpi(int raddr) {
     static uint64_t latch_uptime = 0;
     int rdata = 0;
 
-    if (raddr == KBD_ADDR) { 
-    difftest_skip_ref();
-    uint32_t ret = i8042_data_port_base;
-    // 重要：读完后立刻置 0。
-    // 这样即使本指令由于抖动再次触发读取，读到的也是 0，不会重复出队。
-    i8042_data_port_base = 0; 
-    return ret;
-}
+    if (addr == KBD_ADDR) {
+        difftest_skip_ref();
+        return (int)i8042_data_port_base;
+    }
 
     if (addr == VGACTL_ADDR) {
         difftest_skip_ref();

@@ -5,7 +5,7 @@ void device_update() {
 
     static uint64_t last = 0;
     uint64_t now = get_time_us(); 
-    if (now - last < 1000000 / 1000) {
+    if (now - last < 1000000 / 60) {
         return ;
     }
     last = now;
@@ -21,6 +21,12 @@ void device_update() {
     }
     if (i8042_data_port_base == 0) {
         i8042_data_port_base = key_dequeue();
+    } else {
+        static int count = 0;
+        if (count++ > 2) {
+            i8042_data_port_base = 0;
+            count = 0;
+        }
     }
 }
 
