@@ -6,7 +6,8 @@ SDL_Renderer *renderer = NULL;
 SDL_Texture *texture = NULL;
 
 void init_vga() {
-    vga_vmem = new uint32_t[SCREEN_W * SCREEN_H];
+    vga_vmem = (uint32_t *)malloc(SCREEN_W * SCREEN_H * sizeof(uint32_t));
+    memset(vga_vmem, 0, SCREEN_W * SCREEN_H * sizeof(uint32_t));
     vga_ctl[0] = (SCREEN_W << 16) | SCREEN_H;
     vga_ctl[1] = 0;
 

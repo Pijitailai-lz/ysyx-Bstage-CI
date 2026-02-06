@@ -6,7 +6,7 @@ module CSR (
     input        en,
     input [31:0] wdata,
     input        is_ecall,
-    output [31:0] rdata,
+    output reg[31:0] rdata,
     output [31:0] mtvec_data,
     output [31:0] mepc_data
 );
@@ -55,15 +55,19 @@ module CSR (
 
 
 
-    assign rdata = (addr == 12'hB00) ? mcycle_counter[31:0]  :
-                   (addr == 12'hB80) ? mcycle_counter[63:32] :
-                   (addr == 12'hF11) ? mvendorid             :
-                   (addr == 12'hF12) ? marchid               :
-                   (addr == 12'h300) ? mstatus :
-                   (addr == 12'h305) ? mtvec   :
-                   (addr == 12'h341) ? mepc    :
-                   (addr == 12'h342) ? mcause  :
-                   32'b0;
+    always @(*) begin
+        case (addr)
+        12'hB00: rdata = mcycle_counter[31:0];
+        12'hB80: rdata = mcycle_counter[63:32];
+        12'hF11: rdata = mvendorid;
+        12'hF12: rdata = marchid;
+        12'h300: rdata = mstatus;
+        12'h305: rdata = mtvec;
+        12'h341: rdata = mepc;
+        12'h342: rdata = mcause;
+        default: rdata = 32'b0;
+        endcase
+    end
 
     assign mtvec_data = mtvec;
     assign mepc_data = mepc;

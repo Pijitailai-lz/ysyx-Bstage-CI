@@ -119,12 +119,9 @@ static void statistic() {
 #ifdef CONFIG_ITRACE
 static void iringbuf_display() {
   if (!iring_full && iring_ptr == 0) return;
-
   printf(ANSI_FMT("\n=== Instruction Ring Buffer ===\n", ANSI_FG_YELLOW));
-  
   int i = iring_full ? iring_ptr : 0; // 如果满了，从 ptr 开始（最旧的）；没满从 0 开始
   int end = iring_ptr;
-
   do {
     if (i == (iring_ptr - 1 + IRINGBUF_SIZE) % IRINGBUF_SIZE) {
       printf(ANSI_FMT("  --> %s\n", ANSI_FG_RED), iring_buffer[i].log);
