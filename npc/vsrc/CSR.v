@@ -6,7 +6,7 @@ module CSR (
     input        en,
     input [31:0] wdata,
     input        is_ecall,
-    output reg[31:0] rdata,
+    output [31:0] rdata,
     output [31:0] mtvec_data,
     output [31:0] mepc_data
 );
@@ -67,7 +67,7 @@ module CSR (
         12'h342: rdata = mcause;
         default: rdata = 32'b0;
         endcase
-    end
+end
 
     assign mtvec_data = mtvec;
     assign mepc_data = mepc;
