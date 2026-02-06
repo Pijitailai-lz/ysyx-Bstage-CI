@@ -71,8 +71,7 @@ module WBU (
   end
 
   // 写gpr使能
-  assign write_en =!is_ebreak &&(rd != 5'd0) &&
-       (is_add || is_addi || is_lui || is_load || is_jalr || is_auipc || is_jal || is_sub||is_sltiu||is_sltu||is_xor||is_or||is_srai||is_andi||is_sll||is_and||is_xori||is_srli||is_slli||is_slt||is_sra||is_srl||is_ori||is_slti||is_csrrs||is_csrrw);
+  assign write_en =(is_add || is_addi || is_lui || is_load || is_jalr || is_auipc || is_jal || is_sub||is_sltiu||is_sltu||is_xor||is_or||is_srai||is_andi||is_sll||is_and||is_xori||is_srli||is_slli||is_slt||is_sra||is_srl||is_ori||is_slti||is_csrrs||is_csrrw);
 
   // CSR写回
   always @(*) begin

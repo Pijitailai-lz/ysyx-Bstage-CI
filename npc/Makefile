@@ -22,9 +22,9 @@ SDL2_LDFLAGS := $(shell sdl2-config --libs)
 
 VERILATOR_CFLAGS += -MMD --build -cc \
 				-O3 --x-assign fast --x-initial fast --noassert \
-				--trace \
 				--public-flat-rw
 VERILATOR_LDFLAGS += -lreadline -ldl
+VERILATOR_CFLAGS += -j $(shell nproc)
 VERILATOR_CFLAGS += -CFLAGS -I$(INC_PATH)
 VERILATOR_CFLAGS += -CFLAGS -I$(GEN_INC_PATH)
 VERILATOR_CFLAGS += -CFLAGS -I$(NEMU_HOME)/tools/capstone/repo/include
@@ -45,7 +45,6 @@ $(AUTOCONF_H): $(KCONFIG_CONFIG)
 	$(CONF) --syncconfig Kconfig
 
 $(BIN): $(VSRCS) $(CSRCS) $(LIBCAPSTONE) $(AUTOCONF_H)
-	@rm -rf $(OBJ_DIR)
 	$(VERILATOR) $(VERILATOR_CFLAGS) \
 		--top-module $(TOPNAME) \
 		$(VSRCS) $(CSRCS) \

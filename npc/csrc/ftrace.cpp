@@ -15,7 +15,7 @@ typedef struct {
 } FtraceSymbol;
 
 #define MAX_STACK_DEPTH 1024
-static std::string shadow_stack[MAX_STACK_DEPTH];
+static char shadow_stack[MAX_STACK_DEPTH][64];
 static int stack_depth = 0;
 
 static std::vector<FtraceSymbol> funcs;
@@ -30,15 +30,15 @@ void init_ftrace(const char *elf_file) {
     }
 
     Elf32_Ehdr ehdr;
-    assert(fread(&ehdr, sizeof(Elf32_Ehdr), 1, fp) == 1);
-    if (memcmp(ehdr.e_ident, ELFMAG, SELFMAG) != 0) {
-        printf("Not a valid ELF file.\n");
+    int ret = fread(&ehdr, sizeof(Elf32_Ehdr), 1, fp);
+    assert( ret == 1);
+    if (memcmp(ehdr.e_ident, "\177ELF",4) != 0) {
+        printf("Not a .ELF file.\n");
         return;
     }
 
-    // 读取 Section Headers
     Elf32_Shdr *shdr = (Elf32_Shdr *)malloc(sizeof(Elf32_Shdr) * ehdr.e_shnum);
-    fseek(fp, ehdr.e_shoff, SEEK_SET);
+    fseek(fp, ehdr.e_shoff, 0);
     assert(fread(shdr, sizeof(Elf32_Shdr), ehdr.e_shnum, fp) == ehdr.e_shnum);
 
     char *strtab = NULL;
@@ -47,15 +47,15 @@ void init_ftrace(const char *elf_file) {
 
     // 寻找符号表和字符串表
     for (int i = 0; i < ehdr.e_shnum; i++) {
-        if (shdr[i].sh_type == SHT_SYMTAB) {
+        if (shdr[i].sh_type == 2) {
             nr_sym = shdr[i].sh_size / sizeof(Elf32_Sym);
             symtab = (Elf32_Sym *)malloc(shdr[i].sh_size);
-            fseek(fp, shdr[i].sh_offset, SEEK_SET);
+            fseek(fp, shdr[i].sh_offset, 0);
             assert(fread(symtab, shdr[i].sh_size, 1, fp) == 1);
 
             int strtab_idx = shdr[i].sh_link;
             strtab = (char *)malloc(shdr[strtab_idx].sh_size);
-            fseek(fp, shdr[strtab_idx].sh_offset, SEEK_SET);
+            fseek(fp, shdr[strtab_idx].sh_offset, 0);
             assert(fread(strtab, shdr[strtab_idx].sh_size, 1, fp) == 1);
             break;
         }
@@ -72,18 +72,14 @@ void init_ftrace(const char *elf_file) {
             funcs.push_back(s);
         }
     }
-
-    free(shdr);
-    free(symtab);
-    free(strtab);
-    fclose(fp);
+    free(shdr);free(symtab);free(strtab);fclose(fp);
 }
 
 static const char* find_func_name(uint32_t addr) {
-    for (const auto& f : funcs) {
-        if (addr >= f.addr && addr < f.addr + f.size) {
-            // 直接返回数组名，它会转换为 const char* 指针
-            return f.name; 
+    int count = funcs.size();
+    for (int i = 0; i < count; i++) {
+        if (addr >= funcs[i].addr && addr < (funcs[i].addr + funcs[i].size)) {
+            return funcs[i].name; 
         }
     }
     return "???";
@@ -91,26 +87,26 @@ static const char* find_func_name(uint32_t addr) {
 
 void check_ftrace(uint32_t pc, uint32_t target, bool is_call, bool is_ret) {
     const char* ftrace_tag = "\033[1;36m[ftrace]\033[0m";
-
     if (is_call) {
         const char *name_ptr = find_func_name(target);
         printf("%s 0x%08x: %*scall [%s@0x%08x]\n", 
                ftrace_tag, pc, stack_depth * 2, "", name_ptr, target);
 
         if (stack_depth < MAX_STACK_DEPTH) {
-            shadow_stack[stack_depth] = std::string(name_ptr);
+            strncpy(shadow_stack[stack_depth], name_ptr, 63);
+            shadow_stack[stack_depth][63] = '\0';
         }
         stack_depth++;
     } 
     else if (is_ret) {
         if (stack_depth > 0) {
             stack_depth--;
-            std::string func_name = "???";
+            const char* func_name = "???";
             if (stack_depth < MAX_STACK_DEPTH) {
                 func_name = shadow_stack[stack_depth];
             }
             printf("%s 0x%08x: %*sret  [%s]\n", 
-                   ftrace_tag, pc, stack_depth * 2, "", func_name.c_str());
+                   ftrace_tag, pc, stack_depth * 2, "", func_name);
         }
     }
 }
