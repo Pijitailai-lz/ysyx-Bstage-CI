@@ -3,14 +3,12 @@
 #include <errno.h>
 #include <string.h>
 #ifdef CONFIG_FTRACE
-// 1. 定义存储函数信息的结构体
 typedef struct {
   char name[64];
   vaddr_t addr;
   size_t size;
 } FtraceSymbol;
 
-// --- 新增：影子栈结构 ---
 #define MAX_STACK_DEPTH 1024
 static const char* shadow_stack[MAX_STACK_DEPTH];
 static int stack_depth = 0;
@@ -41,14 +39,12 @@ void init_ftrace(const char *elf_file) {
       nr_sym = shdr[i].sh_size / sizeof(Elf32_Sym);
       symtab = malloc(shdr[i].sh_size);
       fseek(fp, shdr[i].sh_offset, SEEK_SET);
-      // 修改这里：用 Assert 检查返回值
       int ret = fread(symtab, shdr[i].sh_size, 1, fp);
       Assert(ret == 1, "Fail to read symtab");
 
       int strtab_idx = shdr[i].sh_link;
       strtab = malloc(shdr[strtab_idx].sh_size);
       fseek(fp, shdr[strtab_idx].sh_offset, SEEK_SET);
-      // 修改这里：用 Assert 检查返回值
       ret = fread(strtab, shdr[strtab_idx].sh_size, 1, fp);
       Assert(ret == 1, "Fail to read strtab");
       break; 
@@ -82,15 +78,12 @@ const char* find_func_name(vaddr_t addr) {
   return "???";
 }
 
-// --- 修改后的 ftrace 核心逻辑 ---
 
 void ftrace_call(vaddr_t pc, vaddr_t target) {
   const char *name = find_func_name(target);
   
-  // 打印 call 信息
   printf("0x%08x: %*scall [%s@0x%08x]\n", (unsigned int)pc, stack_depth * 2, "", name, (unsigned int)target);
   
-  // 压入影子栈
   if (stack_depth < MAX_STACK_DEPTH) {
     shadow_stack[stack_depth] = name;
   }
@@ -102,7 +95,6 @@ void ftrace_ret(vaddr_t pc) {
     stack_depth--;
     const char *name = "???";
     
-    // 从影子栈弹出最近一次 call 的名字，而不是通过 pc 去查表
     if (stack_depth < MAX_STACK_DEPTH) {
       name = shadow_stack[stack_depth];
     }

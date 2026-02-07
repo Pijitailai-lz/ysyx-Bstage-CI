@@ -65,7 +65,7 @@ module IDU (
 
   // 指令类型判断
   wire is_itype = (opcode == 7'b0010011) ||  // addi sltiu andi srai xori srli slli ori slti
-                  (opcode == 7'b0000011) ||  // loa            // 其次响应软件指令写入d lw lbu lh lhu lb
+                  (opcode == 7'b0000011) ||  // load lw lbu lh lhu lb
                   (opcode == 7'b1100111) ||  // jalr
                   (opcode == 7'b1110011);    // csrrs csrrw
 
