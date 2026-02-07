@@ -55,7 +55,7 @@ void difftest() {
     CPU_state ref_regs;
     CPU_state dut_regs;
 
-    if (is_skip_difftest||g_top->skip_ecall) {
+    if (is_skip_difftest/*||g_top->skip_ecall*/) {
         npc_to_nemu_state(&dut_regs);
         ref_difftest_regcpy(&dut_regs, true);
         is_skip_difftest = false;

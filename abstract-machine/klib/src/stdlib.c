@@ -34,17 +34,17 @@ int atoi(const char *nptr) {
 /* ================= malloc / free ================= */
 
 extern Area heap;
-static uintptr_t cur = 0;
+static uint32_t cur = 0;
 
 void *malloc(size_t size) {
   if (size == 0) return NULL;
-  if (cur == 0) cur = (uintptr_t)heap.start;
+  if (cur == 0) cur = (uint32_t)heap.start;
 
   void *ret = (void *)cur;
   cur += size;
-  cur = (cur + 7) & ~((uintptr_t)7); 
+  cur = (cur + 7) & ~((uint32_t)7); 
 
-  if (cur > (uintptr_t)heap.end) return NULL;
+  if (cur > (uint32_t)heap.end) return NULL;
   return ret;
 }
 
