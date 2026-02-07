@@ -6,9 +6,10 @@ module CSR (
     input        en,
     input [31:0] wdata,
     input        is_ecall,
-    output [31:0] rdata,
+    output reg[31:0] rdata,
     output [31:0] mtvec_data,
-    output [31:0] mepc_data
+    output [31:0] mepc_data,
+    output reg skip_ecall
 );
     reg [63:0] mcycle_counter;
     reg [31:0] mstatus;
@@ -36,8 +37,10 @@ module CSR (
             mtvec   <= 32'h0;
             mepc    <= 32'h0;
             mcause  <= 32'h0;
+            skip_ecall <= 0;
         end else begin
             if (is_ecall) begin
+                skip_ecall <= 1;
                 mepc   <= pc;
                 mcause <= 32'd11;
             end 
