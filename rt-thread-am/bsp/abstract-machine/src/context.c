@@ -50,8 +50,18 @@ void rt_hw_context_switch_interrupt(void *context, rt_ubase_t from, rt_ubase_t t
 
 // 栈初始化
 rt_uint8_t *rt_hw_stack_init(void *tentry, void *parameter, rt_uint8_t *stack_addr, void *texit) {
+  // 1. 强制对齐栈顶（RISC-V 必须 16 字节对齐）
   uintptr_t stack_top = (uintptr_t)stack_addr & ~15L;
-  // 这里的 Area 范围要根据你的内存布局调整，预留 4KB 足够初始 Context 存放
-  Area kstack = {(void *)(stack_top - 4096), (void *)stack_top};
-  return (rt_uint8_t *)kcontext(kstack, tentry, parameter);
+
+  // 2. 关键：不要给太大的 Area，只要确保 Context 能放得下即可。
+  // 我们就在 stack_top 的正下方划出 1KB 空间给 AM 放置初始上下文。
+  Area kstack = {(void *)(stack_top - 1024), (void *)stack_top};
+
+  // 3. 调用 kcontext。它会返回 Context 结构体在栈上的起始地址。
+  Context *c = kcontext(kstack, tentry, parameter);
+
+  // 4. (可选但建议) 如果你需要处理线程退出(texit)，可以在这里手动调整 c 的内部寄存器
+  // 但目前为了跑通 Logo，保持现状即可。
+
+  return (rt_uint8_t *)c;
 }
