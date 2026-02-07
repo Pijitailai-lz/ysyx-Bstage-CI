@@ -37,8 +37,8 @@ static IringEntry iring_buffer[IRINGBUF_SIZE];
 static int iring_ptr = 0;   // 总是指向下一个要写入的位置
 static bool iring_full = false; // 缓冲区是否已经写满过一圈
 static void iringbuf_write(const char *log) {
-  strncpy(iring_buffer[iring_ptr].log, log, IRINGBUF_LEN - 1);
-  iring_buffer[iring_ptr].log[IRINGBUF_LEN - 1] = '\0'; // 确保字符串结尾
+  snprintf(iring_buffer[iring_ptr].log, IRINGBUF_LEN, "%s", log);
+
   iring_ptr = (iring_ptr + 1) % IRINGBUF_SIZE;
   if (iring_ptr == 0) iring_full = true;
 }
