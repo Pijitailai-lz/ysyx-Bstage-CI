@@ -122,7 +122,7 @@ void ftrace(Vtop* top) {
 
     bool is_jal  = (opcode == 0x6f);
     bool is_jalr = (opcode == 0x67);
-    bool is_call = (is_jal || is_jalr) && (rd == 1 || rd == 5);
+    bool is_call = (is_jal || is_jalr) && (rd == 1 || rd == 5);   //5 link reg
     bool is_ret  = is_jalr && (rd == 0) && (rs1 == 1 || rs1 == 5);
 
     if (is_call) {

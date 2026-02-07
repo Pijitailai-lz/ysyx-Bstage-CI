@@ -19,7 +19,7 @@ static void put_char(char **out, char c, size_t *cnt, size_t limit) {
   (*cnt)++;
 }
 
-/* 打印无符号整数（base = 10 / 16） */
+//打印无符号整数
 static void print_uint(char **out, uint32_t val, int base,
                        size_t *cnt, size_t limit) {
   char buf[32];
@@ -41,13 +41,11 @@ static void print_uint(char **out, uint32_t val, int base,
   }
 }
 
-/* 打印有符号整数（修复 INT32_MIN 溢出问题） */
-static void print_int(char **out, int32_t val,
-                      size_t *cnt, size_t limit) {
+//打印有符号整数
+static void print_int(char **out, int32_t val,size_t *cnt, size_t limit) {
   if (val < 0) {
     put_char(out, '-', cnt, limit);
 
-    /* 使用 uint32_t 避免 INT32_MIN 溢出 */
     uint32_t u = (uint32_t)(-(int64_t)val);
     print_uint(out, u, 10, cnt, limit);
   } else {
@@ -65,7 +63,7 @@ int vsnprintf(char *out, size_t n, const char *fmt, va_list ap) {
       continue;
     }
 
-    fmt++;  // skip '%'
+    fmt++;
     switch (*fmt) {
       case 'c': {
         char c = (char)va_arg(ap, int);
@@ -100,14 +98,12 @@ int vsnprintf(char *out, size_t n, const char *fmt, va_list ap) {
         break;
       }
       default:
-        /* 未知格式符，按字面输出 */
         put_char(out ? &ptr : NULL, '%', &cnt, n);
         put_char(out ? &ptr : NULL, *fmt, &cnt, n);
         break;
     }
   }
 
-  /* 保证字符串以 '\0' 结尾 */
   if (out && n > 0) {
     if (cnt < n) *ptr = '\0';
     else out[n - 1] = '\0';
