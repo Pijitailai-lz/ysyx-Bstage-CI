@@ -45,7 +45,10 @@ void execute_n_times(Vtop* top, uint64_t n) {
             
         }
         execute_once(top);
+
+#ifdef CONFIG_DEVICE
         device_update();
+#endif
 
         if (npc_state.state != NPC_RUNNING) break;
     }

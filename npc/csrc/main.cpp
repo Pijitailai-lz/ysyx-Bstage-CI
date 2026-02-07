@@ -21,11 +21,9 @@ static void welcome() {
 
 int main(int argc, char** argv) {
 
-    struct timeval tv;
-    gettimeofday(&tv, NULL);
-    boot_time_us = tv.tv_sec * 1000000ULL + tv.tv_usec;
+    boot_time_us = get_time_us();
 
-    Verilated::commandArgs(argc, argv);  // 初始化 Verilator 命令行参数
+    Verilated::commandArgs(argc, argv);
 
     char *bin_file = NULL;
     char *elf_file = NULL;
@@ -73,7 +71,11 @@ int main(int argc, char** argv) {
     welcome();
     
     printf("\033[1;32mNPC Reset Finished.\033[0m\n");
+
+#ifdef CONFIG_DEVICE
     init_device();
+#endif
+
     sdb_mainloop();
     int ret = (npc_state.state == NPC_END && npc_state.halt_ret == 0) ? 0 : 1;
 
