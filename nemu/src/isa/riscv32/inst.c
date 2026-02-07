@@ -69,7 +69,7 @@ static int decode_exec(Decode *s) {
 #endif
   s->dnpc = cpu.mepc;);
   INSTPAT("??????? ????? ????? 001 ????? 11100 11", csrrw , I, {
-  uint32_t csr_addr = BITS(s->isa.inst, 31, 20); // 提取 12 位 CSR 地址
+  uint32_t csr_addr = BITS(s->isa.inst, 31, 20);
   word_t *csr_reg = NULL;
   switch (csr_addr) {
     case 0x300: csr_reg = &cpu.mstatus; break;
@@ -85,8 +85,6 @@ static int decode_exec(Decode *s) {
   INSTPAT("??????? ????? ????? 010 ????? 11100 11", csrrs , I, {
   uint32_t csr_addr = BITS(s->isa.inst, 31, 20);
   word_t *csr_reg = NULL;
-  
-  // 查找对应的 CSR 指针 (和你 csrrw 的逻辑一样)
   switch (csr_addr) {
     case 0x300: csr_reg = &cpu.mstatus; break;
     case 0x305: csr_reg = &cpu.mtvec;   break;
@@ -142,12 +140,11 @@ static int decode_exec(Decode *s) {
   INSTPAT("??????? ????? ????? 000 ????? 11001 11", jalr, I, {
     vaddr_t target = (src1 + imm) & ~1;
 #ifdef CONFIG_FTRACE
-    // 从原始指令 s->isa.inst 中手动提取 rs1 的寄存器编号 (bits 19-15)
     int rs1_idx = BITS(s->isa.inst, 19, 15);
 
     if (rd == 1) {
       ftrace_call(s->pc, target);
-    } else if (rd == 0 && rs1_idx == 1) { // 使用提取出的索引判断是否为 ret (x0, 0(x1))
+    } else if (rd == 0 && rs1_idx == 1) {
       ftrace_ret(s->pc);
     }
 #endif

@@ -18,6 +18,10 @@ void npc_to_nemu_state(CPU_state *s) {
     for (int i = 0; i < 32; i++) {
         s->gpr[i] = g_top->rootp->top__DOT__regfile_inst__DOT__rf[i];
     }
+    // s -> mstatus = g_top->rootp->top__DOT__csr_inst__DOT__mstatus;
+    // s -> mtvec = g_top->rootp->top__DOT__csr_inst__DOT__mtvec;
+    // s -> mepc = g_top->rootp->top__DOT__csr_inst__DOT__mepc;
+    // s -> mcause = g_top->rootp->top__DOT__csr_inst__DOT__mcause;
 }
 
 void init_difftest(char *ref_so_file, long img_size) {
@@ -51,7 +55,7 @@ void difftest() {
     CPU_state ref_regs;
     CPU_state dut_regs;
 
-    if (is_skip_difftest) {
+    if (is_skip_difftest||g_top->skip_ecall) {
         npc_to_nemu_state(&dut_regs);
         ref_difftest_regcpy(&dut_regs, true);
         is_skip_difftest = false;

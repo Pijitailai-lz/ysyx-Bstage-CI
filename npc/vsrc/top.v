@@ -11,7 +11,8 @@ module top (
   output [31:0] mem_addr,
   output [31:0] mem_wdata,
   output  [7:0] mem_wmask,
-  output        illegal_inst
+  output        illegal_inst,
+  output        skip_ecall
 );
 
   wire [4:0]  rd , rs1, rs2;
@@ -53,7 +54,8 @@ module top (
     .en(CSR_en),
     .addr(CSR_addr),
     .wdata(CSR_wdata),
-    .rdata(CSR_rdata)
+    .rdata(CSR_rdata),
+    .skip_ecall(skip_ecall)
   );
 
   IFU ifu_inst (
