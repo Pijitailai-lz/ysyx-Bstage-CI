@@ -9,19 +9,19 @@ html:
 ## 1. Basic Setup and Checks
 
 ### Default to create a bare-metal kernel image
-ifeq ($(MAKECMDGOALS),)   # MAKECMDGOALS：命令行输入的命令(如 run）。如果为空，默认执行image。
+ifeq ($(MAKECMDGOALS),)   # MAKECMDGOALS：命令行输入的命令 如果为空，默认执行image
   MAKECMDGOALS  = image
   .DEFAULT_GOAL = image
 endif
 
 ### Override checks when `make clean/clean-all/html`
-ifeq ($(findstring $(MAKECMDGOALS),clean|clean-all|html),)   # 如果是执行清理或生成文档的操作，就跳过后面的环境变量检查，防止报错。
+ifeq ($(findstring $(MAKECMDGOALS),clean|clean-all|html),)   # 如果是执行清理或生成文档的操作，就跳过后面的环境变量检查
 
 ### Print build info message。
 $(info # Building $(NAME)-$(MAKECMDGOALS) [$(ARCH)])     # $(info ...)：在终端实时打印当前的构建状态信息
 
 ### Check: environment variable `$AM_HOME` looks sane
-ifeq ($(wildcard $(AM_HOME)/am/include/am.h),)               # 没有找到am.h文件，报错退出。
+ifeq ($(wildcard $(AM_HOME)/am/include/am.h),)               # 没有找到am.h文件，报错退出
   $(error $$AM_HOME must be an AbstractMachine repo)
 endif
 
@@ -58,29 +58,29 @@ ARCHIVE   = $(WORK_DIR)/build/$(NAME)-$(ARCH).a
 
 ### Collect the files to be linked: object files (`.o`) and libraries (`.a`)
 OBJS      = $(addprefix $(DST_DIR)/, $(addsuffix .o, $(basename $(SRCS))))
-LIBS     := $(sort $(LIBS) am klib)
+LIBS     := $(sort $(LIBS) am klib)            #确保链接列表唯一且有序
 LINKAGE   = $(OBJS)
 
 ## 3. General Compilation Flags
 
 ### (Cross) compilers, e.g., mips-linux-gnu-g++
 #tools for bianyi 
-AS        = $(CROSS_COMPILE)gcc
-CC        = $(CROSS_COMPILE)gcc
-CXX       = $(CROSS_COMPILE)g++
-LD        = $(CROSS_COMPILE)ld
-AR        = $(CROSS_COMPILE)ar
-OBJDUMP   = $(CROSS_COMPILE)objdump
-OBJCOPY   = $(CROSS_COMPILE)objcopy
-READELF   = $(CROSS_COMPILE)readelf
+AS        = $(CROSS_COMPILE)gcc          #汇编器
+CC        = $(CROSS_COMPILE)gcc			#C汇编器
+CXX       = $(CROSS_COMPILE)g++		    #C++编译器
+LD        = $(CROSS_COMPILE)ld				    #链接器
+AR        = $(CROSS_COMPILE)ar            #静态库生成器
+OBJDUMP   = $(CROSS_COMPILE)objdump      #反汇编器
+OBJCOPY   = $(CROSS_COMPILE)objcopy      #elf转换bin
+READELF   = $(CROSS_COMPILE)readelf      #ELF文件解析器
 
 ### Compilation flags
-INC_PATH += $(WORK_DIR)/include $(addsuffix /include/, $(addprefix $(AM_HOME)/, $(LIBS)))
+INC_PATH += $(WORK_DIR)/include $(addsuffix /include/, $(addprefix $(AM_HOME)/, $(LIBS)))    #pre suf 
 INCFLAGS += $(addprefix -I, $(INC_PATH))
 
 ARCH_H := arch/$(ARCH).h
 CFLAGS   += -O2 -MMD -Wall -Werror $(INCFLAGS) \
-            -D__ISA__=\"$(ISA)\" -D__ISA_$(shell echo $(ISA) | tr a-z A-Z)__ \
+            -D__ISA__=\"$(ISA)\" -D__ISA_$(shell echo $(ISA) | tr a-z A-Z)__ \    #"" printf
             -D__ARCH__=$(ARCH) -D__ARCH_$(shell echo $(ARCH) | tr a-z A-Z | tr - _) \
             -D__PLATFORM__=$(PLATFORM) -D__PLATFORM_$(shell echo $(PLATFORM) | tr a-z A-Z | tr - _) \
             -DARCH_H=\"$(ARCH_H)\" \
@@ -122,7 +122,7 @@ ifeq ($(MAKECMDGOALS),archive)
 $(ARCHIVE): $(OBJS)
 	@echo + AR "->" $(shell realpath $@ --relative-to .)
 	@$(AR) rcs $@ $^
-else
+else                                      #s slent   C  change
 define LIB_TEMPLATE =
 $$(AM_HOME)/$(1)/build/$(1)-$$(ARCH).a: force
 	@$$(MAKE) -s -C $$(AM_HOME)/$(1) archive
