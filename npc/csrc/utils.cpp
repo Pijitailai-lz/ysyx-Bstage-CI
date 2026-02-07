@@ -87,6 +87,7 @@ extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask) {
     }
 
     if (addr >= FB_ADDR && addr < FB_ADDR + SCREEN_W * SCREEN_H * sizeof(uint32_t)) {
+        difftest_skip_ref();
         uint32_t offset = (addr - FB_ADDR) >> 2;
         vga_vmem[offset] = (uint32_t)wdata; 
         return;
