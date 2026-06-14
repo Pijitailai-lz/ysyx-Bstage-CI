@@ -17,9 +17,15 @@ void execute_once(Vtop* top) {
 
     top->clk = 1;
     top->eval();
-    
+#ifdef CONFIG_FST_WAVE
+    tfp->dump(sim_time++);
+#endif
+
     top->clk = 0;
     top->eval();
+#ifdef CONFIG_FST_WAVE
+    tfp->dump(sim_time++);
+#endif
 
     notify_illegal_inst(top);
     if (npc_state.state != NPC_RUNNING) return;

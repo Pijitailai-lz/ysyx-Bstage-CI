@@ -26,7 +26,7 @@ module top (
   wire        write_en;
   wire [31:0] ebreak_code;
 
-  // 译码信号捆 — 一根线替代 40+ 根 is_* 信号
+  //译码信号捆c
   inst_decode_bundle_t idu_bundle;
 
   assign rs1 = inst[19:15];

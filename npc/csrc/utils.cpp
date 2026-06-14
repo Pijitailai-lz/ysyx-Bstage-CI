@@ -12,7 +12,16 @@ uint64_t get_time_us() {
 
 void reset(Vtop* top) {
     int n = 10;
-    top->rst = 1; 
+    top->rst = 1;
+#ifdef CONFIG_FST_WAVE
+    while (n > 0) {
+        top->clk = 0; top->eval(); tfp->dump(sim_time++);
+        top->clk = 1; top->eval(); tfp->dump(sim_time++);
+        n--;
+    }
+    top->rst = 0;
+    top->clk = 0; top->eval(); tfp->dump(sim_time++);
+#else
     while (n > 0) {
         top->clk = 0; top->eval();
         top->clk = 1; top->eval();
@@ -20,6 +29,7 @@ void reset(Vtop* top) {
     }
     top->rst = 0;
     top->clk = 0; top->eval();
+#endif
 }
 
 long load_binary(const char *filename) {

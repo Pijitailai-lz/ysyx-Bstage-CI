@@ -1,6 +1,10 @@
 #include "npc.h"
 
 Vtop* g_top = NULL;
+#ifdef CONFIG_FST_WAVE
+VerilatedFstC* tfp = NULL;
+uint64_t sim_time = 0;
+#endif
 long img_size = 0;
 bool is_skip_difftest = false;
 NPCState npc_state = { .state = NPC_STOP };
@@ -49,8 +53,18 @@ int main(int argc, char** argv) {
         return -1;
     }
 
+#ifdef CONFIG_FST_WAVE
+    Verilated::traceEverOn(true);
+#endif
     Vtop* top = new Vtop();
     g_top = top;
+
+#ifdef CONFIG_FST_WAVE
+    tfp = new VerilatedFstC();
+    top->trace(tfp, 99);
+    tfp->open("/home/lz/ysyx-workbench/npc/build/wave.fst");
+#endif
+
     npc_state.state = NPC_STOP;
     reset(top);
     welcome();
@@ -80,6 +94,10 @@ int main(int argc, char** argv) {
 #endif
     int ret = (npc_state.state == NPC_END && npc_state.halt_ret == 0) ? 0 : 1;
 
+#ifdef CONFIG_FST_WAVE
+    tfp->close();
+    delete tfp;
+#endif
     delete top;
     return ret;
 }

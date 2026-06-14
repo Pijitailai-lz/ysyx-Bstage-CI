@@ -39,6 +39,14 @@ VERILATOR_CFLAGS += -CFLAGS -I$(GEN_INC_PATH)
 VERILATOR_CFLAGS += -CFLAGS -I$(NEMU_HOME)/tools/capstone/repo/include
 VERILATOR_CFLAGS += -CFLAGS -include -CFLAGS $(AUTOCONF_H)
 VERILATOR_CFLAGS += -CFLAGS "$(SDL2_CFLAGS)"
+
+# FST波形追踪 (Kconfig CONFIG_FST_WAVE)
+ifeq ($(CONFIG_FST_WAVE), y)
+VERILATOR_CFLAGS += --trace-fst
+VERILATOR_CFLAGS += -CFLAGS -I/home/lz/verilator/include/gtkwave
+VERILATOR_CFLAGS += -LDFLAGS "-llz4"
+MY_LDFLAGS += -llz4 -L/home/lz/oss-cad-suite/lib
+endif
 MY_LDFLAGS += -lreadline -ldl $(SDL2_LDFLAGS)
 
 $(AUTOCONF_H): $(KCONFIG_CONFIG)

@@ -9,6 +9,9 @@
 #include <cstring>
 #include "Vtop.h"
 #include "verilated.h"
+#ifdef CONFIG_FST_WAVE
+#include "verilated_fst_c.h"
+#endif
 #include <readline/readline.h>
 #include <readline/history.h>
 #include <stdlib.h>
@@ -69,6 +72,10 @@ extern bool is_skip_difftest;
 extern uint64_t boot_time_us;
 extern vector<uint32_t> pmem;
 extern Vtop* g_top;
+#ifdef CONFIG_FST_WAVE
+extern VerilatedFstC* tfp;
+extern uint64_t sim_time;
+#endif
 extern long img_size;
 extern "C" int pmem_read_dpi(int raddr);
 extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask);
