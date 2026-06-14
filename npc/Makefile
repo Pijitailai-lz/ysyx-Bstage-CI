@@ -31,6 +31,7 @@ SDL2_LDFLAGS := $(shell sdl2-config --libs)
 VERILATOR_CFLAGS += -MMD --build -cc \
 				-O3 --x-assign fast --x-initial fast --noassert \
 				--public-flat-rw
+VERILATOR_CFLAGS += -I$(abspath ./vsrc)
 VERILATOR_LDFLAGS += -lreadline -ldl                #ldl for dlopen
 VERILATOR_CFLAGS += -j $(shell nproc)
 VERILATOR_CFLAGS += -CFLAGS -I$(INC_PATH)
@@ -85,4 +86,4 @@ clean:
 	rm -rf $(BUILD_DIR)
 	rm -rf $(abspath ./include/generated)
 
-.PHONY: default run wave sim clean lint menuconfig coremark
+.PHONY: default run wave sim clean lint menuconfig coremark microbench typing-game RTT

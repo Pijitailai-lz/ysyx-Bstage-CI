@@ -1,43 +1,10 @@
+`include "InstBundle.v"
+
 module WBU (
   input        clk,
   input        rst,
   input [4:0]  rd,
-
-  input        is_add,
-  input        is_addi,
-  input        is_lui,
-  input        is_load,
-  input        is_jalr,
-  input        is_ebreak,
-  input        is_auipc,
-  input        is_jal,
-  input        is_sub,
-  input        is_sltiu,
-  input        is_beq,
-  input        is_bne,
-  input        is_bgeu,
-  input        is_sltu,
-  input        is_xor,
-  input        is_or,
-  input        is_srai,
-  input        is_andi,
-  input        is_sll,
-  input        is_and,
-  input        is_xori,
-  input        is_srli,
-  input        is_slli,
-  input        is_blt,
-  input        is_bltu,
-  input        is_bge,
-  input        is_slt,
-  input        is_sra,
-  input        is_srl,
-  input        is_ori,
-  input        is_slti,
-  input        is_csrrs,
-  input        is_csrrw,
-  input        is_ecall,
-  input        is_mret,
+  input inst_decode_bundle_t idu_bundle,  // 译码信号捆
 
   input [31:0] CSR_alu_result,
   input [31:0] mtvec_data,
@@ -58,57 +25,57 @@ module WBU (
   // 写回gpr数据选择
   always @(*) begin
   case (1'b1)
-    (is_jal || is_jalr): 
+    (idu_bundle.is_jal || idu_bundle.is_jalr):
       write_data = current_pc + 4;
-      
-    is_load:
-      write_data = load_data; 
-      
+
+    idu_bundle.is_load:
+      write_data = load_data;
+
     default:
       write_data = alu_result;
   endcase
   end
 
   // 写gpr使能
-  assign write_en =(is_add || is_addi || is_lui || is_load || is_jalr || is_auipc || is_jal || is_sub||is_sltiu||is_sltu||is_xor||is_or||is_srai||is_andi||is_sll||is_and||is_xori||is_srli||is_slli||is_slt||is_sra||is_srl||is_ori||is_slti||is_csrrs||is_csrrw);
+  assign write_en =(idu_bundle.is_add || idu_bundle.is_addi || idu_bundle.is_lui || idu_bundle.is_load || idu_bundle.is_jalr || idu_bundle.is_auipc || idu_bundle.is_jal || idu_bundle.is_sub||idu_bundle.is_sltiu||idu_bundle.is_sltu||idu_bundle.is_xor||idu_bundle.is_or||idu_bundle.is_srai||idu_bundle.is_andi||idu_bundle.is_sll||idu_bundle.is_and||idu_bundle.is_xori||idu_bundle.is_srli||idu_bundle.is_slli||idu_bundle.is_slt||idu_bundle.is_sra||idu_bundle.is_srl||idu_bundle.is_ori||idu_bundle.is_slti||idu_bundle.is_csrrs||idu_bundle.is_csrrw);
 
   // CSR写回
   always @(*) begin
     case (1)
-      is_csrrs: CSR_wdata = CSR_alu_result;
-      is_csrrw: CSR_wdata = CSR_alu_result;
+      idu_bundle.is_csrrs: CSR_wdata = CSR_alu_result;
+      idu_bundle.is_csrrw: CSR_wdata = CSR_alu_result;
       default: CSR_wdata = 0;
     endcase
   end
- 
+
   // CSR使能
-  assign CSR_en = is_csrrs || is_csrrw;
+  assign CSR_en = idu_bundle.is_csrrs || idu_bundle.is_csrrw;
 
   //pc选择
   always @(*) begin
   case (1'b1)
-    is_ebreak: 
+    idu_bundle.is_ebreak:
       next_pc = current_pc;
 
-    (is_jal || is_beq || is_bne || is_bgeu || is_blt || is_bltu || is_bge):
+    (idu_bundle.is_jal || idu_bundle.is_beq || idu_bundle.is_bne || idu_bundle.is_bgeu || idu_bundle.is_blt || idu_bundle.is_bltu || idu_bundle.is_bge):
       next_pc = alu_result;
-      
-    is_jalr:   
+
+    idu_bundle.is_jalr:
       next_pc = alu_result & 32'hfffffffe;
 
-    is_ecall:
+    idu_bundle.is_ecall:
       next_pc = mtvec_data;
-    
-    is_mret:
+
+    idu_bundle.is_mret:
       next_pc = mepc_data;
 
-    default:   
+    default:
       next_pc = current_pc + 4;
   endcase
   end
 
   always @(posedge clk) begin
-        if (is_ebreak && !rst) begin 
+        if (idu_bundle.is_ebreak && !rst) begin
             notify_ebreak(ebreak_code,current_pc);
         end
     end
