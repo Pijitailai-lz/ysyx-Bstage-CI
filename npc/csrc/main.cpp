@@ -53,6 +53,8 @@ int main(int argc, char** argv) {
     g_top = top;
     npc_state.state = NPC_STOP;
     reset(top);
+    welcome();
+    printf("\033[1;32mNPC Reset Finished.\033[0m\n");
 
 #ifdef CONFIG_FTRACE
     if (elf_file != NULL) {
@@ -68,15 +70,14 @@ int main(int argc, char** argv) {
     }
 #endif
 
-    welcome();
-    
-    printf("\033[1;32mNPC Reset Finished.\033[0m\n");
-
 #ifdef CONFIG_DEVICE
     init_device();
 #endif
-
+#ifdef CONFIG_BATCH
+    execute_n_times(top,-1);
+#else
     sdb_mainloop();
+#endif
     int ret = (npc_state.state == NPC_END && npc_state.halt_ret == 0) ? 0 : 1;
 
     delete top;

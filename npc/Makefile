@@ -1,18 +1,25 @@
+# main:
 TOPNAME = top
 BUILD_DIR = ./build
 OBJ_DIR = $(BUILD_DIR)/obj_dir
+COREMARK_DIR := /home/lz/ysyx-workbench/am-kernels/benchmarks/coremark
+MICROBENCH_DIR := /home/lz/ysyx-workbench/am-kernels/benchmarks/microbench
+TYPING_GAME_DIR := /home/lz/ysyx-workbench/am-kernels/kernels/typing-game
+RTT_DIR := /home/lz/ysyx-workbench/rt-thread-am/bsp/abstract-machine
 BIN = $(BUILD_DIR)/$(TOPNAME)
+VSRCS = $(shell find $(abspath ./vsrc) -name "*.v")
+CSRCS = $(shell find $(abspath ./csrc) -name "*.c" -o -name "*.cc" -o -name "*.cpp")
+default: $(BIN)
 
+# Kconfig
 KCONFIG_CONFIG = $(abspath .config)
 AUTOCONF_H = $(abspath include/generated/autoconf.h)
 KCONFIG_PATH = $(abspath tools/kconfig)
 MCONF = $(KCONFIG_PATH)/build/mconf
 CONF  = $(KCONFIG_PATH)/build/conf
-
 -include $(KCONFIG_CONFIG)
 
-default: $(BIN)
-
+# 编译环境&库、头文件配置
 VERILATOR = verilator
 INC_PATH = $(abspath ./include)
 GEN_INC_PATH = $(abspath ./include/generated)
@@ -20,6 +27,7 @@ LIBCAPSTONE = $(NEMU_HOME)/tools/capstone/repo/libcapstone.so.5
 SDL2_CFLAGS := $(shell sdl2-config --cflags)
 SDL2_LDFLAGS := $(shell sdl2-config --libs)
 
+# Verilator编译参数
 VERILATOR_CFLAGS += -MMD --build -cc \
 				-O3 --x-assign fast --x-initial fast --noassert \
 				--public-flat-rw
@@ -31,13 +39,6 @@ VERILATOR_CFLAGS += -CFLAGS -I$(NEMU_HOME)/tools/capstone/repo/include
 VERILATOR_CFLAGS += -CFLAGS -include -CFLAGS $(AUTOCONF_H)
 VERILATOR_CFLAGS += -CFLAGS "$(SDL2_CFLAGS)"
 MY_LDFLAGS += -lreadline -ldl $(SDL2_LDFLAGS)
-
-VSRCS = $(shell find $(abspath ./vsrc) -name "*.v")
-CSRCS = $(shell find $(abspath ./csrc) -name "*.c" -o -name "*.cc" -o -name "*.cpp")
-
-menuconfig:
-	@$(MAKE) -s -C $(KCONFIG_PATH) mconf NAME=mconf
-	$(MCONF) Kconfig
 
 $(AUTOCONF_H): $(KCONFIG_CONFIG)
 	@mkdir -p $(dir $@)
@@ -57,6 +58,22 @@ $(LIBCAPSTONE):
 
 $(shell mkdir -p $(BUILD_DIR))
 
+menuconfig:
+	@$(MAKE) -s -C $(KCONFIG_PATH) mconf NAME=mconf
+	$(MCONF) Kconfig
+
+coremark:
+	@$(MAKE) -C $(COREMARK_DIR) ARCH=riscv32e-npc run 
+	
+microbench:
+	@$(MAKE) -C $(MICROBENCH_DIR) ARCH=riscv32e-npc mainargs=train run
+
+typing-game:
+	@$(MAKE) -C $(TYPING_GAME_DIR) ARCH=riscv32e-npc run
+
+RTT:
+	@$(MAKE) -C $(RTT_DIR) ARCH=riscv32e-npc run
+
 run: $(BIN)
 	@$(BIN) $(ARGS)
 
@@ -68,4 +85,4 @@ clean:
 	rm -rf $(BUILD_DIR)
 	rm -rf $(abspath ./include/generated)
 
-.PHONY: default run wave sim clean lint menuconfig
+.PHONY: default run wave sim clean lint menuconfig coremark

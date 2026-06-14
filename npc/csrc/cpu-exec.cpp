@@ -41,15 +41,13 @@ void execute_n_times(Vtop* top, uint64_t n) {
     npc_state.state = NPC_RUNNING;
     for (uint64_t i = 0; i < n ; i++) {
         if(n <= 10){
-            printf("  step %lu: PC [0x%08x -> 0x%08x]\n",total_steps , top->pc, top->next_pc);
+            printf("step %lu: PC [0x%08x -> 0x%08x]\n",total_steps , top->pc, top->next_pc);
             
         }
         execute_once(top);
-
 #ifdef CONFIG_DEVICE
         device_update();
 #endif
-
         if (npc_state.state != NPC_RUNNING) break;
     }
     if (npc_state.state == NPC_RUNNING) npc_state.state = NPC_STOP;

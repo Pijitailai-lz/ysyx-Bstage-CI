@@ -1,10 +1,9 @@
-//EXU(EXecution Unit): 负责根据控制信号控制ALU, 对数据进行计算
 module EXU (
   input [31:0] pc,          // 当前指令的地址 
   input        is_add,      // add（R-type 加法）
   input        is_addi,     // addi（I-type 加法）
-  input        is_lui,      // lui（高位立即数加载）
-  input        is_jalr,     // jalr（跳转地址计算）
+  input        is_lui,      // lui
+  input        is_jalr,     // jalr
   input        is_load,     // 加载类（lw / lbu / lh ）
   input        is_store,    // 存储类（sw / sb / sh）
   input        is_auipc,    // auipc (add upper immediate to pc)

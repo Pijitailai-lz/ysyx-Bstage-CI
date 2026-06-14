@@ -1,4 +1,3 @@
-//LSU(Load-Store Unit): 负责根据控制信号控制存储器, 从存储器中读出数据, 或将数据写入存储器
 module LSU (
   input         is_load,
   input         is_store,

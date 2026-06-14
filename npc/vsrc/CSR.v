@@ -53,8 +53,6 @@ module CSR (
         end
     end
 
-
-
     always @(*) begin
         case (addr)
         12'hB00: rdata = mcycle_counter[31:0];
@@ -68,7 +66,6 @@ module CSR (
         default: rdata = 32'b0;
         endcase
 end
-
     assign mtvec_data = mtvec;
     assign mepc_data = mepc;
 endmodule

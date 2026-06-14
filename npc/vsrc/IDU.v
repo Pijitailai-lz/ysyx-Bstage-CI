@@ -1,14 +1,12 @@
-//IDU(Instruction Decode Unit): 负责对当前指令进行译码, 准备执行阶段需要使用的数据和控制信号
-
 module IDU (
-  input  [31:0] inst,        // 当前待译码的指令
+  input  [31:0] inst,
 
-  output [31:0] imm,         // 扩展后的32位立即数
+  output [31:0] imm,
   output        is_add,      
   output        is_addi,     
   output        is_lui,      
-  output        is_load,     // 加载类指令（lw/lbu）
-  output        is_store,    // 存储类指令（sw/sb）
+  output        is_load,
+  output        is_store,
   output        is_jalr,     
   output        is_ebreak,   
   output        is_lbu,

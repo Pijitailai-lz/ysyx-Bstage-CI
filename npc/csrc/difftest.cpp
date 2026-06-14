@@ -32,7 +32,6 @@ void init_difftest(char *ref_so_file, long img_size) {
         printf("Failed to load %s: %s\n", ref_so_file, dlerror());
         assert(0);
     }
-
     ref_difftest_memcpy = (void (*)(uint32_t, void*, size_t, bool))dlsym(handle, "difftest_memcpy");
     ref_difftest_regcpy = (void (*)(void*, bool))dlsym(handle, "difftest_regcpy");
     ref_difftest_exec   = (void (*)(uint64_t))dlsym(handle, "difftest_exec");
@@ -61,7 +60,6 @@ void difftest() {
         is_skip_difftest = false;
         return;
     }
-
         ref_difftest_exec(1);
     ref_difftest_regcpy(&ref_regs, false);
 
