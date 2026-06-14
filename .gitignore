@@ -9,15 +9,12 @@
 !Makefile
 !README.md
 !.gitignore
+**/.gitignore
 !init.sh
 /fceux-am
 /am-kernels
 /nvboard
-riscv-arch-test-am/riscv-test-suite/README.md
-.gitignore
-riscv-arch-test-am/doc/Makefile
-riscv-arch-test-am/README.md
-riscv-arch-test-am/Makefile
+/riscv-arch-test-am
 rt-thread-am/
 /yosys-sta
 /ysyx-games
