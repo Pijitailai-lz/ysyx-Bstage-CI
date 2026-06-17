@@ -47,6 +47,12 @@ VERILATOR_CFLAGS += -CFLAGS -I/home/lz/verilator/include/gtkwave
 VERILATOR_CFLAGS += -LDFLAGS "-llz4"
 MY_LDFLAGS += -llz4 -L/home/lz/oss-cad-suite/lib
 endif
+
+# Yosys综合模式 (Kconfig CONFIG_YOSYS)
+ifeq ($(CONFIG_YOSYS), y)
+VERILATOR_CFLAGS += -DYOSYS
+endif
+
 MY_LDFLAGS += -lreadline -ldl $(SDL2_LDFLAGS)
 
 $(AUTOCONF_H): $(KCONFIG_CONFIG)
@@ -82,6 +88,21 @@ typing-game:
 
 RTT:
 	@$(MAKE) -C $(RTT_DIR) ARCH=riscv32e-npc run
+
+YOSYS_STA := $(abspath ../yosys-sta)
+SYN_VSRCS := $(filter-out %/InstBundle.v, $(VSRCS))
+
+sta:
+	export CLK_FREQ_MHZ=$(or $(CLK_FREQ_MHZ),100); \
+	mkdir -p $(BUILD_DIR)/sta; \
+	printf 'verilog_defines -D YOSYS\ntcl %s top icsprout55 "%s" %s\n' \
+	    "$(YOSYS_STA)/scripts/yosys.tcl" \
+	    "$(SYN_VSRCS)" \
+	    "$(abspath $(BUILD_DIR))/sta/top.netlist.v" | yosys -g -l $(BUILD_DIR)/sta/yosys.log -s - && \
+	cd $(YOSYS_STA) && ./bin/iEDA -script scripts/sta.tcl \
+	    $(YOSYS_STA)/scripts/default.sdc \
+	    $(abspath $(BUILD_DIR))/sta/top.netlist.v \
+	    top icsprout55 2>&1 | tee $(abspath $(BUILD_DIR))/sta/sta.log
 
 run: $(BIN)
 	@$(BIN) $(ARGS)

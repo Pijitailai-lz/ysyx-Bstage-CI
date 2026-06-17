@@ -1,12 +1,18 @@
 module IFU (
-  input        clk,        
-  input        rst,       
+  input        clk,
+  input        rst,
   input  [31:0] next_pc,
+`ifdef YOSYS
+  input  [31:0] imem_rdata,
+  output [7:0]  imem_addr,
+`endif
   output [31:0] inst,
-  output [31:0] pc   
+  output [31:0] pc
 );
 
+`ifndef YOSYS
   import "DPI-C" function int pmem_read_dpi(input int raddr);
+`endif
 
   reg [31:0] pc_reg;
 
@@ -17,10 +23,14 @@ module IFU (
       pc_reg <= next_pc;
     end
   end
-  
   assign pc = pc_reg;
 
+`ifdef YOSYS
+  assign imem_addr = pc_reg[9:2];
+  assign inst = imem_rdata;
+`else
   assign inst = pmem_read_dpi(pc_reg);
-  
+`endif
+
 endmodule
 

@@ -63,9 +63,10 @@ void execute_n_times(Vtop* top, uint64_t n) {
             if (npc_state.halt_ret == 0) {
                 printf("\033[1;32mHIT GOOD TRAP\033[0m at PC = 0x%08x\n", npc_state.halt_pc);
             }else{
-                printf("\033[1;31mHIT BAD TRAP\033[0m at PC = 0x%08x, code: %d\n", 
+                printf("\033[1;31mHIT BAD TRAP\033[0m at PC = 0x%08x, code: %d\n",
                        npc_state.halt_pc, npc_state.halt_ret);
             }
+            printf("Total cycles: %lu\n", total_steps);
             break;
 
         case NPC_ABORT:

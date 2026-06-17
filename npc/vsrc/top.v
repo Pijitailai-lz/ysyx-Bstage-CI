@@ -12,7 +12,9 @@ module top (
   output        mem_wen,
   output [31:0] mem_addr,
   output [31:0] mem_wdata,
+`ifndef YOSYS
   output  [7:0] mem_wmask,
+`endif
   output        illegal_inst
 );
 
@@ -25,14 +27,44 @@ module top (
   wire [31:0] alu_result, load_data, write_data;
   wire        write_en;
   wire [31:0] ebreak_code;
-
-  //译码信号捆c
-  inst_decode_bundle_t idu_bundle;
+  inst_decode_bundle_t idu_bundle;  // 译码信号捆
 
   assign rs1 = inst[19:15];
   assign rs2 = inst[24:20];
   assign rd = inst[11:7];
   assign CSR_addr = inst[31:20];
+
+  `ifdef YOSYS  // Yosys综合
+  wire [7:0]  imem_addr;
+  wire [31:0] imem_rdata;
+  wire [7:0]  dmem_addr;
+  wire [31:0] dmem_rdata;
+  wire        dmem_wen;
+  wire [31:0] dmem_wdata;
+  wire [3:0]  dmem_wmask;
+
+  // 指令存储器 (256x32b, 只读)
+  OnChipMem #(.ADDR_WIDTH(8), .DATA_WIDTH(32)) imem (
+    .clk    (clk),
+    .raddr  (imem_addr),
+    .rdata  (imem_rdata),
+    .wen    (1'b0),
+    .waddr  (8'b0),
+    .wdata  (32'b0),
+    .wmask  (4'b0)
+  );
+
+  // 数据存储器 (256x32b, 读写)
+  OnChipMem #(.ADDR_WIDTH(8), .DATA_WIDTH(32)) dmem (
+    .clk    (clk),
+    .raddr  (dmem_addr),
+    .rdata  (dmem_rdata),
+    .wen    (dmem_wen),
+    .waddr  (dmem_addr),
+    .wdata  (dmem_wdata),
+    .wmask  (dmem_wmask)
+  );
+`endif
 
   RegisterFile #(.ADDR_WIDTH(5), .DATA_WIDTH(32)) regfile_inst (
       .clk(clk),
@@ -60,17 +92,22 @@ module top (
     .rdata(CSR_rdata)
   );
 
+
   IFU ifu_inst (
     .clk(clk),
     .rst(rst),
     .next_pc(next_pc),
-
+`ifdef YOSYS
+    .imem_rdata(imem_rdata),
+    .imem_addr(imem_addr),
+`endif
     .inst(inst),
     .pc(pc)
   );
 
   IDU idu_inst (
     .inst(inst),
+
     .idu_bundle(idu_bundle)
   );
 
@@ -90,7 +127,13 @@ module top (
     .idu_bundle(idu_bundle),
     .alu_result(alu_result),
     .rs2_data(rs2_data),
-
+`ifdef YOSYS
+    .dmem_rdata(dmem_rdata),
+    .dmem_addr(dmem_addr),
+    .dmem_wen(dmem_wen),
+    .dmem_wdata_out(dmem_wdata),
+    .dmem_wmask(dmem_wmask),
+`endif
     .load_data(load_data),
     .mem_ren(mem_ren),
     .mem_wen(mem_wen),
@@ -113,7 +156,6 @@ module top (
     .CSR_wdata(CSR_wdata),
     .mtvec_data(mtvec_data),
     .mepc_data(mepc_data),
-
     .next_pc(next_pc),
     .write_data(write_data),
     .write_en(write_en)

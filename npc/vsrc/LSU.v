@@ -3,10 +3,16 @@
 module LSU (
   input         clk,
   input         rst,
-  input inst_decode_bundle_t idu_bundle,  // 译码信号捆
+  input inst_decode_bundle_t idu_bundle,
   input  [31:0] alu_result,
   input  [31:0] rs2_data,
-
+`ifdef YOSYS
+  input  [31:0] dmem_rdata,
+  output [7:0]  dmem_addr,
+  output        dmem_wen,
+  output [31:0] dmem_wdata_out,
+  output [3:0]  dmem_wmask,
+`endif
   output reg [31:0] load_data,
   output        mem_ren,
   output        mem_wen,
@@ -15,8 +21,10 @@ module LSU (
   output  [7:0] mem_wmask
   );
 
+`ifndef YOSYS
   import "DPI-C" function int pmem_read_dpi(input int raddr);
   import "DPI-C" function void pmem_write_dpi(input int waddr, input int wdata, input byte wmask);
+`endif
 
   reg [31:0] rdata;
   reg [3:0]  wmask;
@@ -56,13 +64,22 @@ module LSU (
 
   assign mem_wmask = {4'b0, wmask};
 
-  // Load
+  // Load: read from DPI-C or from on-chip dmem
+`ifdef YOSYS
+  always @(*) begin
+    if (mem_ren)
+      rdata = dmem_rdata;
+    else
+      rdata = 32'b0;
+  end
+`else
   always @(*) begin
     if (mem_ren)
       rdata = pmem_read_dpi(mem_addr);
     else
       rdata = 32'b0;
   end
+`endif
 
   always @(*) begin
     load_data = 32'b0;
@@ -100,10 +117,18 @@ module LSU (
     end
   end
 
+  // Write: DPI-C or on-chip dmem
+`ifdef YOSYS
+  assign dmem_addr       = mem_addr[9:2];
+  assign dmem_wen        = mem_wen;
+  assign dmem_wdata_out  = mem_wdata;
+  assign dmem_wmask      = wmask;
+`else
   always @(posedge clk) begin
     if (mem_wen) begin
       pmem_write_dpi(mem_addr, mem_wdata, {4'b0, wmask});
     end
   end
+`endif
 
 endmodule

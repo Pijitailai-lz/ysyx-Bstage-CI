@@ -20,7 +20,9 @@ module WBU (
   output        write_en,
   output        CSR_en
 );
+`ifndef YOSYS
   import "DPI-C" function void notify_ebreak(input int ebreak_code,input int pc);
+`endif
 
   // 写回gpr数据选择
   always @(*) begin
@@ -74,11 +76,13 @@ module WBU (
   endcase
   end
 
+`ifndef YOSYS
   always @(posedge clk) begin
         if (idu_bundle.is_ebreak && !rst) begin
             notify_ebreak(ebreak_code,current_pc);
         end
     end
+`endif
 
 
 endmodule
