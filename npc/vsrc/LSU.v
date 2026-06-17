@@ -4,6 +4,7 @@ module LSU (
   input         clk,
   input         rst,
   input inst_decode_bundle_t idu_bundle,
+  input         inst_valid,
   input  [31:0] alu_result,
   input  [31:0] rs2_data,
 `ifdef YOSYS
@@ -125,7 +126,7 @@ module LSU (
   assign dmem_wmask      = wmask;
 `else
   always @(posedge clk) begin
-    if (mem_wen) begin
+    if (mem_wen && inst_valid) begin
       pmem_write_dpi(mem_addr, mem_wdata, {4'b0, wmask});
     end
   end

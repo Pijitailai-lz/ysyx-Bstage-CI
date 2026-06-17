@@ -17,12 +17,14 @@ void execute_once(Vtop* top) {
 
     top->clk = 1;
     top->eval();
+
 #ifdef CONFIG_FST_WAVE
     tfp->dump(sim_time++);
 #endif
 
     top->clk = 0;
     top->eval();
+
 #ifdef CONFIG_FST_WAVE
     tfp->dump(sim_time++);
 #endif
@@ -32,7 +34,11 @@ void execute_once(Vtop* top) {
 
 #ifdef CONFIG_DIFFTEST
     if (ref_difftest_exec != NULL) {
-        difftest();
+        if (top->inst_valid == 1) {
+            difftest_skip_ref();
+        } else {
+            difftest();
+        }
     }
 #endif
 

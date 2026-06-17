@@ -13,6 +13,7 @@ module top (
   output [31:0] mem_addr,
   output [31:0] mem_wdata,
   output  [3:0] mem_wmask,
+  output        inst_valid,
   output        illegal_inst
 );
 
@@ -25,7 +26,7 @@ module top (
   wire [31:0] alu_result, load_data, write_data;
   wire        write_en;
   wire [31:0] ebreak_code;
-  inst_decode_bundle_t idu_bundle;  // 译码信号捆
+  inst_decode_bundle_t idu_bundle;  // 译码信号
 
   assign rs1 = inst[19:15];
   assign rs2 = inst[24:20];
@@ -66,7 +67,7 @@ module top (
 
   RegisterFile #(.ADDR_WIDTH(5), .DATA_WIDTH(32)) regfile_inst (
       .clk(clk),
-      .wen(write_en),
+      .wen(write_en & inst_valid),
       .waddr(rd),
       .wdata(write_data),
       .raddr1(rs1),
@@ -84,7 +85,7 @@ module top (
     .idu_bundle(idu_bundle),
     .mtvec_data(mtvec_data),
     .mepc_data(mepc_data),
-    .en(CSR_en),
+    .en(CSR_en & inst_valid),
     .addr(CSR_addr),
     .wdata(CSR_wdata),
     .rdata(CSR_rdata)
@@ -100,7 +101,8 @@ module top (
     .imem_addr(imem_addr),
 `endif
     .inst(inst),
-    .pc(pc)
+    .pc(pc),
+    .inst_valid(inst_valid)
   );
 
   IDU idu_inst (
@@ -123,6 +125,7 @@ module top (
     .clk(clk),
     .rst(rst),
     .idu_bundle(idu_bundle),
+    .inst_valid(inst_valid),
     .alu_result(alu_result),
     .rs2_data(rs2_data),
 `ifdef YOSYS

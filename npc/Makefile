@@ -2,13 +2,15 @@
 TOPNAME = top
 BUILD_DIR = ./build
 OBJ_DIR = $(BUILD_DIR)/obj_dir
+BIN = $(BUILD_DIR)/$(TOPNAME)
+VSRCS = $(shell find $(abspath ./vsrc) -name "*.v")
+CSRCS = $(shell find $(abspath ./csrc) -name "*.c" -o -name "*.cc" -o -name "*.cpp")
 COREMARK_DIR := /home/lz/ysyx-workbench/am-kernels/benchmarks/coremark
 MICROBENCH_DIR := /home/lz/ysyx-workbench/am-kernels/benchmarks/microbench
 TYPING_GAME_DIR := /home/lz/ysyx-workbench/am-kernels/kernels/typing-game
 RTT_DIR := /home/lz/ysyx-workbench/rt-thread-am/bsp/abstract-machine
-BIN = $(BUILD_DIR)/$(TOPNAME)
-VSRCS = $(shell find $(abspath ./vsrc) -name "*.v")
-CSRCS = $(shell find $(abspath ./csrc) -name "*.c" -o -name "*.cc" -o -name "*.cpp")
+YOSYS_STA := $(abspath ../yosys-sta)
+SYN_VSRCS := $(filter-out %/InstBundle.v, $(VSRCS))
 default: $(BIN)
 
 # Kconfig
@@ -88,9 +90,6 @@ typing-game:
 
 RTT:
 	@$(MAKE) -C $(RTT_DIR) ARCH=riscv32e-npc run
-
-YOSYS_STA := $(abspath ../yosys-sta)
-SYN_VSRCS := $(filter-out %/InstBundle.v, $(VSRCS))
 
 syn:
 	$(MAKE) -C $(YOSYS_STA) syn \
