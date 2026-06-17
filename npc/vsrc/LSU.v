@@ -18,7 +18,7 @@ module LSU (
   output        mem_wen,
   output [31:0] mem_addr,
   output reg [31:0] mem_wdata,
-  output  [7:0] mem_wmask
+  output  [3:0] mem_wmask
   );
 
 `ifndef YOSYS
@@ -62,7 +62,7 @@ module LSU (
     end
   end
 
-  assign mem_wmask = {4'b0, wmask};
+  assign mem_wmask = wmask;
 
   // Load: read from DPI-C or from on-chip dmem
 `ifdef YOSYS

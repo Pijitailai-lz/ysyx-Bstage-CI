@@ -92,17 +92,21 @@ RTT:
 YOSYS_STA := $(abspath ../yosys-sta)
 SYN_VSRCS := $(filter-out %/InstBundle.v, $(VSRCS))
 
+syn:
+	$(MAKE) -C $(YOSYS_STA) syn \
+	    DESIGN=top RTL_FILES="$(SYN_VSRCS)" \
+	    SDC_FILE=$(YOSYS_STA)/scripts/default.sdc \
+	    CLK_FREQ_MHZ=100 \
+	    CLK_PORT_NAME=clk \
+	    O=$(abspath ./build)
+		
 sta:
-	export CLK_FREQ_MHZ=$(or $(CLK_FREQ_MHZ),100); \
-	mkdir -p $(BUILD_DIR)/sta; \
-	printf 'verilog_defines -D YOSYS\ntcl %s top icsprout55 "%s" %s\n' \
-	    "$(YOSYS_STA)/scripts/yosys.tcl" \
-	    "$(SYN_VSRCS)" \
-	    "$(abspath $(BUILD_DIR))/sta/top.netlist.v" | yosys -g -l $(BUILD_DIR)/sta/yosys.log -s - && \
-	cd $(YOSYS_STA) && ./bin/iEDA -script scripts/sta.tcl \
-	    $(YOSYS_STA)/scripts/default.sdc \
-	    $(abspath $(BUILD_DIR))/sta/top.netlist.v \
-	    top icsprout55 2>&1 | tee $(abspath $(BUILD_DIR))/sta/sta.log
+	$(MAKE) -C $(YOSYS_STA) sta \
+	    DESIGN=top RTL_FILES="$(SYN_VSRCS)" \
+	    SDC_FILE=$(YOSYS_STA)/scripts/default.sdc \
+	    CLK_FREQ_MHZ=100 \
+	    CLK_PORT_NAME=clk \
+	    O=$(abspath ./build)
 
 run: $(BIN)
 	@$(BIN) $(ARGS)

@@ -102,8 +102,10 @@ module EXU (
     CSR_alu_result = rs1_data;
     end
 
-    default:
+    default: begin
     alu_result = 32'h0;
+    CSR_alu_result = 32'h0;
+    end
   endcase
 end
 endmodule

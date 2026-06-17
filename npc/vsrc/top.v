@@ -12,9 +12,7 @@ module top (
   output        mem_wen,
   output [31:0] mem_addr,
   output [31:0] mem_wdata,
-`ifndef YOSYS
-  output  [7:0] mem_wmask,
-`endif
+  output  [3:0] mem_wmask,
   output        illegal_inst
 );
 

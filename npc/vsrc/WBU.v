@@ -43,7 +43,7 @@ module WBU (
 
   // CSR写回
   always @(*) begin
-    case (1)
+    case (1'b1)
       idu_bundle.is_csrrs: CSR_wdata = CSR_alu_result;
       idu_bundle.is_csrrw: CSR_wdata = CSR_alu_result;
       default: CSR_wdata = 0;
