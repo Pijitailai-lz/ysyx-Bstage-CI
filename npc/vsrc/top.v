@@ -25,6 +25,7 @@ module top (
   wire        CSR_en;
   wire [31:0] alu_result, load_data, write_data;
   wire        write_en;
+  wire        lsu_stall;
   wire [31:0] ebreak_code;
   inst_decode_bundle_t idu_bundle;  // 译码信号
 
@@ -67,7 +68,7 @@ module top (
 
   RegisterFile #(.ADDR_WIDTH(5), .DATA_WIDTH(32)) regfile_inst (
       .clk(clk),
-      .wen(write_en & inst_valid),
+      .wen(write_en & inst_valid & ~lsu_stall),
       .waddr(rd),
       .wdata(write_data),
       .raddr1(rs1),
@@ -95,6 +96,7 @@ module top (
   IFU ifu_inst (
     .clk(clk),
     .rst(rst),
+    .lsu_stall(lsu_stall),
     .next_pc(next_pc),
 `ifdef YOSYS
     .imem_rdata(imem_rdata),
@@ -140,7 +142,8 @@ module top (
     .mem_wen(mem_wen),
     .mem_addr(mem_addr),
     .mem_wdata(mem_wdata),
-    .mem_wmask(mem_wmask)
+    .mem_wmask(mem_wmask),
+    .lsu_stall(lsu_stall)
   );
 
   WBU wbu_inst (

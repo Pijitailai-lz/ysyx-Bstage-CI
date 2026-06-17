@@ -19,72 +19,39 @@ module LSU (
   output        mem_wen,
   output [31:0] mem_addr,
   output reg [31:0] mem_wdata,
-  output  [3:0] mem_wmask
-  );
+  output  [3:0] mem_wmask,
+  output        lsu_stall
+);
 
 `ifndef YOSYS
   import "DPI-C" function int pmem_read_dpi(input int raddr);
   import "DPI-C" function void pmem_write_dpi(input int waddr, input int wdata, input byte wmask);
 `endif
 
-  reg [31:0] rdata;
-  reg [3:0]  wmask;
+  reg  [31:0] rdata;
+  reg  [3:0]  wmask;
+  wire [31:0] addr;
 
-  wire [31:0] addr ;
-  assign addr      = alu_result;               // byte 地址
-  assign mem_addr = {alu_result[31:2], 2'b0}; // word 对齐地址
-
-  assign mem_wen  = idu_bundle.is_store;
-  assign mem_ren  = idu_bundle.is_load;
-
-  // Store
-  always @(*) begin
-    mem_wdata = 32'b0;
-    wmask     = 4'b0000;
-
-    if (idu_bundle.is_store) begin
-      if (idu_bundle.is_sb) begin
-        case (addr[1:0])
-          2'b00: begin wmask = 4'b0001; mem_wdata = rs2_data << 0;  end
-          2'b01: begin wmask = 4'b0010; mem_wdata = rs2_data << 8;  end
-          2'b10: begin wmask = 4'b0100; mem_wdata = rs2_data << 16; end
-          2'b11: begin wmask = 4'b1000; mem_wdata = rs2_data << 24; end
-        endcase
-      end else if(idu_bundle.is_sw) begin
-        wmask     = 4'b1111;
-        mem_wdata = rs2_data;
-      end else if(idu_bundle.is_sh) begin
-        case (addr[1:0])
-          2'b00: begin wmask = 4'b0011; mem_wdata = rs2_data;  end
-          2'b10: begin wmask = 4'b1100; mem_wdata = rs2_data << 16; end
-          default: begin wmask = 4'b0000; mem_wdata = 32'b0;   end
-        endcase
-      end
-    end
-  end
-
+  assign addr      = alu_result;
+  assign mem_addr  = {alu_result[31:2], 2'b0};
+  assign mem_ren   = idu_bundle.is_load;
+  assign mem_wen   = idu_bundle.is_store;
   assign mem_wmask = wmask;
 
-  // Load: read from DPI-C or from on-chip dmem
-`ifdef YOSYS
-  always @(*) begin
-    if (mem_ren)
-      rdata = dmem_rdata;
-    else
-      rdata = 32'b0;
+  // load
+`ifndef YOSYS
+  always @(posedge clk) begin
+    rdata <= (mem_ren) ? pmem_read_dpi(mem_addr) : 32'b0;
   end
 `else
+  // YOSYS: 组合读，无延迟
   always @(*) begin
-    if (mem_ren)
-      rdata = pmem_read_dpi(mem_addr);
-    else
-      rdata = 32'b0;
+    rdata = dmem_rdata;
   end
 `endif
 
   always @(*) begin
     load_data = 32'b0;
-
     if (idu_bundle.is_load) begin
       if (idu_bundle.is_lbu) begin
         case (addr[1:0])
@@ -107,7 +74,7 @@ module LSU (
           2'b10: load_data = {{16{1'b0}}, rdata[31:16]};
           default: load_data = 32'b0;
         endcase
-      end else if(idu_bundle.is_lb) begin
+      end else if (idu_bundle.is_lb) begin
         case (addr[1:0])
           2'b00: load_data = {{24{rdata[7]}}, rdata[7:0]};
           2'b01: load_data = {{24{rdata[15]}}, rdata[15:8]};
@@ -118,18 +85,54 @@ module LSU (
     end
   end
 
-  // Write: DPI-C or on-chip dmem
-`ifdef YOSYS
-  assign dmem_addr       = mem_addr[9:2];
-  assign dmem_wen        = mem_wen;
-  assign dmem_wdata_out  = mem_wdata;
-  assign dmem_wmask      = wmask;
-`else
-  always @(posedge clk) begin
-    if (mem_wen && inst_valid) begin
-      pmem_write_dpi(mem_addr, mem_wdata, {4'b0, wmask});
+ // store
+  always @(*) begin
+    mem_wdata = 32'b0;
+    wmask     = 4'b0000;
+    if (idu_bundle.is_store) begin
+      if (idu_bundle.is_sb) begin
+        case (addr[1:0])
+          2'b00: begin wmask = 4'b0001; mem_wdata = rs2_data << 0;  end
+          2'b01: begin wmask = 4'b0010; mem_wdata = rs2_data << 8;  end
+          2'b10: begin wmask = 4'b0100; mem_wdata = rs2_data << 16; end
+          2'b11: begin wmask = 4'b1000; mem_wdata = rs2_data << 24; end
+        endcase
+      end else if (idu_bundle.is_sw) begin
+        wmask     = 4'b1111;
+        mem_wdata = rs2_data;
+      end else if (idu_bundle.is_sh) begin
+        case (addr[1:0])
+          2'b00: begin wmask = 4'b0011; mem_wdata = rs2_data;  end
+          2'b10: begin wmask = 4'b1100; mem_wdata = rs2_data << 16; end
+          default: begin wmask = 4'b0000; mem_wdata = 32'b0;   end
+        endcase
+      end
     end
   end
+
+`ifndef YOSYS
+  reg lsu_state;
+
+  always @(posedge clk ) begin
+    if (rst)
+      lsu_state <= 1'b0;
+    else if (idu_bundle.is_load & inst_valid)
+      lsu_state <= ~lsu_state;
+  end
+
+  always @(posedge clk) begin
+    if (mem_wen && inst_valid)
+      pmem_write_dpi(mem_addr, mem_wdata, {4'b0, wmask});
+  end
+
+  assign lsu_stall  = (lsu_state == 1'b0) & idu_bundle.is_load & inst_valid;
+
+`else
+  assign lsu_stall      = 1'b0;
+  assign dmem_addr      = mem_addr[9:2];
+  assign dmem_wen       = mem_wen;
+  assign dmem_wdata_out = mem_wdata;
+  assign dmem_wmask     = wmask;
 `endif
 
 endmodule
