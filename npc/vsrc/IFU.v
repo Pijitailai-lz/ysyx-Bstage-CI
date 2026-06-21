@@ -14,6 +14,8 @@ module IFU (
 );
 
   // ==================== 地址 / 状态 ====================
+  localparam IFU_IDLE = 1'b0;
+  localparam IFU_WAIT = 1'b1;
   reg        ifu_state;
   reg [31:0] ifu_raddr;
 
@@ -27,21 +29,19 @@ module IFU (
   assign inst       = ifu_rdata;
   assign inst_valid = ifu_state;
 
-  always @(posedge clk) begin
-    ifu_rdata <= pmem_read_dpi(ifu_raddr);
-  end
-
-  // 状态机: IDLE(0) → WAIT(1) → IDLE(0)
   always @(posedge clk or posedge rst) begin
     if (rst) begin
       ifu_raddr <= 32'h80000000;
-      ifu_state <= 1'b0;
+      ifu_state <= IFU_IDLE;
     end else begin
-      if (ifu_state == 1'b0) begin                         // IDLE → WAIT
-        ifu_state <= 1'b1;
-      end else if (!lsu_stall) begin                        // WAIT → IDLE
+      if (ifu_state == IFU_IDLE) begin
+        ifu_rdata <= pmem_read_dpi(ifu_raddr); //取指
+        ifu_state <= IFU_WAIT;
+      end else if (ifu_state == IFU_WAIT && !lsu_stall) begin
         ifu_raddr <= next_pc;
-        ifu_state <= 1'b0;
+        ifu_state <= IFU_IDLE;
+      end else begin
+        ifu_state <= ifu_state; //保持状态
       end
     end
   end

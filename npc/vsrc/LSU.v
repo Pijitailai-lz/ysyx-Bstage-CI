@@ -40,17 +40,7 @@ module LSU (
   assign mem_wen   = idu_bundle.is_store;
   assign mem_wmask = wmask;
 
-  // ==================== 读 ====================
-`ifndef YOSYS
-  always @(posedge clk) begin
-    rdata <= (mem_ren) ? pmem_read_dpi(mem_addr) : 32'b0;
-  end
-`else
-  always @(*) begin
-    rdata = dmem_rdata;
-  end
-`endif
-
+  // ==================== 加载数据提取 ====================
   always @(*) begin
     load_data = 32'b0;
     if (idu_bundle.is_load) begin
@@ -86,7 +76,7 @@ module LSU (
     end
   end
 
-  // ==================== 写 ====================
+  // ==================== 写数据 / 掩码 ====================
   always @(*) begin
     mem_wdata = 32'b0;
     wmask     = 4'b0000;
@@ -112,26 +102,45 @@ module LSU (
   end
 
 `ifndef YOSYS
-  always @(posedge clk) begin
-    if (mem_wen && inst_valid)
-      pmem_write_dpi(mem_addr, mem_wdata, {4'b0, wmask});
-  end
-`endif
+  // ==================== SimpleBus 状态机 + 访存 ====================
+  localparam LSU_IDLE = 1'b0;
+  localparam LSU_WAIT = 1'b1;
 
-  // ==================== SimpleBus 控制 ====================
-`ifndef YOSYS
   reg lsu_state;
 
-  always @(posedge clk) begin
-    if (rst)
-      lsu_state <= 1'b0;
-    else if (idu_bundle.is_load & inst_valid)
-      lsu_state <= ~lsu_state;
+  always @(posedge clk or posedge rst) begin
+    if (rst) begin
+      lsu_state <= LSU_IDLE;
+      rdata     <= 32'b0;
+    end else begin
+      if (lsu_state == LSU_IDLE) begin
+        if (mem_ren & inst_valid) begin                            
+          rdata     <= pmem_read_dpi(mem_addr);               // load: 发读请求             
+          lsu_state <= LSU_WAIT;
+        end else if (mem_wen & inst_valid) begin                 
+          pmem_write_dpi(mem_addr, mem_wdata, {4'b0, wmask}); // store: 发写请求
+          lsu_state <= LSU_WAIT;
+        end else begin
+          lsu_state <= lsu_state;                   //  无访存，保持IDLE
+        end
+      end else if (lsu_state == LSU_WAIT) begin     // WAIT
+        rdata     <= 32'b0;
+        lsu_state <= LSU_IDLE;
+      end
+      else begin
+        lsu_state <= lsu_state;
+      end
+    end
   end
 
-  assign lsu_stall = (lsu_state == 1'b0) & idu_bundle.is_load & inst_valid;
+  assign lsu_stall = (lsu_state == LSU_IDLE) & mem_ren & inst_valid;
 
 `else
+  // ==================== YOSYS 综合模式 ====================
+  always @(*) begin
+    rdata = dmem_rdata;
+  end
+
   assign lsu_stall      = 1'b0;
   assign dmem_addr      = mem_addr[9:2];
   assign dmem_wen       = mem_wen;
