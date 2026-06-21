@@ -7,20 +7,21 @@ module LSU (
   input         inst_valid,
   input  [31:0] alu_result,
   input  [31:0] rs2_data,
-`ifdef YOSYS
-  input  [31:0] dmem_rdata,
-  output [7:0]  dmem_addr,
-  output        dmem_wen,
-  output [31:0] dmem_wdata_out,
-  output [3:0]  dmem_wmask,
-`endif
-  output reg [31:0] load_data,
+  // SimpleBus
+  output [31:0] mem_addr,
   output        mem_ren,
   output        mem_wen,
-  output [31:0] mem_addr,
   output reg [31:0] mem_wdata,
   output  [3:0] mem_wmask,
+  output reg [31:0] load_data,
   output        lsu_stall
+`ifdef YOSYS
+  , input  [31:0] dmem_rdata
+  , output [7:0]  dmem_addr
+  , output        dmem_wen
+  , output [31:0] dmem_wdata_out
+  , output [3:0]  dmem_wmask
+`endif
 );
 
 `ifndef YOSYS
@@ -28,6 +29,7 @@ module LSU (
   import "DPI-C" function void pmem_write_dpi(input int waddr, input int wdata, input byte wmask);
 `endif
 
+  // ==================== 地址 ====================
   reg  [31:0] rdata;
   reg  [3:0]  wmask;
   wire [31:0] addr;
@@ -38,13 +40,12 @@ module LSU (
   assign mem_wen   = idu_bundle.is_store;
   assign mem_wmask = wmask;
 
-  // load
+  // ==================== 读 ====================
 `ifndef YOSYS
   always @(posedge clk) begin
     rdata <= (mem_ren) ? pmem_read_dpi(mem_addr) : 32'b0;
   end
 `else
-  // YOSYS: 组合读，无延迟
   always @(*) begin
     rdata = dmem_rdata;
   end
@@ -85,7 +86,7 @@ module LSU (
     end
   end
 
- // store
+  // ==================== 写 ====================
   always @(*) begin
     mem_wdata = 32'b0;
     wmask     = 4'b0000;
@@ -111,21 +112,24 @@ module LSU (
   end
 
 `ifndef YOSYS
+  always @(posedge clk) begin
+    if (mem_wen && inst_valid)
+      pmem_write_dpi(mem_addr, mem_wdata, {4'b0, wmask});
+  end
+`endif
+
+  // ==================== SimpleBus 控制 ====================
+`ifndef YOSYS
   reg lsu_state;
 
-  always @(posedge clk ) begin
+  always @(posedge clk) begin
     if (rst)
       lsu_state <= 1'b0;
     else if (idu_bundle.is_load & inst_valid)
       lsu_state <= ~lsu_state;
   end
 
-  always @(posedge clk) begin
-    if (mem_wen && inst_valid)
-      pmem_write_dpi(mem_addr, mem_wdata, {4'b0, wmask});
-  end
-
-  assign lsu_stall  = (lsu_state == 1'b0) & idu_bundle.is_load & inst_valid;
+  assign lsu_stall = (lsu_state == 1'b0) & idu_bundle.is_load & inst_valid;
 
 `else
   assign lsu_stall      = 1'b0;
