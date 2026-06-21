@@ -107,25 +107,39 @@ module LSU (
   localparam LSU_WAIT = 1'b1;
 
   reg lsu_state;
+  reg lsu_reqValid, lsu_respValid;
 
   always @(posedge clk or posedge rst) begin
     if (rst) begin
-      lsu_state <= LSU_IDLE;
-      rdata     <= 32'b0;
+      lsu_state     <= LSU_IDLE;
+      rdata         <= 32'b0;
+      lsu_reqValid  <= 1'b1;
+      lsu_respValid <= 1'b0;
     end else begin
       if (lsu_state == LSU_IDLE) begin
-        if (mem_ren & inst_valid) begin                            
-          rdata     <= pmem_read_dpi(mem_addr);               // load: 发读请求             
-          lsu_state <= LSU_WAIT;
-        end else if (mem_wen & inst_valid) begin                 
-          pmem_write_dpi(mem_addr, mem_wdata, {4'b0, wmask}); // store: 发写请求
-          lsu_state <= LSU_WAIT;
+        if (mem_ren & inst_valid) begin                             // load: 发读请求
+          rdata         <= lsu_reqValid ? pmem_read_dpi(mem_addr) : 32'b0;
+          lsu_reqValid  <= 1'b0;
+          lsu_respValid <= lsu_reqValid;
+          lsu_state     <= LSU_WAIT;
+        end else if (mem_wen & lsu_reqValid & inst_valid) begin     // store: 发写请求
+          pmem_write_dpi(mem_addr, mem_wdata, {4'b0, wmask});
+          lsu_reqValid  <= 1'b0;
+          lsu_respValid <= lsu_reqValid;
+          lsu_state     <= LSU_WAIT;
         end else begin
-          lsu_state <= lsu_state;                   //  无访存，保持IDLE
+          lsu_state <= lsu_state;
         end
-      end else if (lsu_state == LSU_WAIT) begin     // WAIT
-        rdata     <= 32'b0;
-        lsu_state <= LSU_IDLE;
+      end 
+      else if (lsu_state == LSU_WAIT)begin
+        if (lsu_respValid) begin
+          rdata         <= 32'b0;
+          lsu_reqValid  <= 1'b1;
+          lsu_respValid <= lsu_reqValid;
+          lsu_state     <= LSU_IDLE;
+        end else begin
+          lsu_state <= lsu_state;
+        end
       end
       else begin
         lsu_state <= lsu_state;

@@ -25,23 +25,37 @@ module IFU (
   // ==================== SimpleBus 读 ====================
   import "DPI-C" function int pmem_read_dpi(input int raddr);
   reg [31:0] ifu_rdata;
+  reg        ifu_reqValid, ifu_respValid;
 
   assign inst       = ifu_rdata;
   assign inst_valid = ifu_state;
 
   always @(posedge clk or posedge rst) begin
     if (rst) begin
-      ifu_raddr <= 32'h80000000;
-      ifu_state <= IFU_IDLE;
+      ifu_raddr     <= 32'h80000000;
+      ifu_state     <= IFU_IDLE;
+      ifu_reqValid  <= 1'b1;
+      ifu_respValid <= 1'b0;
     end else begin
+
       if (ifu_state == IFU_IDLE) begin
-        ifu_rdata <= pmem_read_dpi(ifu_raddr); //取指
-        ifu_state <= IFU_WAIT;
-      end else if (ifu_state == IFU_WAIT && !lsu_stall) begin
-        ifu_raddr <= next_pc;
-        ifu_state <= IFU_IDLE;
-      end else begin
-        ifu_state <= ifu_state; //保持状态
+        ifu_rdata    <= ifu_reqValid ? pmem_read_dpi(ifu_raddr) : 32'b0;     // 发读请求
+        ifu_reqValid <= 1'b0;
+        ifu_respValid <= ifu_reqValid;
+        ifu_state    <= IFU_WAIT;
+      end 
+      else if(ifu_state == IFU_WAIT) begin
+        if (ifu_respValid && !lsu_stall) begin
+          ifu_raddr    <= next_pc;
+          ifu_reqValid <= 1'b1;
+          ifu_respValid <= ifu_reqValid;
+          ifu_state    <= IFU_IDLE;
+        end else begin
+          ifu_state    <= ifu_state;
+        end
+      end
+      else begin
+        ifu_state <= ifu_state;
       end
     end
   end
