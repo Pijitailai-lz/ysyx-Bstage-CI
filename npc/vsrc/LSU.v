@@ -1,4 +1,4 @@
-`include "InstBundle.v"
+`include "NPC_defines.v"
 
 module LSU (
   input         clk,
@@ -106,37 +106,50 @@ module LSU (
   localparam LSU_IDLE = 1'b0;
   localparam LSU_WAIT = 1'b1;
 
-  reg lsu_state;
-  reg lsu_reqValid, lsu_respValid;
+  reg        lsu_state;
+  reg        lsu_reqValid, lsu_respValid;
+  reg        lsu_reqValid_reg;
+  reg [2:0]  lsu_delay_cnt;
 
   always @(posedge clk or posedge rst) begin
     if (rst) begin
-      lsu_state     <= LSU_IDLE;
-      rdata         <= 32'b0;
-      lsu_reqValid  <= 1'b1;
-      lsu_respValid <= 1'b0;
+      lsu_state         <= LSU_IDLE;
+      rdata             <= 32'b0;
+      lsu_reqValid      <= 1'b1;
+      lsu_respValid     <= 1'b0;
+      lsu_reqValid_reg  <= 1'b0;
+      lsu_delay_cnt     <= 3'd0;
     end else begin
       if (lsu_state == LSU_IDLE) begin
-        if (mem_ren & inst_valid) begin                             // load: 发读请求
-          rdata         <= lsu_reqValid ? pmem_read_dpi(mem_addr) : 32'b0;
-          lsu_reqValid  <= 1'b0;
-          lsu_respValid <= lsu_reqValid;
-          lsu_state     <= LSU_WAIT;
-        end else if (mem_wen & lsu_reqValid & inst_valid) begin     // store: 发写请求
+        if (mem_ren & inst_valid) begin
+          rdata             <= lsu_reqValid ? pmem_read_dpi(mem_addr) : 32'b0;
+          lsu_reqValid      <= 1'b0;
+          lsu_reqValid_reg  <= lsu_reqValid;
+          lsu_delay_cnt     <= `NPC_MEM_DELAY;
+          if (`NPC_MEM_DELAY == 3'd0)
+            lsu_respValid   <= lsu_reqValid;
+          lsu_state         <= LSU_WAIT;
+        end else if (mem_wen & lsu_reqValid & inst_valid) begin
           pmem_write_dpi(mem_addr, mem_wdata, {4'b0, wmask});
-          lsu_reqValid  <= 1'b0;
-          lsu_respValid <= lsu_reqValid;
-          lsu_state     <= LSU_WAIT;
+          lsu_reqValid      <= 1'b0;
+          lsu_reqValid_reg  <= lsu_reqValid;
+          lsu_delay_cnt     <= `NPC_MEM_DELAY;
+          if (`NPC_MEM_DELAY == 3'd0)
+            lsu_respValid   <= lsu_reqValid;
+          lsu_state         <= LSU_WAIT;
         end else begin
           lsu_state <= lsu_state;
         end
-      end 
+      end
       else if (lsu_state == LSU_WAIT)begin
+        if (lsu_delay_cnt > 0) lsu_delay_cnt <= lsu_delay_cnt - 1;
+        if (lsu_delay_cnt == 3'd0)
+          lsu_respValid     <= lsu_reqValid_reg;
         if (lsu_respValid) begin
-          rdata         <= 32'b0;
-          lsu_reqValid  <= 1'b1;
-          lsu_respValid <= lsu_reqValid;
-          lsu_state     <= LSU_IDLE;
+          rdata             <= 32'b0;
+          lsu_reqValid      <= 1'b1;
+          lsu_respValid     <= 1'b0;
+          lsu_state         <= LSU_IDLE;
         end else begin
           lsu_state <= lsu_state;
         end
@@ -147,7 +160,8 @@ module LSU (
     end
   end
 
-  assign lsu_stall = (lsu_state == LSU_IDLE) & mem_ren & inst_valid;
+  assign lsu_stall = (lsu_state == LSU_IDLE) & mem_ren & inst_valid
+                    | (lsu_state == LSU_WAIT) & ~lsu_respValid;
 
 `else
   // ==================== YOSYS 综合模式 ====================

@@ -1,4 +1,4 @@
-`include "InstBundle.v"
+`include "NPC_defines.v"
 
 module top (
   input  clk,

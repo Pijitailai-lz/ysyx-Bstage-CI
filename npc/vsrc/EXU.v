@@ -1,4 +1,4 @@
-`include "InstBundle.v"
+`include "NPC_defines.v"
 
 module EXU (
   input [31:0] pc,          // 当前指令的地址

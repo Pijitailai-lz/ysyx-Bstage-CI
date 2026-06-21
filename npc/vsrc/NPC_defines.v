@@ -1,8 +1,12 @@
-`ifndef INST_BUNDLE_V
-`define INST_BUNDLE_V
+`ifndef NPC_DEFINES_V
+`define NPC_DEFINES_V
 
+//SimpleBus 访存延迟
+`define NPC_MEM_DELAY 3'd0
+
+//译码信号捆
 typedef struct packed {
-    //立即数
+    // 立即数
     logic [31:0] imm;
 
     // R-type
@@ -67,7 +71,7 @@ typedef struct packed {
     // System
     logic is_ebreak;
 
-    //Validity
+    // Validity
     logic illegal_inst;
 } inst_decode_bundle_t;
 
