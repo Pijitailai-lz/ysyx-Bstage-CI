@@ -102,7 +102,7 @@ module LSU (
   end
 
 `ifndef YOSYS
-  // ==================== SimpleBus 状态机 + 访存 ====================
+  // ==================== SimpleBus 协议 + 状态机 ====================
   localparam LSU_IDLE = 1'b0;
   localparam LSU_WAIT = 1'b1;
 
@@ -110,6 +110,10 @@ module LSU (
   reg        lsu_reqValid, lsu_respValid;
   reg        lsu_reqValid_reg;
   reg [2:0]  lsu_delay_cnt;
+
+  // 完整握手: DPI-C模式下永远 ready
+  wire lsu_reqReady  = 1'b1;   // 存储器能接收请求
+  wire lsu_respReady = 1'b1;   // CPU 能接收回复
 
   always @(posedge clk or posedge rst) begin
     if (rst) begin
@@ -120,17 +124,15 @@ module LSU (
       lsu_reqValid_reg  <= 1'b0;
       lsu_delay_cnt     <= 3'd0;
     end else begin
+      if (lsu_delay_cnt > 0)
+        lsu_delay_cnt <= lsu_delay_cnt - 1;
       if (lsu_state == LSU_IDLE) begin
-        if (mem_ren & inst_valid) begin
-          rdata             <= lsu_reqValid ? pmem_read_dpi(mem_addr) : 32'b0;
-          lsu_reqValid      <= 1'b0;
-          lsu_reqValid_reg  <= lsu_reqValid;
-          lsu_delay_cnt     <= `NPC_MEM_DELAY;
-          if (`NPC_MEM_DELAY == 3'd0)
-            lsu_respValid   <= lsu_reqValid;
-          lsu_state         <= LSU_WAIT;
-        end else if (mem_wen & lsu_reqValid & inst_valid) begin
-          pmem_write_dpi(mem_addr, mem_wdata, {4'b0, wmask});
+        if ((mem_ren | mem_wen) & inst_valid & lsu_reqReady) begin  // 需访存 & 存储器 ready
+          if (mem_ren) begin
+            rdata             <= lsu_reqValid ? pmem_read_dpi(mem_addr) : 32'b0;
+          end else begin
+            pmem_write_dpi(mem_addr, mem_wdata, {4'b0, wmask});
+          end
           lsu_reqValid      <= 1'b0;
           lsu_reqValid_reg  <= lsu_reqValid;
           lsu_delay_cnt     <= `NPC_MEM_DELAY;
@@ -138,14 +140,14 @@ module LSU (
             lsu_respValid   <= lsu_reqValid;
           lsu_state         <= LSU_WAIT;
         end else begin
-          lsu_state <= lsu_state;
+          lsu_state <= lsu_state;                                   // 无访存或 reqReady 无效
         end
       end
-      else if (lsu_state == LSU_WAIT)begin
-        if (lsu_delay_cnt > 0) lsu_delay_cnt <= lsu_delay_cnt - 1;
+
+      else if (lsu_state == LSU_WAIT) begin
         if (lsu_delay_cnt == 3'd0)
           lsu_respValid     <= lsu_reqValid_reg;
-        if (lsu_respValid) begin
+        if (lsu_respValid && lsu_respReady) begin                   // 响应有效 & CPU ready
           rdata             <= 32'b0;
           lsu_reqValid      <= 1'b1;
           lsu_respValid     <= 1'b0;
@@ -164,7 +166,6 @@ module LSU (
                     | (lsu_state == LSU_WAIT) & ~lsu_respValid;
 
 `else
-  // ==================== YOSYS 综合模式 ====================
   always @(*) begin
     rdata = dmem_rdata;
   end
