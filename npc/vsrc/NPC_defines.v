@@ -1,7 +1,7 @@
 `ifndef NPC_DEFINES_V
 `define NPC_DEFINES_V
 
-//SimpleBus 访存延迟
+//访存延迟
 `define NPC_MEM_DELAY 3'd0
 
 //译码信号捆
