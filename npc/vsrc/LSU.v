@@ -82,54 +82,83 @@ module LSU (
     end
   end
 
-  localparam LSU_IDLE = 1'b0, LSU_WAIT = 1'b1;
-  reg lsu_state, lsu_is_load;
-  reg arvalid_r, awvalid_r, wvalid_r;
+  localparam LSU_IDLE   = 2'd0;
+  localparam LSU_WAIT_R = 2'd1;
+  localparam LSU_WAIT_B = 2'd2;
+  localparam LSU_DONE   = 2'd3;
 
-  assign o_lsu_arvalid = arvalid_r & inst_valid & idu_bundle.is_load & ~was_wait;
-  assign o_lsu_awvalid = awvalid_r & inst_valid & idu_bundle.is_store & ~was_wait;
-  assign o_lsu_wvalid  = wvalid_r  & inst_valid & idu_bundle.is_store & ~was_wait;
+  reg [1:0] lsu_state;
+  reg aw_done, w_done;
+
+  wire is_load  = (lsu_state == LSU_IDLE) & inst_valid & idu_bundle.is_load;
+  wire is_store = (lsu_state == LSU_IDLE) & inst_valid & idu_bundle.is_store;
+
+  assign o_lsu_arvalid = is_load;
+  assign o_lsu_awvalid = is_store & !aw_done;
+  assign o_lsu_wvalid  = is_store & !w_done;
   assign o_lsu_araddr = mem_addr;
   assign o_lsu_awaddr = mem_addr;
   assign o_lsu_wdata = wdata;
   assign o_lsu_wstrb = wmask;
-  assign o_lsu_rready = 1'b1;
-  assign o_lsu_bready = 1'b1;
+  assign o_lsu_rready = (lsu_state == LSU_WAIT_R);
+  assign o_lsu_bready = (lsu_state == LSU_WAIT_B);
+
+  wire lsu_ar_fire = o_lsu_arvalid & i_lsu_arready;
+  wire lsu_aw_fire = o_lsu_awvalid & i_lsu_awready;
+  wire lsu_w_fire  = o_lsu_wvalid  & i_lsu_wready;
+  wire lsu_r_fire  = i_lsu_rvalid & o_lsu_rready;
+  wire lsu_b_fire  = i_lsu_bvalid & o_lsu_bready;
+  wire aw_done_next = aw_done | lsu_aw_fire;
+  wire w_done_next  = w_done  | lsu_w_fire;
+  wire store_done = aw_done_next & w_done_next;
 
   always @(posedge clk or posedge rst) begin
     if (rst) begin
-      lsu_state <= LSU_IDLE; 
-      lsu_is_load <= 1'b0;
-      arvalid_r <= 1'b1; 
-      awvalid_r <= 1'b1;
-      wvalid_r <= 1'b1;
+      lsu_state <= LSU_IDLE;
+      aw_done <= 1'b0;
+      w_done <= 1'b0;
     end else begin
-      if (lsu_state == LSU_IDLE) begin
-        if (inst_valid & ~was_wait & ((idu_bundle.is_load & arvalid_r & i_lsu_arready)
-        | (idu_bundle.is_store & awvalid_r & i_lsu_awready))) begin
-          lsu_is_load <= idu_bundle.is_load;
-          arvalid_r <= 1'b0; 
-          awvalid_r <= 1'b0;
-          wvalid_r <= 1'b0;
-          lsu_state <= LSU_WAIT;
+      case (lsu_state)
+        LSU_IDLE: begin
+          if (!is_store) begin
+            aw_done <= 1'b0;
+            w_done <= 1'b0;
+          end
+          if (is_load & lsu_ar_fire) begin
+            lsu_state <= LSU_WAIT_R;
+          end else if (is_store) begin
+            aw_done <= aw_done_next;
+            w_done <= w_done_next;
+            if (store_done) begin
+              aw_done <= 1'b0;
+              w_done <= 1'b0;
+              lsu_state <= LSU_WAIT_B;
+            end
+          end
         end
-      end else if (lsu_state == LSU_WAIT) begin
-        if (lsu_is_load ? (i_lsu_rvalid & o_lsu_rready) : (i_lsu_bvalid & o_lsu_bready)) begin
-          arvalid_r <= 1'b1; 
-          awvalid_r <= 1'b1; 
-          wvalid_r <= 1'b1;
+        LSU_WAIT_R: begin
+          if (lsu_r_fire) begin
+            lsu_state <= LSU_DONE;
+          end
+        end
+        LSU_WAIT_B: begin
+          if (lsu_b_fire) begin
+            lsu_state <= LSU_DONE;
+          end
+        end
+        LSU_DONE: begin
           lsu_state <= LSU_IDLE;
         end
-      end
+        default: begin
+          lsu_state <= LSU_IDLE;
+          aw_done <= 1'b0;
+          w_done <= 1'b0;
+        end
+      endcase
     end
   end
 
-  // 只在 lsu_state==IDLE 且 lsu_state 上一拍也是 IDLE（非刚从 WAIT 来）才触发
-  reg was_wait;
-  always @(posedge clk or posedge rst)
-    if (rst) was_wait <= 0;
-    else was_wait <= (lsu_state == LSU_WAIT);
-
-  assign lsu_stall = (lsu_state == LSU_IDLE) & (idu_bundle.is_load | idu_bundle.is_store) & inst_valid & ~was_wait
-                    | (lsu_state == LSU_WAIT);
+  assign lsu_stall = ((lsu_state == LSU_IDLE) & (idu_bundle.is_load | idu_bundle.is_store) & inst_valid)
+                    | (lsu_state == LSU_WAIT_R)
+                    | (lsu_state == LSU_WAIT_B);
 endmodule

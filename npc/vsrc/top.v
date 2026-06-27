@@ -45,6 +45,12 @@ module top (
   wire o_lsu_wvalid, i_lsu_wready;    wire [31:0] o_lsu_wdata;  wire [3:0] o_lsu_wstrb;
   wire i_lsu_bvalid, o_lsu_bready;    wire [1:0] i_lsu_bresp;
 
+  wire axi_arvalid, axi_arready;  wire [31:0] axi_araddr;
+  wire axi_rvalid, axi_rready;    wire [31:0] axi_rdata;   wire [1:0] axi_rresp;
+  wire axi_awvalid, axi_awready;  wire [31:0] axi_awaddr;
+  wire axi_wvalid, axi_wready;    wire [31:0] axi_wdata;   wire [3:0] axi_wstrb;
+  wire axi_bvalid, axi_bready;    wire [1:0] axi_bresp;
+
   Arbiter arbiter (
       .clk(clk), .rst(rst),
       .i_ifu_arvalid (o_ifu_arvalid), .o_ifu_arready (i_ifu_arready),
@@ -60,8 +66,38 @@ module top (
       .i_lsu_wvalid  (o_lsu_wvalid),  .o_lsu_wready  (i_lsu_wready),
       .i_lsu_wdata   (o_lsu_wdata),   .i_lsu_wstrb   (o_lsu_wstrb),
       .o_lsu_bvalid  (i_lsu_bvalid),  .i_lsu_bready  (o_lsu_bready),
-      .o_lsu_bresp   (i_lsu_bresp)
+      .o_lsu_bresp   (i_lsu_bresp),
+      .o_mem_arvalid (axi_arvalid),    .i_mem_arready (axi_arready),
+      .o_mem_araddr  (axi_araddr),
+      .i_mem_rvalid  (axi_rvalid),     .o_mem_rready  (axi_rready),
+      .i_mem_rdata   (axi_rdata),      .i_mem_rresp   (axi_rresp),
+      .o_mem_awvalid (axi_awvalid),    .i_mem_awready (axi_awready),
+      .o_mem_awaddr  (axi_awaddr),
+      .o_mem_wvalid  (axi_wvalid),     .i_mem_wready  (axi_wready),
+      .o_mem_wdata   (axi_wdata),      .o_mem_wstrb   (axi_wstrb),
+      .i_mem_bvalid  (axi_bvalid),     .o_mem_bready  (axi_bready),
+      .i_mem_bresp   (axi_bresp)
   );
+
+`ifdef YOSYS
+  OnChipMem #(.ADDR_WIDTH(8), .DATA_WIDTH(32)) mem (
+      .clk(clk), .rst(rst),
+      .i_arvalid(axi_arvalid), .o_arready(axi_arready), .i_araddr(axi_araddr),
+      .o_rvalid(axi_rvalid),   .i_rready(axi_rready),   .o_rdata(axi_rdata), .o_rresp(axi_rresp),
+      .i_awvalid(axi_awvalid), .o_awready(axi_awready), .i_awaddr(axi_awaddr),
+      .i_wvalid(axi_wvalid),   .o_wready(axi_wready),   .i_wdata(axi_wdata), .i_wstrb(axi_wstrb),
+      .o_bvalid(axi_bvalid),   .i_bready(axi_bready),   .o_bresp(axi_bresp)
+  );
+`else
+  Memory mem (
+      .clk(clk), .rst(rst),
+      .i_arvalid(axi_arvalid), .o_arready(axi_arready), .i_araddr(axi_araddr),
+      .o_rvalid(axi_rvalid),   .i_rready(axi_rready),   .o_rdata(axi_rdata), .o_rresp(axi_rresp),
+      .i_awvalid(axi_awvalid), .o_awready(axi_awready), .i_awaddr(axi_awaddr),
+      .i_wvalid(axi_wvalid),   .o_wready(axi_wready),   .i_wdata(axi_wdata), .i_wstrb(axi_wstrb),
+      .o_bvalid(axi_bvalid),   .i_bready(axi_bready),   .o_bresp(axi_bresp)
+  );
+`endif
 
   RegisterFile #(.ADDR_WIDTH(5), .DATA_WIDTH(32)) regfile_inst (
       .clk(clk),
