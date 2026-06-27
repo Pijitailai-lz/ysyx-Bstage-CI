@@ -10,7 +10,7 @@ MICROBENCH_DIR := /home/lz/ysyx-workbench/am-kernels/benchmarks/microbench
 TYPING_GAME_DIR := /home/lz/ysyx-workbench/am-kernels/kernels/typing-game
 RTT_DIR := /home/lz/ysyx-workbench/rt-thread-am/bsp/abstract-machine
 YOSYS_STA := $(abspath ../yosys-sta)
-SYN_VSRCS := $(filter-out %/npc_defines.v, $(VSRCS))
+SYN_VSRCS := $(filter-out %/Memory.v, $(VSRCS))
 default: $(BIN)
 
 # Kconfig
