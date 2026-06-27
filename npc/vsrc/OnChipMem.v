@@ -1,34 +1,34 @@
-// On-chip memory module for synthesis (YOSYS mode)
-// 256 x 32-bit = 1KB per instance
-module OnChipMem #(
-    parameter ADDR_WIDTH = 8,
-    parameter DATA_WIDTH = 32
-)(
-    input                       clk,
-    // Read port (combinational)
-    input  [ADDR_WIDTH-1:0]     raddr,
-    output reg [DATA_WIDTH-1:0] rdata,
-    // Write port (clocked, with byte mask)
-    input                       wen,
-    input  [ADDR_WIDTH-1:0]     waddr,
-    input  [DATA_WIDTH-1:0]     wdata,
-    input  [DATA_WIDTH/8-1:0]   wmask
+// AXI4-Lite 片上存储器 (256x32b)
+module OnChipMem #(parameter ADDR_WIDTH = 8, DATA_WIDTH = 32)(
+  input clk, input rst,
+  input i_arvalid, output o_arready, input [31:0] i_araddr,
+  output o_rvalid, input i_rready, output [DATA_WIDTH-1:0] o_rdata, output [1:0] o_rresp,
+  input i_awvalid, output o_awready, input [31:0] i_awaddr,
+  input i_wvalid, output o_wready, input [DATA_WIDTH-1:0] i_wdata, input [DATA_WIDTH/8-1:0] i_wstrb,
+  output o_bvalid, input i_bready, output [1:0] o_bresp
 );
+  reg [DATA_WIDTH-1:0] mem [0:(1<<ADDR_WIDTH)-1];
+  reg [DATA_WIDTH-1:0] rdata_r;
+  reg rvalid_r, bvalid_r;
+  integer i;
 
-    reg [DATA_WIDTH-1:0] mem [0:(1<<ADDR_WIDTH)-1];
+  wire [ADDR_WIDTH-1:0] raddr = i_araddr[ADDR_WIDTH+1:2];
+  wire [ADDR_WIDTH-1:0] waddr = i_awaddr[ADDR_WIDTH+1:2];
 
-    // Write with byte-level mask
-    integer i;
-    always @(posedge clk) begin
-        if (wen)
-            for (i = 0; i < DATA_WIDTH/8; i = i + 1)
-                if (wmask[i])
-                    mem[waddr][i*8 +: 8] <= wdata[i*8 +: 8];
+  assign o_arready = !rvalid_r;
+  assign o_rvalid = rvalid_r; assign o_rdata = rdata_r; assign o_rresp = 2'b0;
+  assign o_awready = !bvalid_r; assign o_wready = !bvalid_r;
+  assign o_bvalid = bvalid_r; assign o_bresp = 2'b0;
+
+  always @(posedge clk) begin
+    if (rst) begin rvalid_r<=0; rdata_r<=0; bvalid_r<=0; end
+    else begin
+      if (i_arvalid & o_arready) begin rdata_r <= mem[raddr]; rvalid_r <= 1; end
+      else if (rvalid_r & i_rready) rvalid_r <= 0;
+      if (i_awvalid & i_wvalid) begin
+        for (i=0; i<DATA_WIDTH/8; i=i+1) if (i_wstrb[i]) mem[waddr][i*8+:8] <= i_wdata[i*8+:8];
+        bvalid_r <= 1;
+      end else if (bvalid_r & i_bready) bvalid_r <= 0;
     end
-
-    // Combinational read
-    always @(*) begin
-        rdata = mem[raddr];
-    end
-
+  end
 endmodule

@@ -53,6 +53,7 @@ extern "C" void notify_ebreak(int ebreak_code, int pc) {
 extern "C" int pmem_read_dpi(int raddr) {
     uint32_t addr = (uint32_t)raddr;
     static uint64_t latch_uptime = 0;
+
     int rdata = 0;
 
     if (addr == KBD_ADDR) {
@@ -89,6 +90,7 @@ extern "C" int pmem_read_dpi(int raddr) {
 
 extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask) {
     uint32_t addr = (uint32_t)waddr;
+
 
     if (addr == VGACTL_ADDR + 4) {
         difftest_skip_ref();
@@ -175,7 +177,7 @@ void isa_reg_display() {
 }
 
 void notify_illegal_inst(Vtop* top) {
-    if(top->illegal_inst){
+    if(top->inst_valid && top->illegal_inst){
     printf("\033[1;31m[Runtime Error] Illegal instruction 0x%08x at PC = 0x%08x\033[0m\n", top->inst, top->pc);
     itrace(top);
     npc_state.state = NPC_ABORT;
