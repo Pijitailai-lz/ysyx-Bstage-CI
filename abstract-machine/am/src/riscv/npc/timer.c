@@ -1,4 +1,7 @@
 #include <am.h>
+
+#define NPC_CLINT_FREQ_HZ 3000000ull
+
 void __am_timer_init() {
 }//
 
@@ -14,7 +17,8 @@ void __am_timer_uptime(AM_TIMER_UPTIME_T *uptime) {//
     hi2 = inl(0x1000001c);
   } while (hi1 != hi2); 
 
-  uptime->us = ((uint64_t)hi1 << 32) | lo;
+  uint64_t mtime = ((uint64_t)hi1 << 32) | lo;
+  uptime->us = mtime * 1000000ull / NPC_CLINT_FREQ_HZ;
 }
 
 
