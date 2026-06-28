@@ -1,4 +1,4 @@
-// AXI4-Lite interconnect: two masters (IFU/LSU), two slaves (UART/MEM).
+// AXI4-Lite interconnect: two masters (IFU/LSU), three slaves (UART/CLINT/MEM).
 // It arbitrates the master and decodes the target slave in one FSM.
 module AXI_Interconnect (
   input  clk,
@@ -48,6 +48,24 @@ module AXI_Interconnect (
   output reg    o_uart_bready,
   input  [1:0]  i_uart_bresp,
 
+  output reg    o_clint_arvalid,
+  input         i_clint_arready,
+  output reg [31:0] o_clint_araddr,
+  input         i_clint_rvalid,
+  output reg    o_clint_rready,
+  input  [31:0] i_clint_rdata,
+  input  [1:0]  i_clint_rresp,
+  output reg    o_clint_awvalid,
+  input         i_clint_awready,
+  output reg [31:0] o_clint_awaddr,
+  output reg    o_clint_wvalid,
+  input         i_clint_wready,
+  output reg [31:0] o_clint_wdata,
+  output reg [3:0]  o_clint_wstrb,
+  input         i_clint_bvalid,
+  output reg    o_clint_bready,
+  input  [1:0]  i_clint_bresp,
+
   output reg    o_mem_arvalid,
   input         i_mem_arready,
   output reg [31:0] o_mem_araddr,
@@ -77,7 +95,8 @@ module AXI_Interconnect (
   localparam OWNER_LSU   = 1'b1;
   localparam TARGET_UART = 2'd0;
   localparam TARGET_MEM  = 2'd1;
-  localparam TARGET_ERR  = 2'd2;
+  localparam TARGET_CLINT = 2'd2;
+  localparam TARGET_ERR  = 2'd3;
   localparam RESP_DECERR = 2'b11;
 
   reg [2:0] state;
@@ -99,10 +118,15 @@ module AXI_Interconnect (
     begin
       is_mem_addr =
           (addr >= 32'h8000_0000) |
-          (addr == 32'h1000_0018) |
-          (addr == 32'h1000_001c) |
           (addr == 32'h1000_0100) |
           (addr == 32'h1000_0104);
+    end
+  endfunction
+
+  function is_clint_addr;
+    input [31:0] addr;
+    begin
+      is_clint_addr = (addr == 32'h1000_0018) | (addr == 32'h1000_001c);
     end
   endfunction
 
@@ -110,6 +134,7 @@ module AXI_Interconnect (
     input [31:0] addr;
     begin
       if (is_uart_addr(addr)) decode_target = TARGET_UART;
+      else if (is_clint_addr(addr)) decode_target = TARGET_CLINT;
       else if (is_mem_addr(addr)) decode_target = TARGET_MEM;
       else decode_target = TARGET_ERR;
     end
@@ -189,8 +214,10 @@ module AXI_Interconnect (
     o_ifu_arready = 1'b0;
     o_ifu_rvalid  = 1'b0;
     o_ifu_rdata   = (target == TARGET_UART) ? i_uart_rdata :
+                    (target == TARGET_CLINT) ? i_clint_rdata :
                     (target == TARGET_MEM)  ? i_mem_rdata : 32'b0;
     o_ifu_rresp   = (target == TARGET_UART) ? i_uart_rresp :
+                    (target == TARGET_CLINT) ? i_clint_rresp :
                     (target == TARGET_MEM)  ? i_mem_rresp : RESP_DECERR;
 
     o_lsu_arready = 1'b0;
@@ -201,6 +228,7 @@ module AXI_Interconnect (
     o_lsu_wready  = 1'b0;
     o_lsu_bvalid  = 1'b0;
     o_lsu_bresp   = (target == TARGET_UART) ? i_uart_bresp :
+                    (target == TARGET_CLINT) ? i_clint_bresp :
                     (target == TARGET_MEM)  ? i_mem_bresp : RESP_DECERR;
 
     o_uart_arvalid = 1'b0;
@@ -212,6 +240,16 @@ module AXI_Interconnect (
     o_uart_wdata   = i_lsu_wdata;
     o_uart_wstrb   = i_lsu_wstrb;
     o_uart_bready  = 1'b0;
+
+    o_clint_arvalid = 1'b0;
+    o_clint_araddr  = 32'b0;
+    o_clint_rready  = 1'b0;
+    o_clint_awvalid = 1'b0;
+    o_clint_awaddr  = i_lsu_awaddr;
+    o_clint_wvalid  = 1'b0;
+    o_clint_wdata   = i_lsu_wdata;
+    o_clint_wstrb   = i_lsu_wstrb;
+    o_clint_bready  = 1'b0;
 
     o_mem_arvalid = 1'b0;
     o_mem_araddr  = 32'b0;
@@ -228,18 +266,29 @@ module AXI_Interconnect (
         case (target)
           TARGET_UART: begin
             if (owner == OWNER_IFU) begin
-              o_uart_araddr  = i_ifu_araddr ;
+              o_uart_araddr  = i_ifu_araddr;
               o_ifu_arready  = i_uart_arready;
               o_uart_arvalid = i_ifu_arvalid;
             end else begin
-              o_uart_araddr =  i_lsu_araddr;
+              o_uart_araddr  = i_lsu_araddr;
               o_lsu_arready  = i_uart_arready;
               o_uart_arvalid = i_lsu_arvalid;
             end
           end
+          TARGET_CLINT: begin
+            if (owner == OWNER_IFU) begin
+              o_clint_araddr  = i_ifu_araddr;
+              o_ifu_arready   = i_clint_arready;
+              o_clint_arvalid = i_ifu_arvalid;
+            end else begin
+              o_clint_araddr  = i_lsu_araddr;
+              o_lsu_arready   = i_clint_arready;
+              o_clint_arvalid = i_lsu_arvalid;
+            end
+          end
           TARGET_MEM: begin
             if (owner == OWNER_IFU) begin
-              o_mem_araddr  = i_ifu_araddr ;
+              o_mem_araddr  = i_ifu_araddr;
               o_ifu_arready = i_mem_arready;
               o_mem_arvalid = i_ifu_arvalid;
             end else begin
@@ -270,6 +319,19 @@ module AXI_Interconnect (
               o_uart_rready = i_lsu_rready;
             end
           end
+          TARGET_CLINT: begin
+            o_ifu_rdata = i_clint_rdata;
+            o_lsu_rdata = i_clint_rdata;
+            o_ifu_rresp = i_clint_rresp;
+            o_lsu_rresp = i_clint_rresp;
+            if (owner == OWNER_IFU) begin
+              o_ifu_rvalid  = i_clint_rvalid;
+              o_clint_rready = i_ifu_rready;
+            end else begin
+              o_lsu_rvalid  = i_clint_rvalid;
+              o_clint_rready = i_lsu_rready;
+            end
+          end
           TARGET_MEM: begin
             o_ifu_rdata = i_mem_rdata;
             o_lsu_rdata = i_mem_rdata;
@@ -298,6 +360,12 @@ module AXI_Interconnect (
             o_uart_awvalid = !aw_done & i_lsu_awvalid;
             o_uart_wvalid  = !w_done & i_lsu_wvalid;
           end
+          TARGET_CLINT: begin
+            o_lsu_awready  = !aw_done & i_clint_awready;
+            o_lsu_wready   = !w_done & i_clint_wready;
+            o_clint_awvalid = !aw_done & i_lsu_awvalid;
+            o_clint_wvalid  = !w_done & i_lsu_wvalid;
+          end
           TARGET_MEM: begin
             o_lsu_awready = !aw_done & i_mem_awready;
             o_lsu_wready  = !w_done & i_mem_wready;
@@ -317,6 +385,11 @@ module AXI_Interconnect (
             o_lsu_bvalid  = i_uart_bvalid;
             o_lsu_bresp   = i_uart_bresp;
             o_uart_bready = i_lsu_bready;
+          end
+          TARGET_CLINT: begin
+            o_lsu_bvalid   = i_clint_bvalid;
+            o_lsu_bresp    = i_clint_bresp;
+            o_clint_bready = i_lsu_bready;
           end
           TARGET_MEM: begin
             o_lsu_bvalid = i_mem_bvalid;

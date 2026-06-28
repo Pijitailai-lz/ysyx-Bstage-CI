@@ -51,6 +51,12 @@ module top (
   wire uart_wvalid, uart_wready;    wire [31:0] uart_wdata;   wire [3:0] uart_wstrb;
   wire uart_bvalid, uart_bready;    wire [1:0] uart_bresp;
 
+  wire clint_arvalid, clint_arready;  wire [31:0] clint_araddr;
+  wire clint_rvalid, clint_rready;    wire [31:0] clint_rdata;   wire [1:0] clint_rresp;
+  wire clint_awvalid, clint_awready;  wire [31:0] clint_awaddr;
+  wire clint_wvalid, clint_wready;    wire [31:0] clint_wdata;   wire [3:0] clint_wstrb;
+  wire clint_bvalid, clint_bready;    wire [1:0] clint_bresp;
+
   wire mem_arvalid, mem_arready;  wire [31:0] mem_araddr;
   wire mem_rvalid, mem_rready;    wire [31:0] mem_rdata;   wire [1:0] mem_rresp;
   wire mem_awvalid, mem_awready;  wire [31:0] mem_awaddr;
@@ -80,6 +86,12 @@ module top (
       .o_uart_wvalid(uart_wvalid),   .i_uart_wready(uart_wready),   .o_uart_wdata(uart_wdata), .o_uart_wstrb(uart_wstrb),
       .i_uart_bvalid(uart_bvalid),   .o_uart_bready(uart_bready),   .i_uart_bresp(uart_bresp),
 
+      .o_clint_arvalid(clint_arvalid), .i_clint_arready(clint_arready), .o_clint_araddr(clint_araddr),
+      .i_clint_rvalid(clint_rvalid),   .o_clint_rready(clint_rready),   .i_clint_rdata(clint_rdata), .i_clint_rresp(clint_rresp),
+      .o_clint_awvalid(clint_awvalid), .i_clint_awready(clint_awready), .o_clint_awaddr(clint_awaddr),
+      .o_clint_wvalid(clint_wvalid),   .i_clint_wready(clint_wready),   .o_clint_wdata(clint_wdata), .o_clint_wstrb(clint_wstrb),
+      .i_clint_bvalid(clint_bvalid),   .o_clint_bready(clint_bready),   .i_clint_bresp(clint_bresp),
+
       .o_mem_arvalid(mem_arvalid), .i_mem_arready(mem_arready), .o_mem_araddr(mem_araddr),
       .i_mem_rvalid(mem_rvalid),   .o_mem_rready(mem_rready),   .i_mem_rdata(mem_rdata), .i_mem_rresp(mem_rresp),
       .o_mem_awvalid(mem_awvalid), .i_mem_awready(mem_awready), .o_mem_awaddr(mem_awaddr),
@@ -94,6 +106,15 @@ module top (
       .i_awvalid(uart_awvalid), .o_awready(uart_awready), .i_awaddr(uart_awaddr),
       .i_wvalid(uart_wvalid),   .o_wready(uart_wready),   .i_wdata(uart_wdata), .i_wstrb(uart_wstrb),
       .o_bvalid(uart_bvalid),   .i_bready(uart_bready),   .o_bresp(uart_bresp)
+  );
+
+  AXI_CLINT clint (
+      .clk(clk), .rst(rst),
+      .i_arvalid(clint_arvalid), .o_arready(clint_arready), .i_araddr(clint_araddr),
+      .o_rvalid(clint_rvalid),   .i_rready(clint_rready),   .o_rdata(clint_rdata), .o_rresp(clint_rresp),
+      .i_awvalid(clint_awvalid), .o_awready(clint_awready), .i_awaddr(clint_awaddr),
+      .i_wvalid(clint_wvalid),   .o_wready(clint_wready),   .i_wdata(clint_wdata), .i_wstrb(clint_wstrb),
+      .o_bvalid(clint_bvalid),   .i_bready(clint_bready),   .o_bresp(clint_bresp)
   );
 
   Memory #(.ADDR_WIDTH(8), .DATA_WIDTH(32)) mem (
