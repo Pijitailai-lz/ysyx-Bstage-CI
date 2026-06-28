@@ -45,13 +45,19 @@ module top (
   wire o_lsu_wvalid, i_lsu_wready;    wire [31:0] o_lsu_wdata;  wire [3:0] o_lsu_wstrb;
   wire i_lsu_bvalid, o_lsu_bready;    wire [1:0] i_lsu_bresp;
 
-  wire axi_arvalid, axi_arready;  wire [31:0] axi_araddr;
-  wire axi_rvalid, axi_rready;    wire [31:0] axi_rdata;   wire [1:0] axi_rresp;
-  wire axi_awvalid, axi_awready;  wire [31:0] axi_awaddr;
-  wire axi_wvalid, axi_wready;    wire [31:0] axi_wdata;   wire [3:0] axi_wstrb;
-  wire axi_bvalid, axi_bready;    wire [1:0] axi_bresp;
+  wire uart_arvalid, uart_arready;  wire [31:0] uart_araddr;
+  wire uart_rvalid, uart_rready;    wire [31:0] uart_rdata;   wire [1:0] uart_rresp;
+  wire uart_awvalid, uart_awready;  wire [31:0] uart_awaddr;
+  wire uart_wvalid, uart_wready;    wire [31:0] uart_wdata;   wire [3:0] uart_wstrb;
+  wire uart_bvalid, uart_bready;    wire [1:0] uart_bresp;
 
-  Arbiter arbiter (
+  wire mem_arvalid, mem_arready;  wire [31:0] mem_araddr;
+  wire mem_rvalid, mem_rready;    wire [31:0] mem_rdata;   wire [1:0] mem_rresp;
+  wire mem_awvalid, mem_awready;  wire [31:0] mem_awaddr;
+  wire mem_wvalid, mem_wready;    wire [31:0] mem_wdata_axi;   wire [3:0] mem_wstrb;
+  wire mem_bvalid, mem_bready;    wire [1:0] mem_bresp;
+
+  AXI_Interconnect axi_ic (
       .clk(clk), .rst(rst),
       .i_ifu_arvalid (o_ifu_arvalid), .o_ifu_arready (i_ifu_arready),
       .i_ifu_araddr  (o_ifu_araddr),
@@ -67,37 +73,37 @@ module top (
       .i_lsu_wdata   (o_lsu_wdata),   .i_lsu_wstrb   (o_lsu_wstrb),
       .o_lsu_bvalid  (i_lsu_bvalid),  .i_lsu_bready  (o_lsu_bready),
       .o_lsu_bresp   (i_lsu_bresp),
-      .o_mem_arvalid (axi_arvalid),    .i_mem_arready (axi_arready),
-      .o_mem_araddr  (axi_araddr),
-      .i_mem_rvalid  (axi_rvalid),     .o_mem_rready  (axi_rready),
-      .i_mem_rdata   (axi_rdata),      .i_mem_rresp   (axi_rresp),
-      .o_mem_awvalid (axi_awvalid),    .i_mem_awready (axi_awready),
-      .o_mem_awaddr  (axi_awaddr),
-      .o_mem_wvalid  (axi_wvalid),     .i_mem_wready  (axi_wready),
-      .o_mem_wdata   (axi_wdata),      .o_mem_wstrb   (axi_wstrb),
-      .i_mem_bvalid  (axi_bvalid),     .o_mem_bready  (axi_bready),
-      .i_mem_bresp   (axi_bresp)
+
+      .o_uart_arvalid(uart_arvalid), .i_uart_arready(uart_arready), .o_uart_araddr(uart_araddr),
+      .i_uart_rvalid(uart_rvalid),   .o_uart_rready(uart_rready),   .i_uart_rdata(uart_rdata), .i_uart_rresp(uart_rresp),
+      .o_uart_awvalid(uart_awvalid), .i_uart_awready(uart_awready), .o_uart_awaddr(uart_awaddr),
+      .o_uart_wvalid(uart_wvalid),   .i_uart_wready(uart_wready),   .o_uart_wdata(uart_wdata), .o_uart_wstrb(uart_wstrb),
+      .i_uart_bvalid(uart_bvalid),   .o_uart_bready(uart_bready),   .i_uart_bresp(uart_bresp),
+
+      .o_mem_arvalid(mem_arvalid), .i_mem_arready(mem_arready), .o_mem_araddr(mem_araddr),
+      .i_mem_rvalid(mem_rvalid),   .o_mem_rready(mem_rready),   .i_mem_rdata(mem_rdata), .i_mem_rresp(mem_rresp),
+      .o_mem_awvalid(mem_awvalid), .i_mem_awready(mem_awready), .o_mem_awaddr(mem_awaddr),
+      .o_mem_wvalid(mem_wvalid),   .i_mem_wready(mem_wready),   .o_mem_wdata(mem_wdata_axi), .o_mem_wstrb(mem_wstrb),
+      .i_mem_bvalid(mem_bvalid),   .o_mem_bready(mem_bready),   .i_mem_bresp(mem_bresp)
   );
 
-`ifdef YOSYS
-  OnChipMem #(.ADDR_WIDTH(8), .DATA_WIDTH(32)) mem (
+  AXI_UART uart (
       .clk(clk), .rst(rst),
-      .i_arvalid(axi_arvalid), .o_arready(axi_arready), .i_araddr(axi_araddr),
-      .o_rvalid(axi_rvalid),   .i_rready(axi_rready),   .o_rdata(axi_rdata), .o_rresp(axi_rresp),
-      .i_awvalid(axi_awvalid), .o_awready(axi_awready), .i_awaddr(axi_awaddr),
-      .i_wvalid(axi_wvalid),   .o_wready(axi_wready),   .i_wdata(axi_wdata), .i_wstrb(axi_wstrb),
-      .o_bvalid(axi_bvalid),   .i_bready(axi_bready),   .o_bresp(axi_bresp)
+      .i_arvalid(uart_arvalid), .o_arready(uart_arready), .i_araddr(uart_araddr),
+      .o_rvalid(uart_rvalid),   .i_rready(uart_rready),   .o_rdata(uart_rdata), .o_rresp(uart_rresp),
+      .i_awvalid(uart_awvalid), .o_awready(uart_awready), .i_awaddr(uart_awaddr),
+      .i_wvalid(uart_wvalid),   .o_wready(uart_wready),   .i_wdata(uart_wdata), .i_wstrb(uart_wstrb),
+      .o_bvalid(uart_bvalid),   .i_bready(uart_bready),   .o_bresp(uart_bresp)
   );
-`else
-  Memory mem (
+
+  Memory #(.ADDR_WIDTH(8), .DATA_WIDTH(32)) mem (
       .clk(clk), .rst(rst),
-      .i_arvalid(axi_arvalid), .o_arready(axi_arready), .i_araddr(axi_araddr),
-      .o_rvalid(axi_rvalid),   .i_rready(axi_rready),   .o_rdata(axi_rdata), .o_rresp(axi_rresp),
-      .i_awvalid(axi_awvalid), .o_awready(axi_awready), .i_awaddr(axi_awaddr),
-      .i_wvalid(axi_wvalid),   .o_wready(axi_wready),   .i_wdata(axi_wdata), .i_wstrb(axi_wstrb),
-      .o_bvalid(axi_bvalid),   .i_bready(axi_bready),   .o_bresp(axi_bresp)
+      .i_arvalid(mem_arvalid), .o_arready(mem_arready), .i_araddr(mem_araddr),
+      .o_rvalid(mem_rvalid),   .i_rready(mem_rready),   .o_rdata(mem_rdata), .o_rresp(mem_rresp),
+      .i_awvalid(mem_awvalid), .o_awready(mem_awready), .i_awaddr(mem_awaddr),
+      .i_wvalid(mem_wvalid),   .o_wready(mem_wready),   .i_wdata(mem_wdata_axi), .i_wstrb(mem_wstrb),
+      .o_bvalid(mem_bvalid),   .i_bready(mem_bready),   .o_bresp(mem_bresp)
   );
-`endif
 
   RegisterFile #(.ADDR_WIDTH(5), .DATA_WIDTH(32)) regfile_inst (
       .clk(clk),
