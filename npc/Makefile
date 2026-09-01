@@ -5,10 +5,11 @@ OBJ_DIR = $(BUILD_DIR)/obj_dir
 BIN = $(BUILD_DIR)/$(TOPNAME)
 VSRCS = $(shell find $(abspath ./vsrc) -name "*.v")
 CSRCS = $(shell find $(abspath ./csrc) -name "*.c" -o -name "*.cc" -o -name "*.cpp")
-COREMARK_DIR := /home/lz/ysyx-workbench/am-kernels/benchmarks/coremark
-MICROBENCH_DIR := /home/lz/ysyx-workbench/am-kernels/benchmarks/microbench
-TYPING_GAME_DIR := /home/lz/ysyx-workbench/am-kernels/kernels/typing-game
-RTT_DIR := /home/lz/ysyx-workbench/rt-thread-am/bsp/abstract-machine
+YSYX_HOME ?= $(abspath $(CURDIR)/..)
+COREMARK_DIR := $(YSYX_HOME)/am-kernels/benchmarks/coremark
+MICROBENCH_DIR := $(YSYX_HOME)/am-kernels/benchmarks/microbench
+TYPING_GAME_DIR := $(YSYX_HOME)/am-kernels/kernels/typing-game
+RTT_DIR := $(YSYX_HOME)/rt-thread-am/bsp/abstract-machine
 YOSYS_STA := $(abspath ../yosys-sta)
 SYN_VSRCS := $(VSRCS)
 default: $(BIN)
@@ -45,9 +46,7 @@ VERILATOR_CFLAGS += -CFLAGS "$(SDL2_CFLAGS)"
 # FST波形追踪 (Kconfig CONFIG_FST_WAVE)
 ifeq ($(CONFIG_FST_WAVE), y)
 VERILATOR_CFLAGS += --trace-fst
-VERILATOR_CFLAGS += -CFLAGS -I/home/lz/verilator/include/gtkwave
-VERILATOR_CFLAGS += -LDFLAGS "-llz4"
-MY_LDFLAGS += -llz4 -L/home/lz/oss-cad-suite/lib
+MY_LDFLAGS += -llz4
 endif
 
 # Yosys综合模式 (Kconfig CONFIG_YOSYS)

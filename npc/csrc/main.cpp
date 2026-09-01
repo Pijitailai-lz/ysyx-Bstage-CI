@@ -1,4 +1,5 @@
 #include "npc.h"
+#include <limits.h>
 
 Vtop* g_top = NULL;
 #ifdef CONFIG_FST_WAVE
@@ -62,7 +63,12 @@ int main(int argc, char** argv) {
 #ifdef CONFIG_FST_WAVE
     tfp = new VerilatedFstC();
     top->trace(tfp, 99);
-    tfp->open("/home/lz/ysyx-workbench/npc/build/wave.fst");
+    const char *npc_home = getenv("NPC_HOME");
+    assert(npc_home != NULL);
+    char wave_path[PATH_MAX];
+    int path_len = snprintf(wave_path, sizeof(wave_path), "%s/build/wave.fst", npc_home);
+    assert(path_len > 0 && path_len < (int)sizeof(wave_path));
+    tfp->open(wave_path);
 #endif
 
     npc_state.state = NPC_STOP;

@@ -9,6 +9,7 @@
 !Makefile
 !README.md
 !.gitignore
+!setup.sh
 **/.gitignore
 !init.sh
 /fceux-am
@@ -18,3 +19,4 @@
 rt-thread-am/
 /yosys-sta
 /ysyx-games
+/.tools/

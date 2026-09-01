@@ -1,8 +1,10 @@
 #include <dlfcn.h>
 #include <capstone/capstone.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <assert.h>
 #include <stdint.h>
+#include <limits.h>
 
 static size_t (*cs_disasm_dl)(csh handle, const uint8_t *code, size_t code_size, uint64_t address, size_t count, cs_insn **insn);
 static void (*cs_free_dl)(cs_insn *insn, size_t count);
@@ -11,7 +13,13 @@ static csh handle;
 
 void init_disasm() {
   void *dl_handle;
-  dl_handle = dlopen("/home/lz/ysyx-workbench/nemu/tools/capstone/repo/libcapstone.so.5", RTLD_LAZY);
+  const char *nemu_home = getenv("NEMU_HOME");
+  assert(nemu_home != NULL);
+  char libcapstone_path[PATH_MAX];
+  int path_len = snprintf(libcapstone_path, sizeof(libcapstone_path),
+      "%s/tools/capstone/repo/libcapstone.so.5", nemu_home);
+  assert(path_len > 0 && path_len < (int)sizeof(libcapstone_path));
+  dl_handle = dlopen(libcapstone_path, RTLD_LAZY);
   assert(dl_handle);
 
   cs_err (*cs_open_dl)(cs_arch arch, cs_mode mode, csh *handle) = (cs_err (*)(cs_arch, cs_mode, csh *))dlsym(dl_handle, "cs_open");

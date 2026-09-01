@@ -20,6 +20,7 @@
 #include "sdb.h"
 #include <memory/vaddr.h>
 #include <memory/paddr.h>
+#include <limits.h>
 
 static int is_batch_mode = false;
 
@@ -197,7 +198,19 @@ static int cmd_print_expr(char *args) {
 }
 
 static int cmd_ptest(char *args) {
-  FILE *fp = fopen("/home/lz/ysyx-workbench/nemu/tools/gen-expr/build/input", "r");
+  const char *nemu_home = getenv("NEMU_HOME");
+  if (nemu_home == NULL) {
+    printf("错误：请先通过 setup.sh 设置 NEMU_HOME\n");
+    return 0;
+  }
+  char input_path[PATH_MAX];
+  int path_len = snprintf(input_path, sizeof(input_path),
+      "%s/tools/gen-expr/build/input", nemu_home);
+  if (path_len < 0 || path_len >= (int)sizeof(input_path)) {
+    printf("错误：表达式测试文件路径过长\n");
+    return 0;
+  }
+  FILE *fp = fopen(input_path, "r");
   if (fp == NULL) {
     printf("错误：无法打开测试文件\n");
     return 0;
