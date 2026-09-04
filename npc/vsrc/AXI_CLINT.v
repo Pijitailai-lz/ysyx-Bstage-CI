@@ -6,6 +6,7 @@ module AXI_CLINT (
   input         i_arvalid,
   output        o_arready,
   input  [31:0] i_araddr,
+
   output        o_rvalid,
   input         i_rready,
   output [31:0] o_rdata,
@@ -14,10 +15,12 @@ module AXI_CLINT (
   input         i_awvalid,
   output        o_awready,
   input  [31:0] i_awaddr,
+
   input         i_wvalid,
   output        o_wready,
   input  [31:0] i_wdata,
   input  [3:0]  i_wstrb,
+
   output        o_bvalid,
   input         i_bready,
   output [1:0]  o_bresp
@@ -31,8 +34,10 @@ module AXI_CLINT (
   reg        rvalid_r;
   reg [31:0] rdata_r;
   reg [1:0]  rresp_r;
+
   reg        bvalid_r;
   reg [1:0]  bresp_r;
+
   reg        aw_done;
   reg        w_done;
 
@@ -41,15 +46,19 @@ module AXI_CLINT (
   wire write_ready = (aw_done | aw_fire) & (w_done | w_fire) & !bvalid_r;
 
   assign o_arready = !rvalid_r;
+
   assign o_rvalid  = rvalid_r;
   assign o_rdata   = rdata_r;
   assign o_rresp   = rresp_r;
+
   assign o_awready = !aw_done & !bvalid_r;
   assign o_wready  = !w_done & !bvalid_r;
+
   assign o_bvalid  = bvalid_r;
   assign o_bresp   = bresp_r;
 
   reg [63:0] mtime;
+
   always @(posedge clk or posedge rst) begin
     if (rst) begin
       mtime <= 64'b0;

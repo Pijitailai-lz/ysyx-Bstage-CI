@@ -41,10 +41,13 @@ module AXI_UART (
 
   wire aw_fire = i_awvalid & o_awready;
   wire w_fire  = i_wvalid  & o_wready;
+
   wire write_ready = (aw_done | aw_fire) & (w_done | w_fire) & !bvalid_r;
+
   wire [31:0] write_addr = aw_fire ? i_awaddr : awaddr_r;
   wire [31:0] write_data = w_fire ? i_wdata : wdata_r;
   wire [3:0]  write_strb = w_fire ? i_wstrb : wstrb_r;
+  
   wire uart_write = (write_addr == UART_ADDR) & |write_strb;
 
   assign o_arready = !rvalid_r;
