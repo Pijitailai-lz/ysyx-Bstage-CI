@@ -1,0 +1,10 @@
+top=top
+
+A (SW3,SW2,SW1,SW0)
+B (SW7,SW6,SW5,SW4)
+op (SW15,SW14,SW13)
+out (LD3,LD2,LD1,LD0)
+zero LD12
+overflow LD13
+carry LD14
+borrow LD15
