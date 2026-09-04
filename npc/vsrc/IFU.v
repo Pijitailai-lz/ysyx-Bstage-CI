@@ -4,9 +4,13 @@ module IFU (
   input clk, input rst,
   input [31:0] next_pc,
   input lsu_stall,
+  //AR
   output o_ifu_arvalid, input i_ifu_arready, output [31:0] o_ifu_araddr,
+  //R
   input i_ifu_rvalid, output o_ifu_rready, input [31:0] i_ifu_rdata, input [1:0] i_ifu_rresp,
+  //置零
   output o_ifu_awvalid, output o_ifu_wvalid, output o_ifu_bready,
+  
   output [31:0] inst, output [31:0] pc, output reg inst_valid
 );
 
