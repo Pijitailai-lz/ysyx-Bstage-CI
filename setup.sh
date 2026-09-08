@@ -87,8 +87,11 @@ _ysyx_missing_repos=()
 if [[ ! -x "${_ysyx_oss_current}/bin/verilator" ]] || [[ "${_ysyx_toolchain_ok}" != true ]]; then
   _ysyx_missing_repos+=(oss-cad-suite)
 fi
-[[ -d "${YSYX_HOME}/am-kernels/.git" ]] || _ysyx_missing_repos+=(am-kernels)
-[[ -d "${NVBOARD_HOME}/.git" ]] || _ysyx_missing_repos+=(nvboard)
+# am-kernels / nvboard 现已内联进主仓库(源码跟踪、无 .git)，改为校验目录存在
+[[ -d "${YSYX_HOME}/am-kernels/benchmarks" ]] || _ysyx_missing_repos+=(am-kernels)
+[[ -d "${NVBOARD_HOME}/src" ]] || _ysyx_missing_repos+=(nvboard)
+# ysyxSoC 设计源码随主仓库，但 rocket-chip / firtool 由 make dev-init 补齐
+[[ -d "${YSYX_HOME}/ysyxSoC/src" ]] || _ysyx_missing_repos+=(ysyxSoC)
 [[ -d "${YSYX_HOME}/yosys-sta/.git" ]] || _ysyx_missing_repos+=(yosys-sta)
 [[ -f "${NEMU_HOME}/tools/capstone/repo/libcapstone.so.5" ]] || _ysyx_missing_repos+=(capstone)
 if [[ ! -x "${YSYX_HOME}/yosys-sta/bin/iEDA" ]] ||
@@ -172,11 +175,10 @@ _ysyx_yosys_version="$(yosys -V | awk 'NR == 1 { print $2 }')"
 
 _ysyx_clone_latest_branch() {
   local repo_url="$1" branch="$2" destination="$3"
-  [[ -d "${destination}/.git" ]] && return 0
-  if [[ -e "${destination}" ]]; then
-    echo "Refusing to replace non-Git path: ${destination}" >&2
-    return 1
-  fi
+  # am-kernels / nvboard / yosys-sta 目录已存在即视为就绪：
+  # am-kernels、nvboard 现已内联进主仓库(无.git)，yosys-sta 若已 clone 则直接复用。
+  # 缺失时才 clone 补齐。
+  [[ -e "${destination}" ]] && return 0
   git clone --depth 1 --single-branch --branch "${branch}" \
     "${repo_url}" "${destination}" || return 1
 }
@@ -187,6 +189,9 @@ _ysyx_clone_latest_branch https://github.com/NJU-ProjectN/nvboard.git master \
   "${NVBOARD_HOME}" || return 1
 _ysyx_clone_latest_branch https://github.com/OSCPU/yosys-sta.git master \
   "${YSYX_HOME}/yosys-sta" || return 1
+# NPC 的 RTT 目标依赖 rt-thread-am
+_ysyx_clone_latest_branch https://github.com/NJU-ProjectN/rt-thread-am.git master \
+  "${YSYX_HOME}/rt-thread-am" || return 1
 
 if [[ ! -x "${YSYX_HOME}/yosys-sta/bin/iEDA" ]] &&
     [[ ! -e "${YSYX_HOME}/yosys-sta/pdk/icsprout55" ]]; then
@@ -232,6 +237,22 @@ fi
 
 if [[ ! -d "${YSYX_HOME}/rt-thread-am" ]]; then
   echo "Warning: rt-thread-am is not in the main repository; the NPC RTT target is unavailable." >&2
+fi
+
+# ysyxSoC 设计源码已随主仓库，但 rocket-chip / firtool 被 gitignore；
+# 缺失时自动执行 make dev-init 补齐(需联网)。
+if [[ -d "${YSYX_HOME}/ysyxSoC/src" ]] && [[ ! -d "${YSYX_HOME}/ysyxSoC/rocket-chip" ]]; then
+  echo "ysyxSoC 缺少 rocket-chip / firtool(已 gitignore)，正在执行 make dev-init 补齐 ..." >&2
+  if (cd "${YSYX_HOME}/ysyxSoC" && make dev-init); then
+    echo "ysyxSoC 依赖(rocket-chip + firtool)已就绪。" >&2
+  else
+    echo "警告: ysyxSoC dev-init 失败，请手动执行 (cd ${YSYX_HOME}/ysyxSoC && make dev-init) 排查。" >&2
+  fi
+fi
+
+# NEMU / NPC 首次需一次性配置目标架构(ISA)，仅提示
+if [[ ! -f "${NEMU_HOME}/.config" ]]; then
+  echo "提示: 首次使用 NEMU/NPC 请先配置架构: (cd ${NEMU_HOME} && make menuconfig) 与 (cd ${NPC_HOME} && make menuconfig)" >&2
 fi
 
 echo "YSYX environment ready (temporary for this shell)."
