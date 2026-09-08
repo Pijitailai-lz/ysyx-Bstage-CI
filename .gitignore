@@ -13,7 +13,6 @@
 **/.gitignore
 !init.sh
 /fceux-am
-/nvboard
 /riscv-arch-test-am
 rt-thread-am/
 /yosys-sta
