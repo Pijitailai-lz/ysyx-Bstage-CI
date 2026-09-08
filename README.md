@@ -4,7 +4,7 @@
 
 - `abstract-machine` / `am-kernels` / `nemu` / `npc` / `nvboard` — 阶段作业，源码已内联
 - `ysyxSoC` — SoC 设计源码（`src`/`perip`/`spec`/...）；`rocket-chip` 与 `firtool` 等大依赖被 `.gitignore`，由 `make dev-init` 补齐
-- `E4` — 自定义 EMU 实验
+- `E` — 自定义实验，含 `E4`(EMU 实验) 与 `E5`(nvboard 自定义板卡 nv1~nv8)
 
 ## 在新电脑上开始工作
 

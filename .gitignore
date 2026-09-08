@@ -6,7 +6,7 @@
 !/nanos-lite/*
 !/navy-apps/*
 !/npc/*
-!/E4/**
+!/E/**
 !Makefile
 !README.md
 !.gitignore
