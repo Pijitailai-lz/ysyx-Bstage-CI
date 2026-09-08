@@ -13,7 +13,6 @@
 **/.gitignore
 !init.sh
 /fceux-am
-/am-kernels
 /nvboard
 /riscv-arch-test-am
 rt-thread-am/
