@@ -1,4 +1,4 @@
-// AXI4-Lite interconnect: two masters (IFU/LSU), three slaves (UART/CLINT/MEM).
+// AXI4-Lite interconnect: two masters (IFU/LSU), two slaves (CLINT/MEM).
 // It arbitrates the master and decodes the target slave in one FSM.
 module AXI_Interconnect (
   input  clk,
@@ -30,63 +30,46 @@ module AXI_Interconnect (
   input  [3:0]  i_lsu_wstrb,
   output reg    o_lsu_bvalid,
   input         i_lsu_bready,
-  output reg [1:0]  o_lsu_bresp,
-  // ==================== UART 从机 ====================
-  // 互连根据地址译码结果，把 IFU/LSU 的请求转发到 UART。
-  output reg    o_uart_arvalid,
-  input         i_uart_arready,
-  output reg [31:0] o_uart_araddr,
-  input         i_uart_rvalid,
-  output reg    o_uart_rready,
-  input  [31:0] i_uart_rdata,
-  input  [1:0]  i_uart_rresp,
-  output reg    o_uart_awvalid,
-  input         i_uart_awready,
-  output reg [31:0] o_uart_awaddr,
-  output reg    o_uart_wvalid,
-  input         i_uart_wready,
-  output reg [31:0] o_uart_wdata,
-  output reg [3:0]  o_uart_wstrb,
-  input         i_uart_bvalid,
-  output reg    o_uart_bready,
-  input  [1:0]  i_uart_bresp,
-  // ==================== CLINT 从机 ====================
-  output reg    o_clint_arvalid,
-  input         i_clint_arready,
-  output reg [31:0] o_clint_araddr,
-  input         i_clint_rvalid,
-  output reg    o_clint_rready,
-  input  [31:0] i_clint_rdata,
-  input  [1:0]  i_clint_rresp,
-  output reg    o_clint_awvalid,
-  input         i_clint_awready,
-  output reg [31:0] o_clint_awaddr,
-  output reg    o_clint_wvalid,
-  input         i_clint_wready,
-  output reg [31:0] o_clint_wdata,
-  output reg [3:0]  o_clint_wstrb,
-  input         i_clint_bvalid,
-  output reg    o_clint_bready,
-  input  [1:0]  i_clint_bresp,
-  // ==================== Memory 从机 ====================
-  output reg    o_mem_arvalid,
-  input         i_mem_arready,
-  output reg [31:0] o_mem_araddr,
-  input         i_mem_rvalid,
-  output reg    o_mem_rready,
-  input  [31:0] i_mem_rdata,
-  input  [1:0]  i_mem_rresp,
-  output reg    o_mem_awvalid,
-  input         i_mem_awready,
-  output reg [31:0] o_mem_awaddr,
-  output reg    o_mem_wvalid,
-  input         i_mem_wready,
-  output reg [31:0] o_mem_wdata,
-  output reg [3:0]  o_mem_wstrb,
-  input         i_mem_bvalid,
-  output reg    o_mem_bready,
-  input  [1:0]  i_mem_bresp
+  output reg [1:0]  o_lsu_bresp
 );
+
+  // Local CLINT slave wires.
+  reg         o_clint_arvalid;
+  wire        i_clint_arready;
+  reg  [31:0] o_clint_araddr;
+  wire        i_clint_rvalid;
+  reg         o_clint_rready;
+  wire [31:0] i_clint_rdata;
+  wire [1:0]  i_clint_rresp;
+  reg         o_clint_awvalid;
+  wire        i_clint_awready;
+  reg  [31:0] o_clint_awaddr;
+  reg         o_clint_wvalid;
+  wire        i_clint_wready;
+  reg  [31:0] o_clint_wdata;
+  reg  [3:0]  o_clint_wstrb;
+  wire        i_clint_bvalid;
+  reg         o_clint_bready;
+  wire [1:0]  i_clint_bresp;
+
+  // Simulation memory and DPI-backed MMIO slave wires.
+  reg         o_mem_arvalid;
+  wire        i_mem_arready;
+  reg  [31:0] o_mem_araddr;
+  wire        i_mem_rvalid;
+  reg         o_mem_rready;
+  wire [31:0] i_mem_rdata;
+  wire [1:0]  i_mem_rresp;
+  reg         o_mem_awvalid;
+  wire        i_mem_awready;
+  reg  [31:0] o_mem_awaddr;
+  reg         o_mem_wvalid;
+  wire        i_mem_wready;
+  reg  [31:0] o_mem_wdata;
+  reg  [3:0]  o_mem_wstrb;
+  wire        i_mem_bvalid;
+  reg         o_mem_bready;
+  wire [1:0]  i_mem_bresp;
 
   // 互连一次只处理一笔事务：先仲裁并锁存 owner/target，
   // 再等待地址、数据和响应握手完成，最后回到空闲态。
@@ -100,10 +83,9 @@ module AXI_Interconnect (
   localparam OWNER_IFU   = 1'b0;
   localparam OWNER_LSU   = 1'b1;
   // target：当前地址译码出的目标从机。
-  localparam TARGET_UART = 2'd0;
-  localparam TARGET_MEM  = 2'd1;
-  localparam TARGET_CLINT = 2'd2;
-  localparam TARGET_ERR  = 2'd3;
+  localparam TARGET_MEM   = 2'd0;
+  localparam TARGET_CLINT = 2'd1;
+  localparam TARGET_ERR   = 2'd2;
   localparam RESP_DECERR = 2'b11;
 
   reg [2:0] state;
@@ -115,18 +97,12 @@ module AXI_Interconnect (
   reg       w_done;
 
   // 地址映射：这些判断只负责“这个地址属于哪个设备”。
-  function is_uart_addr;
-    input [31:0] addr;
-    begin
-      is_uart_addr = (addr == 32'h1000_0000);
-    end
-  endfunction
-
   function is_mem_addr;
     input [31:0] addr;
     begin
       is_mem_addr =
           (addr >= 32'h8000_0000) |     //ROM
+          (addr == 32'h1000_0000) |     //UART: handled by pmem_write_dpi
           (addr == 32'h1000_0100) |     //VGA
           (addr == 32'h1000_0104);
     end
@@ -139,12 +115,11 @@ module AXI_Interconnect (
     end
   endfunction
 
-  // 优先级从上到下：UART、CLINT、Memory，其他地址返回译码错误
+  // CLINT stays local; memory/DPI handles RAM and simulation MMIO.
   function [1:0] decode_target;
     input [31:0] addr;
     begin
-      if (is_uart_addr(addr)) decode_target = TARGET_UART;
-      else if (is_clint_addr(addr)) decode_target = TARGET_CLINT;
+      if (is_clint_addr(addr)) decode_target = TARGET_CLINT;
       else if (is_mem_addr(addr)) decode_target = TARGET_MEM;
       else decode_target = TARGET_ERR;
     end
@@ -236,11 +211,9 @@ module AXI_Interconnect (
     o_ifu_arready = 1'b0;
     o_ifu_rvalid  = 1'b0;
     // RDATA/RRESP 先按 target 选择；具体 RVALID/READY 在 S_READ_RESP 中选择 owner。
-    o_ifu_rdata   = (target == TARGET_UART) ? i_uart_rdata :
-                    (target == TARGET_CLINT) ? i_clint_rdata :
+    o_ifu_rdata   = (target == TARGET_CLINT) ? i_clint_rdata :
                     (target == TARGET_MEM)  ? i_mem_rdata : 32'b0;
-    o_ifu_rresp   = (target == TARGET_UART) ? i_uart_rresp :
-                    (target == TARGET_CLINT) ? i_clint_rresp :
+    o_ifu_rresp   = (target == TARGET_CLINT) ? i_clint_rresp :
                     (target == TARGET_MEM)  ? i_mem_rresp : RESP_DECERR;
 
     o_lsu_arready = 1'b0;
@@ -253,21 +226,8 @@ module AXI_Interconnect (
     o_lsu_wready  = 1'b0;
     o_lsu_bvalid  = 1'b0;
 
-    o_lsu_bresp   = (target == TARGET_UART) ? i_uart_bresp :
-                    (target == TARGET_CLINT) ? i_clint_bresp :
+    o_lsu_bresp   = (target == TARGET_CLINT) ? i_clint_bresp :
                     (target == TARGET_MEM)  ? i_mem_bresp : RESP_DECERR;
-
-    o_uart_arvalid = 1'b0;
-    o_uart_araddr  = 32'b0;
-    o_uart_rready  = 1'b0;
-    o_uart_awvalid = 1'b0;
-
-    //写地址、写数据来自 LSU；默认先保持数据线连接，VALID 决定本周期是否传输。
-    o_uart_awaddr  = i_lsu_awaddr;
-    o_uart_wvalid  = 1'b0;
-    o_uart_wdata   = i_lsu_wdata;
-    o_uart_wstrb   = i_lsu_wstrb;
-    o_uart_bready  = 1'b0;
 
     o_clint_arvalid = 1'b0;
     o_clint_araddr  = 32'b0;
@@ -293,17 +253,6 @@ module AXI_Interconnect (
       S_READ_ADDR: begin
         //读地址阶段：只把当前 owner 的 ARVALID/ARADDR 转发给 target 从机，并把该从机的 ARREADY 返回给当前 owner。
         case (target)
-          TARGET_UART: begin
-            if (owner == OWNER_IFU) begin
-              o_uart_araddr  = i_ifu_araddr;
-              o_ifu_arready  = i_uart_arready;
-              o_uart_arvalid = i_ifu_arvalid;
-            end else begin
-              o_uart_araddr  = i_lsu_araddr;
-              o_lsu_arready  = i_uart_arready;
-              o_uart_arvalid = i_lsu_arvalid;
-            end
-          end
           TARGET_CLINT: begin
             if (owner == OWNER_IFU) begin
               o_clint_araddr  = i_ifu_araddr;
@@ -336,19 +285,6 @@ module AXI_Interconnect (
       S_READ_RESP: begin
         // 读响应阶段：只把 target 的 RVALID/RDATA/RRESP 转发给当前 owner，再把 owner 的 RREADY 返回给 target。
         case (target)
-          TARGET_UART: begin
-            if (owner == OWNER_IFU) begin
-              o_ifu_rdata  = i_uart_rdata;
-              o_ifu_rresp  = i_uart_rresp;
-              o_ifu_rvalid  = i_uart_rvalid;
-              o_uart_rready = i_ifu_rready;
-            end else begin
-              o_lsu_rdata  = i_uart_rdata;
-              o_lsu_rresp  = i_uart_rresp;
-              o_lsu_rvalid  = i_uart_rvalid;
-              o_uart_rready = i_lsu_rready;
-            end
-          end
           TARGET_CLINT: begin
             if (owner == OWNER_IFU) begin
               o_ifu_rdata = i_clint_rdata;
@@ -385,12 +321,6 @@ module AXI_Interconnect (
       S_WRITE_REQ: begin
         // 写请求阶段：只服务LSU，并分别路由AW与W两个独立通道。
         case (target)
-          TARGET_UART: begin
-            o_lsu_awready = !aw_done & i_uart_awready;
-            o_lsu_wready  = !w_done & i_uart_wready;
-            o_uart_awvalid = !aw_done & i_lsu_awvalid;
-            o_uart_wvalid  = !w_done & i_lsu_wvalid;
-          end
           TARGET_CLINT: begin
             o_lsu_awready  = !aw_done & i_clint_awready;
             o_lsu_wready   = !w_done & i_clint_wready;
@@ -413,11 +343,6 @@ module AXI_Interconnect (
       S_WRITE_RESP: begin
         // 写响应阶段：只把 target 的 BVALID/BRESP 转发给 LSU。
         case (target)
-          TARGET_UART: begin
-            o_lsu_bvalid  = i_uart_bvalid;
-            o_lsu_bresp   = i_uart_bresp;
-            o_uart_bready = i_lsu_bready;
-          end
           TARGET_CLINT: begin
             o_lsu_bvalid   = i_clint_bvalid;
             o_lsu_bresp    = i_clint_bresp;
@@ -438,5 +363,49 @@ module AXI_Interconnect (
       end
     endcase
   end
+
+  AXI_CLINT clint (
+    .clk(clk),
+    .rst(rst),
+    .i_arvalid(o_clint_arvalid),
+    .o_arready(i_clint_arready),
+    .i_araddr(o_clint_araddr),
+    .o_rvalid(i_clint_rvalid),
+    .i_rready(o_clint_rready),
+    .o_rdata(i_clint_rdata),
+    .o_rresp(i_clint_rresp),
+    .i_awvalid(o_clint_awvalid),
+    .o_awready(i_clint_awready),
+    .i_awaddr(o_clint_awaddr),
+    .i_wvalid(o_clint_wvalid),
+    .o_wready(i_clint_wready),
+    .i_wdata(o_clint_wdata),
+    .i_wstrb(o_clint_wstrb),
+    .o_bvalid(i_clint_bvalid),
+    .i_bready(o_clint_bready),
+    .o_bresp(i_clint_bresp)
+  );
+
+  Memory #(.ADDR_WIDTH(8), .DATA_WIDTH(32)) mem (
+    .clk(clk),
+    .rst(rst),
+    .i_arvalid(o_mem_arvalid),
+    .o_arready(i_mem_arready),
+    .i_araddr(o_mem_araddr),
+    .o_rvalid(i_mem_rvalid),
+    .i_rready(o_mem_rready),
+    .o_rdata(i_mem_rdata),
+    .o_rresp(i_mem_rresp),
+    .i_awvalid(o_mem_awvalid),
+    .o_awready(i_mem_awready),
+    .i_awaddr(o_mem_awaddr),
+    .i_wvalid(o_mem_wvalid),
+    .o_wready(i_mem_wready),
+    .i_wdata(o_mem_wdata),
+    .i_wstrb(o_mem_wstrb),
+    .o_bvalid(i_mem_bvalid),
+    .i_bready(o_mem_bready),
+    .o_bresp(i_mem_bresp)
+  );
 
 endmodule
