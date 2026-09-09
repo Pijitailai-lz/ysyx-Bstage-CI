@@ -6,16 +6,8 @@ module LSU (
   input inst_valid,
   input [31:0] alu_result,
   input [31:0] rs2_data,
-  // AXI AR：读地址通道。LSU 发出地址，互连返回 ready。
-  output o_lsu_arvalid, input i_lsu_arready, output [31:0] o_lsu_araddr,
-  // AXI R：读数据/响应通道。从机返回数据，LSU 返回 ready。
-  input i_lsu_rvalid, output o_lsu_rready, input [31:0] i_lsu_rdata, input [1:0] i_lsu_rresp,
-  // AXI AW：写地址通道。LSU 发出待写地址，互连返回 ready。
-  output o_lsu_awvalid, input i_lsu_awready, output [31:0] o_lsu_awaddr,
-  // AXI W：写数据通道。WSTRB 指示 32 位数据中哪些字节有效。
-  output o_lsu_wvalid, input i_lsu_wready, output [31:0] o_lsu_wdata, output [3:0] o_lsu_wstrb,
-  // AXI B：写响应通道。从机返回写结果，LSU 返回 ready。
-  input i_lsu_bvalid, output o_lsu_bready, input [1:0] i_lsu_bresp,
+  output axi_m2s_bundle_t axi_m2s,
+  input  axi_s2m_bundle_t axi_s2m,
 
   output [31:0] mem_addr, output [31:0] mem_wdata,
   output mem_ren, output mem_wen, output [3:0] mem_wmask,
@@ -41,30 +33,30 @@ module LSU (
     if (idu_bundle.is_load) begin
       if (idu_bundle.is_lbu) begin
         case (addr[1:0])
-          2'b00: load_data = {24'b0, i_lsu_rdata[7:0]};
-          2'b01: load_data = {24'b0, i_lsu_rdata[15:8]};
-          2'b10: load_data = {24'b0, i_lsu_rdata[23:16]};
-          2'b11: load_data = {24'b0, i_lsu_rdata[31:24]};
+          2'b00: load_data = {24'b0, axi_s2m.rdata[7:0]};
+          2'b01: load_data = {24'b0, axi_s2m.rdata[15:8]};
+          2'b10: load_data = {24'b0, axi_s2m.rdata[23:16]};
+          2'b11: load_data = {24'b0, axi_s2m.rdata[31:24]};
         endcase
-      end else if (idu_bundle.is_lw) load_data = i_lsu_rdata;
+      end else if (idu_bundle.is_lw) load_data = axi_s2m.rdata;
       else if (idu_bundle.is_lh) begin
         case (addr[1:0])
-          2'b00: load_data = {{16{i_lsu_rdata[15]}}, i_lsu_rdata[15:0]};
-          2'b10: load_data = {{16{i_lsu_rdata[31]}}, i_lsu_rdata[31:16]};
+          2'b00: load_data = {{16{axi_s2m.rdata[15]}}, axi_s2m.rdata[15:0]};
+          2'b10: load_data = {{16{axi_s2m.rdata[31]}}, axi_s2m.rdata[31:16]};
           default: load_data = 32'b0;
         endcase
       end else if (idu_bundle.is_lhu) begin
         case (addr[1:0])
-          2'b00: load_data = {{16{1'b0}}, i_lsu_rdata[15:0]};
-          2'b10: load_data = {{16{1'b0}}, i_lsu_rdata[31:16]};
+          2'b00: load_data = {{16{1'b0}}, axi_s2m.rdata[15:0]};
+          2'b10: load_data = {{16{1'b0}}, axi_s2m.rdata[31:16]};
           default: load_data = 32'b0;
         endcase
       end else if (idu_bundle.is_lb) begin
         case (addr[1:0])
-          2'b00: load_data = {{24{i_lsu_rdata[7]}}, i_lsu_rdata[7:0]};
-          2'b01: load_data = {{24{i_lsu_rdata[15]}}, i_lsu_rdata[15:8]};
-          2'b10: load_data = {{24{i_lsu_rdata[23]}}, i_lsu_rdata[23:16]};
-          2'b11: load_data = {{24{i_lsu_rdata[31]}}, i_lsu_rdata[31:24]};
+          2'b00: load_data = {{24{axi_s2m.rdata[7]}}, axi_s2m.rdata[7:0]};
+          2'b01: load_data = {{24{axi_s2m.rdata[15]}}, axi_s2m.rdata[15:8]};
+          2'b10: load_data = {{24{axi_s2m.rdata[23]}}, axi_s2m.rdata[23:16]};
+          2'b11: load_data = {{24{axi_s2m.rdata[31]}}, axi_s2m.rdata[31:24]};
         endcase
       end
     end
@@ -107,25 +99,32 @@ module LSU (
   wire is_load  = (lsu_state == LSU_IDLE) & inst_valid & idu_bundle.is_load;
   wire is_store = (lsu_state == LSU_IDLE) & inst_valid & idu_bundle.is_store;
 
-  // 发起读：只有空闲且当前指令是 load 时才拉高 ARVALID。
-  assign o_lsu_arvalid = is_load;
-  // 发起写：AW/W 可以先后独立握手，完成的通道不再重复发送。
-  assign o_lsu_awvalid = is_store & !aw_done;
-  assign o_lsu_wvalid  = is_store & !w_done;
-  assign o_lsu_araddr = mem_addr;
-  assign o_lsu_awaddr = mem_addr;
-  assign o_lsu_wdata = wdata;
-  assign o_lsu_wstrb = wmask;
-  // 只有在对应等待状态才接收从机返回的 R/B 响应。
-  assign o_lsu_rready = (lsu_state == LSU_WAIT_R);
-  assign o_lsu_bready = (lsu_state == LSU_WAIT_B);
+  // LSU 使用完整的五个 AXI 通道。当前只发起单拍、32 位宽事务，ID 固定为 0。
+  always @(*) begin
+    axi_m2s = '0;
+    axi_m2s.arvalid = is_load;
+    axi_m2s.araddr  = mem_addr;
+    axi_m2s.arsize  = 3'b010;
+    axi_m2s.arburst = 2'b01;
+    axi_m2s.rready  = (lsu_state == LSU_WAIT_R);
+
+    axi_m2s.awvalid = is_store & !aw_done;
+    axi_m2s.awaddr  = mem_addr;
+    axi_m2s.awsize  = 3'b010;
+    axi_m2s.awburst = 2'b01;
+    axi_m2s.wvalid  = is_store & !w_done;
+    axi_m2s.wdata   = wdata;
+    axi_m2s.wstrb   = wmask;
+    axi_m2s.wlast   = 1'b1;
+    axi_m2s.bready  = (lsu_state == LSU_WAIT_B);
+  end
 
   // AXI 通道握手事件：VALID 与 READY 同时为 1 的那个时钟沿完成传输。
-  wire lsu_ar_fire = o_lsu_arvalid & i_lsu_arready;
-  wire lsu_aw_fire = o_lsu_awvalid & i_lsu_awready;
-  wire lsu_w_fire  = o_lsu_wvalid  & i_lsu_wready;
-  wire lsu_r_fire  = i_lsu_rvalid & o_lsu_rready;
-  wire lsu_b_fire  = i_lsu_bvalid & o_lsu_bready;
+  wire lsu_ar_fire = axi_m2s.arvalid & axi_s2m.arready;
+  wire lsu_aw_fire = axi_m2s.awvalid & axi_s2m.awready;
+  wire lsu_w_fire  = axi_m2s.wvalid  & axi_s2m.wready;
+  wire lsu_r_fire  = axi_s2m.rvalid & axi_m2s.rready;
+  wire lsu_b_fire  = axi_s2m.bvalid & axi_m2s.bready;
   wire aw_done_next = aw_done | lsu_aw_fire;
   wire w_done_next  = w_done  | lsu_w_fire;
   // 写地址和写数据都握手后，才可以进入等待写响应状态。

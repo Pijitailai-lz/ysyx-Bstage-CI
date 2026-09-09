@@ -1,27 +1,12 @@
-// AXI4-Lite UART transmit register.
+`include "NPC_defines.v"
+
+// AXI4 UART transmit register. Only single-beat transactions are implemented.
 // A write to 0x1000_0000 prints the low byte in simulation.
 module AXI_UART (
   input  clk,
   input  rst,
-
-  input         i_arvalid,
-  output        o_arready,
-  input  [31:0] i_araddr,
-  output        o_rvalid,
-  input         i_rready,
-  output [31:0] o_rdata,
-  output [1:0]  o_rresp,
-
-  input         i_awvalid,
-  output        o_awready,
-  input  [31:0] i_awaddr,
-  input         i_wvalid,
-  output        o_wready,
-  input  [31:0] i_wdata,
-  input  [3:0]  i_wstrb,
-  output        o_bvalid,
-  input         i_bready,
-  output [1:0]  o_bresp
+  input  axi_m2s_bundle_t axi_m2s,
+  output axi_s2m_bundle_t axi_s2m
 );
 
   localparam RESP_OKAY   = 2'b00;
@@ -39,25 +24,29 @@ module AXI_UART (
   reg        aw_done;
   reg        w_done;
 
-  wire aw_fire = i_awvalid & o_awready;
-  wire w_fire  = i_wvalid  & o_wready;
+  wire aw_fire = axi_m2s.awvalid & axi_s2m.awready;
+  wire w_fire  = axi_m2s.wvalid  & axi_s2m.wready;
 
   wire write_ready = (aw_done | aw_fire) & (w_done | w_fire) & !bvalid_r;
 
-  wire [31:0] write_addr = aw_fire ? i_awaddr : awaddr_r;
-  wire [31:0] write_data = w_fire ? i_wdata : wdata_r;
-  wire [3:0]  write_strb = w_fire ? i_wstrb : wstrb_r;
+  wire [31:0] write_addr = aw_fire ? axi_m2s.awaddr : awaddr_r;
+  wire [31:0] write_data = w_fire ? axi_m2s.wdata : wdata_r;
+  wire [3:0]  write_strb = w_fire ? axi_m2s.wstrb : wstrb_r;
   
   wire uart_write = (write_addr == UART_ADDR) & |write_strb;
 
-  assign o_arready = !rvalid_r;
-  assign o_rvalid  = rvalid_r;
-  assign o_rdata   = rdata_r;
-  assign o_rresp   = rresp_r;
-  assign o_awready = !aw_done & !bvalid_r;
-  assign o_wready  = !w_done & !bvalid_r;
-  assign o_bvalid  = bvalid_r;
-  assign o_bresp   = bresp_r;
+  always @(*) begin
+    axi_s2m = '0;
+    axi_s2m.arready = !rvalid_r;
+    axi_s2m.rvalid  = rvalid_r;
+    axi_s2m.rdata   = rdata_r;
+    axi_s2m.rresp   = rresp_r;
+    axi_s2m.rlast   = 1'b1;
+    axi_s2m.awready = !aw_done & !bvalid_r;
+    axi_s2m.wready  = !w_done & !bvalid_r;
+    axi_s2m.bvalid  = bvalid_r;
+    axi_s2m.bresp   = bresp_r;
+  end
 
   always @(posedge clk or posedge rst) begin
     if (rst) begin
@@ -72,21 +61,21 @@ module AXI_UART (
       aw_done <= 1'b0;
       w_done <= 1'b0;
     end else begin
-      if (i_arvalid & o_arready) begin
+      if (axi_m2s.arvalid & axi_s2m.arready) begin
         rdata_r <= 32'b0;
-        rresp_r <= (i_araddr == UART_ADDR) ? RESP_OKAY : RESP_SLVERR;
+        rresp_r <= (axi_m2s.araddr == UART_ADDR) ? RESP_OKAY : RESP_SLVERR;
         rvalid_r <= 1'b1;
-      end else if (rvalid_r & i_rready) begin
+      end else if (rvalid_r & axi_m2s.rready) begin
         rvalid_r <= 1'b0;
       end
 
       if (aw_fire) begin
-        awaddr_r <= i_awaddr;
+        awaddr_r <= axi_m2s.awaddr;
         aw_done <= 1'b1;
       end
       if (w_fire) begin
-        wdata_r <= i_wdata;
-        wstrb_r <= i_wstrb;
+        wdata_r <= axi_m2s.wdata;
+        wstrb_r <= axi_m2s.wstrb;
         w_done <= 1'b1;
       end
       if (write_ready) begin
@@ -102,7 +91,7 @@ module AXI_UART (
         bvalid_r <= 1'b1;
         aw_done <= 1'b0;
         w_done <= 1'b0;
-      end else if (bvalid_r & i_bready) begin
+      end else if (bvalid_r & axi_m2s.bready) begin
         bvalid_r <= 1'b0;
       end
     end

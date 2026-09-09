@@ -1,75 +1,20 @@
-// AXI4-Lite interconnect: two masters (IFU/LSU), two slaves (CLINT/MEM).
+`include "NPC_defines.v"
+
+// AXI4 interconnect: two masters (IFU/LSU), two slaves (CLINT/MEM).
 // It arbitrates the master and decodes the target slave in one FSM.
 module AXI_Interconnect (
   input  clk,
   input  rst,
-  // ==================== IFU 主机：只使用 AXI 读通道 ====================
-  // IFU 发出取指地址，互连把对应从机返回的 R 通道响应送回 IFU。
-  input         i_ifu_arvalid,
-  output reg    o_ifu_arready,
-  input  [31:0] i_ifu_araddr,
-  output reg    o_ifu_rvalid,
-  input         i_ifu_rready,
-  output reg [31:0] o_ifu_rdata,
-  output reg [1:0]  o_ifu_rresp,
-  // ==================== LSU 主机：使用读写通道 ====================
-  // LSU 既可以发起 load 读请求，也可以发起 store 写请求。
-  input         i_lsu_arvalid,
-  output reg    o_lsu_arready,
-  input  [31:0] i_lsu_araddr,
-  output reg    o_lsu_rvalid,
-  input         i_lsu_rready,
-  output reg [31:0] o_lsu_rdata,
-  output reg [1:0]  o_lsu_rresp,
-  input         i_lsu_awvalid,
-  output reg    o_lsu_awready,
-  input  [31:0] i_lsu_awaddr,
-  input         i_lsu_wvalid,
-  output reg    o_lsu_wready,
-  input  [31:0] i_lsu_wdata,
-  input  [3:0]  i_lsu_wstrb,
-  output reg    o_lsu_bvalid,
-  input         i_lsu_bready,
-  output reg [1:0]  o_lsu_bresp
+  input  axi_m2s_bundle_t ifu_m2s,
+  output axi_s2m_bundle_t ifu_s2m,
+  input  axi_m2s_bundle_t lsu_m2s,
+  output axi_s2m_bundle_t lsu_s2m
 );
 
-  // Local CLINT slave wires.
-  reg         o_clint_arvalid;
-  wire        i_clint_arready;
-  reg  [31:0] o_clint_araddr;
-  wire        i_clint_rvalid;
-  reg         o_clint_rready;
-  wire [31:0] i_clint_rdata;
-  wire [1:0]  i_clint_rresp;
-  reg         o_clint_awvalid;
-  wire        i_clint_awready;
-  reg  [31:0] o_clint_awaddr;
-  reg         o_clint_wvalid;
-  wire        i_clint_wready;
-  reg  [31:0] o_clint_wdata;
-  reg  [3:0]  o_clint_wstrb;
-  wire        i_clint_bvalid;
-  reg         o_clint_bready;
-  wire [1:0]  i_clint_bresp;
-
-  // Simulation memory and DPI-backed MMIO slave wires.
-  reg         o_mem_arvalid;
-  wire        i_mem_arready;
-  reg  [31:0] o_mem_araddr;
-  wire        i_mem_rvalid;
-  reg         o_mem_rready;
-  wire [31:0] i_mem_rdata;
-  wire [1:0]  i_mem_rresp;
-  reg         o_mem_awvalid;
-  wire        i_mem_awready;
-  reg  [31:0] o_mem_awaddr;
-  reg         o_mem_wvalid;
-  wire        i_mem_wready;
-  reg  [31:0] o_mem_wdata;
-  reg  [3:0]  o_mem_wstrb;
-  wire        i_mem_bvalid;
-  reg         o_mem_bready;
-  wire [1:0]  i_mem_bresp;
+  axi_m2s_bundle_t clint_m2s;
+  axi_s2m_bundle_t clint_s2m;
+  axi_m2s_bundle_t mem_m2s;
+  axi_s2m_bundle_t mem_s2m;
 
   // 互连一次只处理一笔事务：先仲裁并锁存 owner/target，
   // 再等待地址、数据和响应握手完成，最后回到空闲态。
@@ -126,11 +71,11 @@ module AXI_Interconnect (
   endfunction
 
   //LSU请求
-  wire lsu_req = i_lsu_arvalid |     //load
-                (i_lsu_awvalid & i_lsu_wvalid);   //store
+  wire lsu_req = lsu_m2s.arvalid |     //load
+                (lsu_m2s.awvalid & lsu_m2s.wvalid);   //store
 
   //仲裁策略：没有IFU请求时选LSU；两者同时请求时按last_grant轮转
-  wire grant_lsu = lsu_req & (!i_ifu_arvalid | (last_grant == OWNER_IFU));
+  wire grant_lsu = lsu_req & (!ifu_m2s.arvalid | (last_grant == OWNER_IFU));
 
   always @(posedge clk or posedge rst) begin
     if (rst) begin
@@ -145,34 +90,34 @@ module AXI_Interconnect (
         S_IDLE: begin
           aw_done <= 1'b0;
           w_done <= 1'b0;
-          if (i_ifu_arvalid | lsu_req) begin
+          if (ifu_m2s.arvalid | lsu_req) begin
             // 先决定主机，再根据该主机的地址锁存目标从机
             owner <= grant_lsu ? OWNER_LSU : OWNER_IFU;
             if (grant_lsu) begin
-              if (i_lsu_arvalid) begin
-                target <= decode_target(i_lsu_araddr);
+              if (lsu_m2s.arvalid) begin
+                target <= decode_target(lsu_m2s.araddr);
                 state <= S_READ_ADDR;
               end else begin
-                target <= decode_target(i_lsu_awaddr);
+                target <= decode_target(lsu_m2s.awaddr);
                 state <= S_WRITE_REQ;
               end
             end else begin
-              target <= decode_target(i_ifu_araddr);
+              target <= decode_target(ifu_m2s.araddr);
               state <= S_READ_ADDR;
             end
           end
         end
         S_READ_ADDR: begin
           // 地址通道握手完成后，保持 owner/target 不变并等待 R 响应。
-          if (((owner == OWNER_IFU) ? i_ifu_arvalid : i_lsu_arvalid) &
-              ((owner == OWNER_IFU) ? o_ifu_arready : o_lsu_arready)) begin
+          if (((owner == OWNER_IFU) ? ifu_m2s.arvalid : lsu_m2s.arvalid) &
+              ((owner == OWNER_IFU) ? ifu_s2m.arready : lsu_s2m.arready)) begin
             state <= S_READ_RESP;
           end
         end
         S_READ_RESP: begin
           // 只接收当前 owner 对应的 RREADY，防止响应送到错误主机。
-          if (((owner == OWNER_IFU) ? o_ifu_rvalid : o_lsu_rvalid) &
-              ((owner == OWNER_IFU) ? i_ifu_rready : i_lsu_rready)) begin
+          if (((owner == OWNER_IFU) ? ifu_s2m.rvalid : lsu_s2m.rvalid) &
+              ((owner == OWNER_IFU) ? ifu_m2s.rready : lsu_m2s.rready)) begin
             last_grant <= owner;
             state <= S_IDLE;
           end
@@ -180,16 +125,16 @@ module AXI_Interconnect (
         S_WRITE_REQ: begin
           // AW 和 W 是两个独立通道，可能在不同周期完成握手，
           // 因此分别记录 aw_done 和 w_done。
-          aw_done <= aw_done | (o_lsu_awready & i_lsu_awvalid);
-          w_done <= w_done | (o_lsu_wready & i_lsu_wvalid);
-          if ((aw_done | (o_lsu_awready & i_lsu_awvalid)) &
-              (w_done | (o_lsu_wready & i_lsu_wvalid))) begin
+          aw_done <= aw_done | (lsu_s2m.awready & lsu_m2s.awvalid);
+          w_done <= w_done | (lsu_s2m.wready & lsu_m2s.wvalid);
+          if ((aw_done | (lsu_s2m.awready & lsu_m2s.awvalid)) &
+              (w_done | (lsu_s2m.wready & lsu_m2s.wvalid))) begin
             state <= S_WRITE_RESP;
           end
         end
         S_WRITE_RESP: begin
           // 写地址和写数据都完成后，只等待目标从机返回 B 响应。
-          if (o_lsu_bvalid & i_lsu_bready) begin
+          if (lsu_s2m.bvalid & lsu_m2s.bready) begin
             last_grant <= OWNER_LSU;
             state <= S_IDLE;
           end
@@ -208,46 +153,33 @@ module AXI_Interconnect (
   // 组合路由逻辑：先把所有输出置为安全默认值，
   // 再由当前状态和 target/owner 打开唯一一条有效路径。
   always @(*) begin
-    o_ifu_arready = 1'b0;
-    o_ifu_rvalid  = 1'b0;
-    // RDATA/RRESP 先按 target 选择；具体 RVALID/READY 在 S_READ_RESP 中选择 owner。
-    o_ifu_rdata   = (target == TARGET_CLINT) ? i_clint_rdata :
-                    (target == TARGET_MEM)  ? i_mem_rdata : 32'b0;
-    o_ifu_rresp   = (target == TARGET_CLINT) ? i_clint_rresp :
-                    (target == TARGET_MEM)  ? i_mem_rresp : RESP_DECERR;
+    ifu_s2m   = '0;
+    lsu_s2m   = '0;
+    clint_m2s = '0;
+    mem_m2s   = '0;
 
-    o_lsu_arready = 1'b0;
-    o_lsu_rvalid  = 1'b0;
-    // IFU 和 LSU 的读数据默认共用同一个译码结果，只有被选中的主机会看到 RVALID。
-    o_lsu_rdata   = o_ifu_rdata;
-    o_lsu_rresp   = o_ifu_rresp;
+    // 未命中任何从机时返回 DECERR。
+    ifu_s2m.rresp = RESP_DECERR;
+    lsu_s2m.rresp = RESP_DECERR;
+    lsu_s2m.bresp = RESP_DECERR;
 
-    o_lsu_awready = 1'b0;
-    o_lsu_wready  = 1'b0;
-    o_lsu_bvalid  = 1'b0;
-
-    o_lsu_bresp   = (target == TARGET_CLINT) ? i_clint_bresp :
-                    (target == TARGET_MEM)  ? i_mem_bresp : RESP_DECERR;
-
-    o_clint_arvalid = 1'b0;
-    o_clint_araddr  = 32'b0;
-    o_clint_rready  = 1'b0;
-    o_clint_awvalid = 1'b0;
-    o_clint_awaddr  = i_lsu_awaddr;
-    o_clint_wvalid  = 1'b0;
-    o_clint_wdata   = i_lsu_wdata;
-    o_clint_wstrb   = i_lsu_wstrb;
-    o_clint_bready  = 1'b0;
-
-    o_mem_arvalid = 1'b0;
-    o_mem_araddr  = 32'b0;
-    o_mem_rready  = 1'b0;
-    o_mem_awvalid = 1'b0;
-    o_mem_awaddr  = i_lsu_awaddr;
-    o_mem_wvalid  = 1'b0;
-    o_mem_wdata   = i_lsu_wdata;
-    o_mem_wstrb   = i_lsu_wstrb;
-    o_mem_bready  = 1'b0;
+    // 写请求只可能来自 LSU，先准备好完整载荷，再由状态机控制 VALID。
+    clint_m2s.awaddr  = lsu_m2s.awaddr;
+    clint_m2s.awid    = lsu_m2s.awid;
+    clint_m2s.awlen   = lsu_m2s.awlen;
+    clint_m2s.awsize  = lsu_m2s.awsize;
+    clint_m2s.awburst = lsu_m2s.awburst;
+    clint_m2s.wdata   = lsu_m2s.wdata;
+    clint_m2s.wstrb   = lsu_m2s.wstrb;
+    clint_m2s.wlast   = lsu_m2s.wlast;
+    mem_m2s.awaddr    = lsu_m2s.awaddr;
+    mem_m2s.awid      = lsu_m2s.awid;
+    mem_m2s.awlen     = lsu_m2s.awlen;
+    mem_m2s.awsize    = lsu_m2s.awsize;
+    mem_m2s.awburst   = lsu_m2s.awburst;
+    mem_m2s.wdata     = lsu_m2s.wdata;
+    mem_m2s.wstrb     = lsu_m2s.wstrb;
+    mem_m2s.wlast     = lsu_m2s.wlast;
 
     case (state)
       S_READ_ADDR: begin
@@ -255,29 +187,45 @@ module AXI_Interconnect (
         case (target)
           TARGET_CLINT: begin
             if (owner == OWNER_IFU) begin
-              o_clint_araddr  = i_ifu_araddr;
-              o_ifu_arready   = i_clint_arready;
-              o_clint_arvalid = i_ifu_arvalid;
+              clint_m2s.arvalid = ifu_m2s.arvalid;
+              clint_m2s.araddr  = ifu_m2s.araddr;
+              clint_m2s.arid    = ifu_m2s.arid;
+              clint_m2s.arlen   = ifu_m2s.arlen;
+              clint_m2s.arsize  = ifu_m2s.arsize;
+              clint_m2s.arburst = ifu_m2s.arburst;
+              ifu_s2m.arready   = clint_s2m.arready;
             end else begin
-              o_clint_araddr  = i_lsu_araddr;
-              o_lsu_arready   = i_clint_arready;
-              o_clint_arvalid = i_lsu_arvalid;
+              clint_m2s.arvalid = lsu_m2s.arvalid;
+              clint_m2s.araddr  = lsu_m2s.araddr;
+              clint_m2s.arid    = lsu_m2s.arid;
+              clint_m2s.arlen   = lsu_m2s.arlen;
+              clint_m2s.arsize  = lsu_m2s.arsize;
+              clint_m2s.arburst = lsu_m2s.arburst;
+              lsu_s2m.arready   = clint_s2m.arready;
             end
           end
           TARGET_MEM: begin
             if (owner == OWNER_IFU) begin
-              o_mem_araddr  = i_ifu_araddr;
-              o_ifu_arready = i_mem_arready;
-              o_mem_arvalid = i_ifu_arvalid;
+              mem_m2s.arvalid = ifu_m2s.arvalid;
+              mem_m2s.araddr  = ifu_m2s.araddr;
+              mem_m2s.arid    = ifu_m2s.arid;
+              mem_m2s.arlen   = ifu_m2s.arlen;
+              mem_m2s.arsize  = ifu_m2s.arsize;
+              mem_m2s.arburst = ifu_m2s.arburst;
+              ifu_s2m.arready = mem_s2m.arready;
             end else begin
-              o_mem_araddr  = i_lsu_araddr;
-              o_lsu_arready = i_mem_arready;
-              o_mem_arvalid = i_lsu_arvalid;
+              mem_m2s.arvalid = lsu_m2s.arvalid;
+              mem_m2s.araddr  = lsu_m2s.araddr;
+              mem_m2s.arid    = lsu_m2s.arid;
+              mem_m2s.arlen   = lsu_m2s.arlen;
+              mem_m2s.arsize  = lsu_m2s.arsize;
+              mem_m2s.arburst = lsu_m2s.arburst;
+              lsu_s2m.arready = mem_s2m.arready;
             end
           end
           default: begin
-            if (owner == OWNER_IFU) o_ifu_arready = 1'b1;
-            else o_lsu_arready = 1'b1;
+            if (owner == OWNER_IFU) ifu_s2m.arready = 1'b1;
+            else lsu_s2m.arready = 1'b1;
           end
         endcase
       end
@@ -287,33 +235,46 @@ module AXI_Interconnect (
         case (target)
           TARGET_CLINT: begin
             if (owner == OWNER_IFU) begin
-              o_ifu_rdata = i_clint_rdata;
-              o_ifu_rresp = i_clint_rresp;              
-              o_ifu_rvalid  = i_clint_rvalid;
-              o_clint_rready = i_ifu_rready;
+              ifu_s2m.rdata  = clint_s2m.rdata;
+              ifu_s2m.rresp  = clint_s2m.rresp;
+              ifu_s2m.rvalid = clint_s2m.rvalid;
+              ifu_s2m.rlast  = clint_s2m.rlast;
+              ifu_s2m.rid    = clint_s2m.rid;
+              clint_m2s.rready = ifu_m2s.rready;
             end else begin
-              o_lsu_rdata = i_clint_rdata;
-              o_lsu_rresp = i_clint_rresp;
-              o_lsu_rvalid  = i_clint_rvalid;
-              o_clint_rready = i_lsu_rready;
+              lsu_s2m.rdata  = clint_s2m.rdata;
+              lsu_s2m.rresp  = clint_s2m.rresp;
+              lsu_s2m.rvalid = clint_s2m.rvalid;
+              lsu_s2m.rlast  = clint_s2m.rlast;
+              lsu_s2m.rid    = clint_s2m.rid;
+              clint_m2s.rready = lsu_m2s.rready;
             end
           end
           TARGET_MEM: begin
             if (owner == OWNER_IFU) begin
-              o_ifu_rdata = i_mem_rdata;
-              o_ifu_rresp = i_mem_rresp;
-              o_ifu_rvalid = i_mem_rvalid;
-              o_mem_rready = i_ifu_rready;
+              ifu_s2m.rdata  = mem_s2m.rdata;
+              ifu_s2m.rresp  = mem_s2m.rresp;
+              ifu_s2m.rvalid = mem_s2m.rvalid;
+              ifu_s2m.rlast  = mem_s2m.rlast;
+              ifu_s2m.rid    = mem_s2m.rid;
+              mem_m2s.rready = ifu_m2s.rready;
             end else begin
-              o_lsu_rdata = i_mem_rdata;
-              o_lsu_rresp = i_mem_rresp;
-              o_lsu_rvalid = i_mem_rvalid;
-              o_mem_rready = i_lsu_rready;
+              lsu_s2m.rdata  = mem_s2m.rdata;
+              lsu_s2m.rresp  = mem_s2m.rresp;
+              lsu_s2m.rvalid = mem_s2m.rvalid;
+              lsu_s2m.rlast  = mem_s2m.rlast;
+              lsu_s2m.rid    = mem_s2m.rid;
+              mem_m2s.rready = lsu_m2s.rready;
             end
           end
           default: begin
-            if (owner == OWNER_IFU) o_ifu_rvalid = 1'b1;
-            else o_lsu_rvalid = 1'b1;
+            if (owner == OWNER_IFU) begin
+              ifu_s2m.rvalid = 1'b1;
+              ifu_s2m.rlast  = 1'b1;
+            end else begin
+              lsu_s2m.rvalid = 1'b1;
+              lsu_s2m.rlast  = 1'b1;
+            end
           end
         endcase
       end
@@ -322,20 +283,20 @@ module AXI_Interconnect (
         // 写请求阶段：只服务LSU，并分别路由AW与W两个独立通道。
         case (target)
           TARGET_CLINT: begin
-            o_lsu_awready  = !aw_done & i_clint_awready;
-            o_lsu_wready   = !w_done & i_clint_wready;
-            o_clint_awvalid = !aw_done & i_lsu_awvalid;
-            o_clint_wvalid  = !w_done & i_lsu_wvalid;
+            lsu_s2m.awready   = !aw_done & clint_s2m.awready;
+            lsu_s2m.wready    = !w_done & clint_s2m.wready;
+            clint_m2s.awvalid = !aw_done & lsu_m2s.awvalid;
+            clint_m2s.wvalid  = !w_done & lsu_m2s.wvalid;
           end
           TARGET_MEM: begin
-            o_lsu_awready = !aw_done & i_mem_awready;
-            o_lsu_wready  = !w_done & i_mem_wready;
-            o_mem_awvalid = !aw_done & i_lsu_awvalid;
-            o_mem_wvalid  = !w_done & i_lsu_wvalid;
+            lsu_s2m.awready = !aw_done & mem_s2m.awready;
+            lsu_s2m.wready  = !w_done & mem_s2m.wready;
+            mem_m2s.awvalid = !aw_done & lsu_m2s.awvalid;
+            mem_m2s.wvalid  = !w_done & lsu_m2s.wvalid;
           end
           default: begin
-            o_lsu_awready = !aw_done;
-            o_lsu_wready  = !w_done;
+            lsu_s2m.awready = !aw_done;
+            lsu_s2m.wready  = !w_done;
           end
         endcase
       end
@@ -344,17 +305,19 @@ module AXI_Interconnect (
         // 写响应阶段：只把 target 的 BVALID/BRESP 转发给 LSU。
         case (target)
           TARGET_CLINT: begin
-            o_lsu_bvalid   = i_clint_bvalid;
-            o_lsu_bresp    = i_clint_bresp;
-            o_clint_bready = i_lsu_bready;
+            lsu_s2m.bvalid  = clint_s2m.bvalid;
+            lsu_s2m.bresp   = clint_s2m.bresp;
+            lsu_s2m.bid     = clint_s2m.bid;
+            clint_m2s.bready = lsu_m2s.bready;
           end
           TARGET_MEM: begin
-            o_lsu_bvalid = i_mem_bvalid;
-            o_lsu_bresp  = i_mem_bresp;
-            o_mem_bready = i_lsu_bready;
+            lsu_s2m.bvalid = mem_s2m.bvalid;
+            lsu_s2m.bresp  = mem_s2m.bresp;
+            lsu_s2m.bid    = mem_s2m.bid;
+            mem_m2s.bready = lsu_m2s.bready;
           end
           default: begin
-            o_lsu_bvalid = 1'b1;
+            lsu_s2m.bvalid = 1'b1;
           end
         endcase
       end
@@ -367,45 +330,15 @@ module AXI_Interconnect (
   AXI_CLINT clint (
     .clk(clk),
     .rst(rst),
-    .i_arvalid(o_clint_arvalid),
-    .o_arready(i_clint_arready),
-    .i_araddr(o_clint_araddr),
-    .o_rvalid(i_clint_rvalid),
-    .i_rready(o_clint_rready),
-    .o_rdata(i_clint_rdata),
-    .o_rresp(i_clint_rresp),
-    .i_awvalid(o_clint_awvalid),
-    .o_awready(i_clint_awready),
-    .i_awaddr(o_clint_awaddr),
-    .i_wvalid(o_clint_wvalid),
-    .o_wready(i_clint_wready),
-    .i_wdata(o_clint_wdata),
-    .i_wstrb(o_clint_wstrb),
-    .o_bvalid(i_clint_bvalid),
-    .i_bready(o_clint_bready),
-    .o_bresp(i_clint_bresp)
+    .axi_m2s(clint_m2s),
+    .axi_s2m(clint_s2m)
   );
 
   Memory #(.ADDR_WIDTH(8), .DATA_WIDTH(32)) mem (
     .clk(clk),
     .rst(rst),
-    .i_arvalid(o_mem_arvalid),
-    .o_arready(i_mem_arready),
-    .i_araddr(o_mem_araddr),
-    .o_rvalid(i_mem_rvalid),
-    .i_rready(o_mem_rready),
-    .o_rdata(i_mem_rdata),
-    .o_rresp(i_mem_rresp),
-    .i_awvalid(o_mem_awvalid),
-    .o_awready(i_mem_awready),
-    .i_awaddr(o_mem_awaddr),
-    .i_wvalid(o_mem_wvalid),
-    .o_wready(i_mem_wready),
-    .i_wdata(o_mem_wdata),
-    .i_wstrb(o_mem_wstrb),
-    .o_bvalid(i_mem_bvalid),
-    .i_bready(o_mem_bready),
-    .o_bresp(i_mem_bresp)
+    .axi_m2s(mem_m2s),
+    .axi_s2m(mem_s2m)
   );
 
 endmodule

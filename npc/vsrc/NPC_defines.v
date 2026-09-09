@@ -4,6 +4,60 @@
 //访存延迟
 `define NPC_MEM_DELAY 3'd0
 
+// AXI 主机到从机的信号捆。当前 NPC 只发起单拍事务，
+// 但这里保留完整 AXI4 顶层接口需要的 ID/LEN/SIZE/BURST/LAST 信号。
+typedef struct packed {
+    // 写地址通道
+    logic        awvalid;
+    logic [31:0] awaddr;
+    logic  [3:0] awid;
+    logic  [7:0] awlen;
+    logic  [2:0] awsize;
+    logic  [1:0] awburst;
+
+    // 写数据通道
+    logic        wvalid;
+    logic [31:0] wdata;
+    logic  [3:0] wstrb;
+    logic        wlast;
+
+    // 写响应通道
+    logic        bready;
+
+    // 读地址通道
+    logic        arvalid;
+    logic [31:0] araddr;
+    logic  [3:0] arid;
+    logic  [7:0] arlen;
+    logic  [2:0] arsize;
+    logic  [1:0] arburst;
+
+    // 读数据通道
+    logic        rready;
+} axi_m2s_bundle_t;
+
+// AXI 从机到主机的信号捆。
+typedef struct packed {
+    // 写地址、写数据通道
+    logic        awready;
+    logic        wready;
+
+    // 写响应通道
+    logic        bvalid;
+    logic  [1:0] bresp;
+    logic  [3:0] bid;
+
+    // 读地址通道
+    logic        arready;
+
+    // 读数据通道
+    logic        rvalid;
+    logic  [1:0] rresp;
+    logic [31:0] rdata;
+    logic        rlast;
+    logic  [3:0] rid;
+} axi_s2m_bundle_t;
+
 //译码信号捆
 typedef struct packed {
     // 立即数

@@ -4,12 +4,8 @@ module IFU (
   input clk, input rst,
   input [31:0] next_pc,
   input lsu_stall,
-  //AR
-  output o_ifu_arvalid, input i_ifu_arready, output [31:0] o_ifu_araddr,
-  //R
-  input i_ifu_rvalid, output o_ifu_rready, input [31:0] i_ifu_rdata, input [1:0] i_ifu_rresp,
-  //置零
-  output o_ifu_awvalid, output o_ifu_wvalid, output o_ifu_bready,
+  output axi_m2s_bundle_t axi_m2s,
+  input  axi_s2m_bundle_t axi_s2m,
   
   output [31:0] inst, output [31:0] pc, output reg inst_valid
 );
@@ -22,12 +18,15 @@ module IFU (
   reg [31:0] latch_data;     // 锁存的指令
 
   assign pc = pc_r;
-  assign o_ifu_araddr = pc_r;
-  assign o_ifu_arvalid = arvalid_r;
-  assign o_ifu_rready = (state == WAIT) & !inst_valid;
-  assign o_ifu_awvalid = 1'b0;
-  assign o_ifu_wvalid = 1'b0;
-  assign o_ifu_bready = 1'b0;
+  // IFU 只使用 AR/R，其余主机输出字段统一置零。
+  always @(*) begin
+    axi_m2s = '0;
+    axi_m2s.arvalid = arvalid_r;
+    axi_m2s.araddr  = pc_r;
+    axi_m2s.arsize  = 3'b010; // 4 bytes
+    axi_m2s.arburst = 2'b01;  // INCR，单拍时不会发生地址递增
+    axi_m2s.rready  = (state == WAIT) & !inst_valid;
+  end
 
   assign inst = latch_data;
 
@@ -40,13 +39,13 @@ module IFU (
       latch_data <= 32'b0;
     end else begin
       if (state == IDLE) begin
-        if (arvalid_r & i_ifu_arready) begin
+        if (arvalid_r & axi_s2m.arready) begin
           arvalid_r <= 1'b0;
           state <= WAIT;
         end
       end else begin
-        if (i_ifu_rvalid & o_ifu_rready) begin
-          latch_data <= i_ifu_rdata;
+        if (axi_s2m.rvalid & axi_m2s.rready) begin
+          latch_data <= axi_s2m.rdata;
           inst_valid <= 1'b1;
         end
         if (inst_valid & !lsu_stall) begin

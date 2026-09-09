@@ -1,29 +1,11 @@
-// AXI4-Lite CLINT timer. Only mtime is implemented for now.
+`include "NPC_defines.v"
+
+// AXI4 CLINT timer. Only mtime and single-beat transactions are implemented.
 module AXI_CLINT (
   input  clk,
   input  rst,
-
-  input         i_arvalid,
-  output        o_arready,
-  input  [31:0] i_araddr,
-
-  output        o_rvalid,
-  input         i_rready,
-  output [31:0] o_rdata,
-  output [1:0]  o_rresp,
-
-  input         i_awvalid,
-  output        o_awready,
-  input  [31:0] i_awaddr,
-
-  input         i_wvalid,
-  output        o_wready,
-  input  [31:0] i_wdata,
-  input  [3:0]  i_wstrb,
-
-  output        o_bvalid,
-  input         i_bready,
-  output [1:0]  o_bresp
+  input  axi_m2s_bundle_t axi_m2s,
+  output axi_s2m_bundle_t axi_s2m
 );
 
   localparam RESP_OKAY       = 2'b00;
@@ -41,21 +23,22 @@ module AXI_CLINT (
   reg        aw_done;
   reg        w_done;
 
-  wire aw_fire = i_awvalid & o_awready;
-  wire w_fire  = i_wvalid  & o_wready;
+  wire aw_fire = axi_m2s.awvalid & axi_s2m.awready;
+  wire w_fire  = axi_m2s.wvalid  & axi_s2m.wready;
   wire write_ready = (aw_done | aw_fire) & (w_done | w_fire) & !bvalid_r;
 
-  assign o_arready = !rvalid_r;
-
-  assign o_rvalid  = rvalid_r;
-  assign o_rdata   = rdata_r;
-  assign o_rresp   = rresp_r;
-
-  assign o_awready = !aw_done & !bvalid_r;
-  assign o_wready  = !w_done & !bvalid_r;
-
-  assign o_bvalid  = bvalid_r;
-  assign o_bresp   = bresp_r;
+  always @(*) begin
+    axi_s2m = '0;
+    axi_s2m.arready = !rvalid_r;
+    axi_s2m.rvalid  = rvalid_r;
+    axi_s2m.rdata   = rdata_r;
+    axi_s2m.rresp   = rresp_r;
+    axi_s2m.rlast   = 1'b1;
+    axi_s2m.awready = !aw_done & !bvalid_r;
+    axi_s2m.wready  = !w_done & !bvalid_r;
+    axi_s2m.bvalid  = bvalid_r;
+    axi_s2m.bresp   = bresp_r;
+  end
 
   reg [63:0] mtime;
 
@@ -72,8 +55,8 @@ module AXI_CLINT (
     end else begin
       mtime <= mtime + 64'd1;
 
-      if (i_arvalid & o_arready) begin
-        case (i_araddr)
+      if (axi_m2s.arvalid & axi_s2m.arready) begin
+        case (axi_m2s.araddr)
           UPTIME_LO_ADDR: begin
             rdata_r <= mtime[31:0];
             rresp_r <= RESP_OKAY;
@@ -88,7 +71,7 @@ module AXI_CLINT (
           end
         endcase
         rvalid_r <= 1'b1;
-      end else if (rvalid_r & i_rready) begin
+      end else if (rvalid_r & axi_m2s.rready) begin
         rvalid_r <= 1'b0;
       end
 
@@ -103,7 +86,7 @@ module AXI_CLINT (
         bvalid_r <= 1'b1;
         aw_done <= 1'b0;
         w_done <= 1'b0;
-      end else if (bvalid_r & i_bready) begin
+      end else if (bvalid_r & axi_m2s.bready) begin
         bvalid_r <= 1'b0;
       end
     end
