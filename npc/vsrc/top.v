@@ -1,21 +1,98 @@
 `include "NPC_defines.v"
 
 module top (
-  input  clk,
-  input  rst,
+  input  clock,
+  input  reset,
+  input  io_interrupt,
 
+  // AXI4 master: NPC -> ysyxSoC
+  input         io_master_awready,
+  output        io_master_awvalid,
+  output [31:0] io_master_awaddr,
+  output  [3:0] io_master_awid,
+  output  [7:0] io_master_awlen,
+  output  [2:0] io_master_awsize,
+  output  [1:0] io_master_awburst,
+  input         io_master_wready,
+  output        io_master_wvalid,
+  output [31:0] io_master_wdata,
+  output  [3:0] io_master_wstrb,
+  output        io_master_wlast,
+  output        io_master_bready,
+  input         io_master_bvalid,
+  input   [1:0] io_master_bresp,
+  input   [3:0] io_master_bid,
+  input         io_master_arready,
+  output        io_master_arvalid,
+  output [31:0] io_master_araddr,
+  output  [3:0] io_master_arid,
+  output  [7:0] io_master_arlen,
+  output  [2:0] io_master_arsize,
+  output  [1:0] io_master_arburst,
+  output        io_master_rready,
+  input         io_master_rvalid,
+  input   [1:0] io_master_rresp,
+  input  [31:0] io_master_rdata,
+  input         io_master_rlast,
+  input   [3:0] io_master_rid,
+
+  // AXI4 slave: currently unused by this CPU; outputs are tied to zero.
+  output        io_slave_awready,
+  input         io_slave_awvalid,
+  input  [31:0] io_slave_awaddr,
+  input   [3:0] io_slave_awid,
+  input   [7:0] io_slave_awlen,
+  input   [2:0] io_slave_awsize,
+  input   [1:0] io_slave_awburst,
+  output        io_slave_wready,
+  input         io_slave_wvalid,
+  input  [31:0] io_slave_wdata,
+  input   [3:0] io_slave_wstrb,
+  input         io_slave_wlast,
+  input         io_slave_bready,
+  output        io_slave_bvalid,
+  output  [1:0] io_slave_bresp,
+  output  [3:0] io_slave_bid,
+  output        io_slave_arready,
+  input         io_slave_arvalid,
+  input  [31:0] io_slave_araddr,
+  input   [3:0] io_slave_arid,
+  input   [7:0] io_slave_arlen,
+  input   [2:0] io_slave_arsize,
+  input   [1:0] io_slave_arburst,
+  input         io_slave_rready,
+  output        io_slave_rvalid,
+  output  [1:0] io_slave_rresp,
+  output [31:0] io_slave_rdata,
+  output        io_slave_rlast,
+  output  [3:0] io_slave_rid
+
+`ifdef NPC_SIM
+  // Standalone NPC monitor ports; omitted from the SoC CPU interface.
+  ,
   output [31:0] pc,
   output [31:0] inst,
   output [31:0] next_pc,
-
   output        mem_ren,
   output        mem_wen,
-  output [31:0] mem_addr,
   output [31:0] mem_wdata,
   output  [3:0] mem_wmask,
+  output [31:0] lsu_axi_awaddr,
+  output [31:0] lsu_axi_araddr,
   output        inst_valid,
   output        illegal_inst
+`else
+`endif
 );
+
+`ifndef NPC_SIM
+  // Internal pipeline observation signals when embedded in ysyxSoC.
+  wire [31:0] pc, inst, next_pc;
+  wire        mem_ren, mem_wen;
+  wire [31:0] mem_wdata;
+  wire  [3:0] mem_wmask;
+  wire        inst_valid, illegal_inst;
+`endif
 
   wire [4:0]  rd , rs1, rs2;
   wire [31:0] rs1_data, rs2_data;
@@ -37,21 +114,87 @@ module top (
   // IFU/LSU 各使用一组主机输出捆和一组从机返回捆。
   axi_m2s_bundle_t ifu_m2s;
   axi_s2m_bundle_t ifu_s2m;
+
   axi_m2s_bundle_t lsu_m2s;
   axi_s2m_bundle_t lsu_s2m;
 
-  AXI_Interconnect axi_ic (
-      .clk(clk),
-      .rst(rst),
+  axi_m2s_bundle_t soc_m2s;
+  axi_s2m_bundle_t soc_s2m;
+
+`ifdef NPC_SIM
+  // mtrace uses the real AXI byte addresses instead of the old aligned mem_addr.
+  assign lsu_axi_awaddr  = lsu_m2s.awaddr;
+  assign lsu_axi_araddr  = lsu_m2s.araddr;
+`endif
+
+`ifdef NPC_SIM
+  localparam AXI_USE_EXTERNAL = 1'b0;
+`else
+  localparam AXI_USE_EXTERNAL = 1'b1;
+`endif
+
+  // Flatten the SoC-facing AXI bundle at the CPU top-level.
+  assign io_master_awvalid = soc_m2s.awvalid;
+  assign io_master_awaddr  = soc_m2s.awaddr;
+  assign io_master_awid    = soc_m2s.awid;
+  assign io_master_awlen   = soc_m2s.awlen;
+  assign io_master_awsize  = soc_m2s.awsize;
+  assign io_master_awburst = soc_m2s.awburst;
+  assign io_master_wvalid  = soc_m2s.wvalid;
+  assign io_master_wdata   = soc_m2s.wdata;
+  assign io_master_wstrb   = soc_m2s.wstrb;
+  assign io_master_wlast   = soc_m2s.wlast;
+  assign io_master_bready  = soc_m2s.bready;
+  assign io_master_arvalid = soc_m2s.arvalid;
+  assign io_master_araddr  = soc_m2s.araddr;
+  assign io_master_arid    = soc_m2s.arid;
+  assign io_master_arlen   = soc_m2s.arlen;
+  assign io_master_arsize  = soc_m2s.arsize;
+  assign io_master_arburst = soc_m2s.arburst;
+  assign io_master_rready  = soc_m2s.rready;
+
+  always @(*) begin
+    soc_s2m = '0;
+    soc_s2m.awready = io_master_awready;
+    soc_s2m.wready  = io_master_wready;
+    soc_s2m.bvalid  = io_master_bvalid;
+    soc_s2m.bresp   = io_master_bresp;
+    soc_s2m.bid     = io_master_bid;
+    soc_s2m.arready = io_master_arready;
+    soc_s2m.rvalid  = io_master_rvalid;
+    soc_s2m.rresp   = io_master_rresp;
+    soc_s2m.rdata   = io_master_rdata;
+    soc_s2m.rlast   = io_master_rlast;
+    soc_s2m.rid     = io_master_rid;
+  end
+
+  // The CPU does not expose a slave service in this stage.
+  assign io_slave_awready = 1'b0;
+  assign io_slave_wready  = 1'b0;
+  assign io_slave_bvalid  = 1'b0;
+  assign io_slave_bresp   = 2'b0;
+  assign io_slave_bid     = 4'b0;
+  assign io_slave_arready = 1'b0;
+  assign io_slave_rvalid  = 1'b0;
+  assign io_slave_rresp   = 2'b0;
+  assign io_slave_rdata   = 32'b0;
+  assign io_slave_rlast   = 1'b0;
+  assign io_slave_rid     = 4'b0;
+
+  AXI_Interconnect #(.USE_EXTERNAL(AXI_USE_EXTERNAL)) axi_ic (
+      .clk(clock),
+      .rst(reset),
 
       .ifu_m2s(ifu_m2s),
       .ifu_s2m(ifu_s2m),
       .lsu_m2s(lsu_m2s),
-      .lsu_s2m(lsu_s2m)
+      .lsu_s2m(lsu_s2m),
+      .soc_m2s(soc_m2s),
+      .soc_s2m(soc_s2m)
   );
 
   RegisterFile #(.ADDR_WIDTH(5), .DATA_WIDTH(32)) regfile_inst (
-      .clk(clk),
+      .clk(clock),
       .wen(write_en & inst_valid & ~lsu_stall),
       .waddr(rd),
       .wdata(write_data),
@@ -63,7 +206,7 @@ module top (
   );
 
   CSR csr_inst (
-    .clk(clk), .rst(rst), .pc(pc),
+    .clk(clock), .rst(reset), .pc(pc),
     .idu_bundle(idu_bundle),
     .mtvec_data(mtvec_data), .mepc_data(mepc_data),
     .en(CSR_en & inst_valid),
@@ -71,8 +214,8 @@ module top (
   );
 
   IFU ifu_inst (
-    .clk(clk),
-    .rst(rst),
+    .clk(clock),
+    .rst(reset),
     .lsu_stall(lsu_stall),
     .next_pc(next_pc),
 
@@ -94,8 +237,8 @@ module top (
   );
 
   LSU lsu_inst (
-    .clk(clk),
-    .rst(rst),
+    .clk(clock),
+    .rst(reset),
     .idu_bundle(idu_bundle),
     .inst_valid(inst_valid),
     .alu_result(alu_result),
@@ -104,18 +247,16 @@ module top (
     .axi_m2s(lsu_m2s),
     .axi_s2m(lsu_s2m),
 
-    // 兼容 NPC 监视器的访存观测信号
     .load_data(load_data),
     .mem_ren(mem_ren),
     .mem_wen(mem_wen),
-    .mem_addr(mem_addr),
     .mem_wdata(mem_wdata),
     .mem_wmask(mem_wmask),
     .lsu_stall(lsu_stall)
   );
 
   WBU wbu_inst (
-    .clk(clk), .rst(rst), .rd(rd),
+    .clk(clock), .rst(reset), .rd(rd),
     .idu_bundle(idu_bundle), .alu_result(alu_result),
     .load_data(load_data), .current_pc(pc),
     .ebreak_code(ebreak_code), .CSR_alu_result(CSR_alu_result),

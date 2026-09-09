@@ -15,14 +15,14 @@ void execute_once(Vtop* top) {
     ftrace(top);
 #endif
 
-    top->clk = 1;
+    top->clock = 1;
     top->eval();
 
 #ifdef CONFIG_FST_WAVE
     tfp->dump(sim_time++);
 #endif
 
-    top->clk = 0;
+    top->clock = 0;
     top->eval();
 
 #ifdef CONFIG_FST_WAVE

@@ -9,18 +9,17 @@ module LSU (
   output axi_m2s_bundle_t axi_m2s,
   input  axi_s2m_bundle_t axi_s2m,
 
-  output [31:0] mem_addr, output [31:0] mem_wdata,
+  output [31:0] mem_wdata,
   output mem_ren, output mem_wen, output [3:0] mem_wmask,
   output reg [31:0] load_data,
   output lsu_stall
 );
 
-  // addr 保留原始的非对齐地址；mem_addr 是送往总线的 4 字节对齐地址。
+  // addr 是软件请求的实际字节地址。
   reg [3:0] wmask; reg [31:0] wdata;
   wire [31:0] addr;
 
   assign addr = alu_result;
-  assign mem_addr = {alu_result[31:2], 2'b0};
   assign mem_ren = idu_bundle.is_load;
   assign mem_wen = idu_bundle.is_store;
   assign mem_wmask = wmask;
@@ -99,18 +98,24 @@ module LSU (
   wire is_load  = (lsu_state == LSU_IDLE) & inst_valid & idu_bundle.is_load;
   wire is_store = (lsu_state == LSU_IDLE) & inst_valid & idu_bundle.is_store;
 
+  // AXI SIZE 编码为 log2(实际传输字节数)：byte=0、halfword=1、word=2。
+  wire [2:0] access_size =
+      (idu_bundle.is_lb | idu_bundle.is_lbu | idu_bundle.is_sb) ? 3'b000 :
+      (idu_bundle.is_lh | idu_bundle.is_lhu | idu_bundle.is_sh) ? 3'b001 :
+      3'b010;
+
   // LSU 使用完整的五个 AXI 通道。当前只发起单拍、32 位宽事务，ID 固定为 0。
   always @(*) begin
     axi_m2s = '0;
     axi_m2s.arvalid = is_load;
-    axi_m2s.araddr  = mem_addr;
-    axi_m2s.arsize  = 3'b010;
+    axi_m2s.araddr  = addr;
+    axi_m2s.arsize  = access_size;
     axi_m2s.arburst = 2'b01;
     axi_m2s.rready  = (lsu_state == LSU_WAIT_R);
 
     axi_m2s.awvalid = is_store & !aw_done;
-    axi_m2s.awaddr  = mem_addr;
-    axi_m2s.awsize  = 3'b010;
+    axi_m2s.awaddr  = addr;
+    axi_m2s.awsize  = access_size;
     axi_m2s.awburst = 2'b01;
     axi_m2s.wvalid  = is_store & !w_done;
     axi_m2s.wdata   = wdata;

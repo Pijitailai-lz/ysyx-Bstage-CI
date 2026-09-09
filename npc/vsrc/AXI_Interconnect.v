@@ -2,13 +2,17 @@
 
 // AXI4 interconnect: two masters (IFU/LSU), two slaves (CLINT/MEM).
 // It arbitrates the master and decodes the target slave in one FSM.
-module AXI_Interconnect (
+module AXI_Interconnect #(
+  parameter USE_EXTERNAL = 1'b0
+) (
   input  clk,
   input  rst,
   input  axi_m2s_bundle_t ifu_m2s,
   output axi_s2m_bundle_t ifu_s2m,
   input  axi_m2s_bundle_t lsu_m2s,
-  output axi_s2m_bundle_t lsu_s2m
+  output axi_s2m_bundle_t lsu_s2m,
+  output axi_m2s_bundle_t soc_m2s,
+  input  axi_s2m_bundle_t soc_s2m
 );
 
   axi_m2s_bundle_t clint_m2s;
@@ -334,11 +338,24 @@ module AXI_Interconnect (
     .axi_s2m(clint_s2m)
   );
 
-  Memory #(.ADDR_WIDTH(8), .DATA_WIDTH(32)) mem (
-    .clk(clk),
-    .rst(rst),
-    .axi_m2s(mem_m2s),
-    .axi_s2m(mem_s2m)
-  );
+  // In standalone NPC simulation, TARGET_MEM is served by the local DPI
+  // backed Memory.  In ysyxSoC integration, the same path is exported as
+  // the CPU's AXI4 master and served by the SoC Xbar/peripherals.
+  generate
+    if (USE_EXTERNAL) begin : gen_external_mem
+      always @(*) begin
+        soc_m2s = mem_m2s;
+        mem_s2m = soc_s2m;
+      end
+    end else begin : gen_local_mem
+      assign soc_m2s = '0;
+      Memory #(.ADDR_WIDTH(8), .DATA_WIDTH(32)) mem (
+        .clk(clk),
+        .rst(rst),
+        .axi_m2s(mem_m2s),
+        .axi_s2m(mem_s2m)
+      );
+    end
+  endgenerate
 
 endmodule

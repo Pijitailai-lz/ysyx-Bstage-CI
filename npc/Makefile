@@ -34,6 +34,7 @@ SDL2_LDFLAGS := $(shell sdl2-config --libs)
 VERILATOR_CFLAGS += -MMD --build -cc \
 				-O3 --x-assign fast --x-initial fast --noassert \
 				--public-flat-rw
+VERILATOR_CFLAGS += -DNPC_SIM
 VERILATOR_CFLAGS += -I$(abspath ./vsrc)
 VERILATOR_LDFLAGS += -lreadline -ldl                #ldl for dlopen
 VERILATOR_CFLAGS += -j $(shell nproc)
@@ -95,7 +96,7 @@ syn:
 	    DESIGN=top RTL_FILES="$(SYN_VSRCS)" \
 	    SDC_FILE=$(YOSYS_STA)/scripts/default.sdc \
 	    CLK_FREQ_MHZ=100 \
-	    CLK_PORT_NAME=clk \
+	    CLK_PORT_NAME=clock \
 	    O=$(abspath ./build)
 		
 sta:
@@ -103,7 +104,7 @@ sta:
 	    DESIGN=top RTL_FILES="$(SYN_VSRCS)" \
 	    SDC_FILE=$(YOSYS_STA)/scripts/default.sdc \
 	    CLK_FREQ_MHZ=100 \
-	    CLK_PORT_NAME=clk \
+	    CLK_PORT_NAME=clock \
 	    O=$(abspath ./build)
 
 run: $(BIN)
