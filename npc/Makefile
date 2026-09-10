@@ -6,6 +6,7 @@ BIN = $(BUILD_DIR)/$(TOPNAME)
 VSRCS = $(shell find $(abspath ./vsrc) -name "*.v")
 CSRCS = $(shell find $(abspath ./csrc) -name "*.c" -o -name "*.cc" -o -name "*.cpp")
 YSYX_HOME ?= $(abspath $(CURDIR)/..)
+HELLO_DIR := $(YSYX_HOME)/am-kernels/kernels/hello
 COREMARK_DIR := $(YSYX_HOME)/am-kernels/benchmarks/coremark
 MICROBENCH_DIR := $(YSYX_HOME)/am-kernels/benchmarks/microbench
 TYPING_GAME_DIR := $(YSYX_HOME)/am-kernels/kernels/typing-game
@@ -90,6 +91,9 @@ typing-game:
 
 RTT:
 	@$(MAKE) -C $(RTT_DIR) ARCH=riscv32e-npc run
+
+hello:
+	@$(MAKE) -C $(HELLO_DIR) ARCH=riscv32e-npc run mainargs=test
 
 syn:
 	$(MAKE) -C $(YOSYS_STA) syn \
