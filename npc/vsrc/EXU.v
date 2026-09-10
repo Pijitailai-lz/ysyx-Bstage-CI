@@ -1,6 +1,6 @@
 `include "NPC_defines.v"
 
-module EXU (
+module ysyx_25110284_EXU (
   input [31:0] pc,          // 当前指令的地址
   input inst_decode_bundle_t idu_bundle,  // 译码信号捆
 

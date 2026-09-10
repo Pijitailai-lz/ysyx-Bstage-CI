@@ -1,6 +1,6 @@
 `include "NPC_defines.v"
 
-module IFU (
+module ysyx_25110284_IFU (
   input clk, input rst,
   input [31:0] next_pc,
   input lsu_stall,

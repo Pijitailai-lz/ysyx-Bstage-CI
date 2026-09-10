@@ -1,6 +1,6 @@
 `include "NPC_defines.v"
 
-module WBU (
+module ysyx_25110284_WBU (
   input        clk,
   input        rst,
   input [4:0]  rd,

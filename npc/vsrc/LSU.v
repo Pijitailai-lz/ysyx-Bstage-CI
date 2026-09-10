@@ -1,6 +1,6 @@
 `include "NPC_defines.v"
 
-module LSU (
+module ysyx_25110284_LSU (
   input clk, input rst,
   input inst_decode_bundle_t idu_bundle,
   input inst_valid,

@@ -1,6 +1,6 @@
 `include "NPC_defines.v"
 
-module IDU (
+module ysyx_25110284_IDU (
   input  [31:0] inst,
   output inst_decode_bundle_t idu_bundle
 );

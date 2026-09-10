@@ -2,7 +2,7 @@
 
 // AXI4 interconnect: two masters (IFU/LSU), two slaves (CLINT/MEM).
 // It arbitrates the master and decodes the target slave in one FSM.
-module AXI_Interconnect (
+module ysyx_25110284_AXI_Interconnect (
   input  clk,
   input  rst,
   input  axi_m2s_bundle_t ifu_m2s,
@@ -329,7 +329,7 @@ module AXI_Interconnect (
     endcase
   end
 
-  AXI_CLINT clint (
+  ysyx_25110284_AXI_CLINT clint (
     .clk(clk),
     .rst(rst),
     .axi_m2s(clint_m2s),
@@ -346,7 +346,7 @@ module AXI_Interconnect (
   end
 `elsif NPC_TARGET
   assign soc_m2s = '0;
-  Memory #(.ADDR_WIDTH(8), .DATA_WIDTH(32)) mem (
+  ysyx_25110284_Memory #(.ADDR_WIDTH(8), .DATA_WIDTH(32)) mem (
     .clk(clk),
     .rst(rst),
     .axi_m2s(mem_m2s),

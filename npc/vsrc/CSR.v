@@ -1,6 +1,6 @@
 `include "NPC_defines.v"
 
-module CSR (
+module ysyx_25110284_CSR (
     input clk,
     input rst,
     input [31:0] pc,

@@ -2,7 +2,7 @@
 
 // AXI4 memory slave. Only single-beat transactions are implemented.
 // Simulation uses DPI pmem. Synthesis/Yosys uses a small on-chip memory array.
-module Memory #(parameter ADDR_WIDTH = 8, DATA_WIDTH = 32) (
+module ysyx_25110284_Memory #(parameter ADDR_WIDTH = 8, DATA_WIDTH = 32) (
   input  clk, input  rst,
   input  axi_m2s_bundle_t axi_m2s,
   output axi_s2m_bundle_t axi_s2m

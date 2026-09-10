@@ -175,7 +175,7 @@ module ysyx_25110284 (
   assign io_slave_rlast   = 1'b0;
   assign io_slave_rid     = 4'b0;
 
-  AXI_Interconnect axi_ic (
+  ysyx_25110284_AXI_Interconnect axi_ic (
       .clk(clock),
       .rst(reset),
 
@@ -187,7 +187,7 @@ module ysyx_25110284 (
       .soc_s2m(soc_s2m)
   );
 
-  RegisterFile #(.ADDR_WIDTH(5), .DATA_WIDTH(32)) regfile_inst (
+  ysyx_25110284_RegisterFile #(.ADDR_WIDTH(5), .DATA_WIDTH(32)) regfile_inst (
       .clk(clock),
       .wen(write_en & inst_valid & ~lsu_stall),
       .waddr(rd),
@@ -199,7 +199,7 @@ module ysyx_25110284 (
       .rdata10(ebreak_code)
   );
 
-  CSR csr_inst (
+  ysyx_25110284_CSR csr_inst (
     .clk(clock), .rst(reset), .pc(pc),
     .idu_bundle(idu_bundle),
     .mtvec_data(mtvec_data), .mepc_data(mepc_data),
@@ -207,7 +207,7 @@ module ysyx_25110284 (
     .addr(CSR_addr), .wdata(CSR_wdata), .rdata(CSR_rdata)
   );
 
-  IFU ifu_inst (
+  ysyx_25110284_IFU ifu_inst (
     .clk(clock),
     .rst(reset),
     .lsu_stall(lsu_stall),
@@ -222,15 +222,15 @@ module ysyx_25110284 (
     .inst_valid(inst_valid)
   );
 
-  IDU idu_inst (.inst(inst), .idu_bundle(idu_bundle));
+  ysyx_25110284_IDU idu_inst (.inst(inst), .idu_bundle(idu_bundle));
 
-  EXU exu_inst (
+  ysyx_25110284_EXU exu_inst (
     .pc(pc), .idu_bundle(idu_bundle),
     .rs1_data(rs1_data), .rs2_data(rs2_data), .CSR_rdata(CSR_rdata),
     .CSR_alu_result(CSR_alu_result), .alu_result(alu_result)
   );
 
-  LSU lsu_inst (
+  ysyx_25110284_LSU lsu_inst (
     .clk(clock),
     .rst(reset),
     .idu_bundle(idu_bundle),
@@ -249,7 +249,7 @@ module ysyx_25110284 (
     .lsu_stall(lsu_stall)
   );
 
-  WBU wbu_inst (
+  ysyx_25110284_WBU wbu_inst (
     .clk(clock), .rst(reset), .rd(rd),
     .idu_bundle(idu_bundle), .alu_result(alu_result),
     .load_data(load_data), .current_pc(pc),

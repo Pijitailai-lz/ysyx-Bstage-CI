@@ -2,7 +2,7 @@
 
 // AXI4 UART transmit register. Only single-beat transactions are implemented.
 // A write to 0x1000_0000 prints the low byte in simulation.
-module AXI_UART (
+module ysyx_25110284_AXI_UART (
   input  clk,
   input  rst,
   input  axi_m2s_bundle_t axi_m2s,

@@ -1,7 +1,7 @@
 `include "NPC_defines.v"
 
 // AXI4 CLINT timer. Only mtime and single-beat transactions are implemented.
-module AXI_CLINT (
+module ysyx_25110284_AXI_CLINT (
   input  clk,
   input  rst,
   input  axi_m2s_bundle_t axi_m2s,
