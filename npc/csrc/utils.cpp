@@ -1,5 +1,5 @@
 #include "npc.h"
-#include "Vtop___024root.h"
+#include "Vysyx_25110284___024root.h"
 
 uint64_t boot_time_us = 0;
 vector<uint32_t> pmem(102400000, 0);
@@ -10,7 +10,7 @@ uint64_t get_time_us() {
     return tv.tv_sec * 1000000ULL + tv.tv_usec;
 }
 
-void reset(Vtop* top) {
+void reset(Vysyx_25110284* top) {
     int n = 10;
     top->reset = 1;
 #ifdef CONFIG_FST_WAVE
@@ -128,7 +128,12 @@ extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask) {
     }
 }
 
-void itrace(Vtop* top) {
+// ysyxSoC 目标的 DPI-C 桩：SoC/perip(flash, MROM) 会 import 这两个函数，
+// 独立 NPC 仿真用不到，这里给占位定义以满足链接。
+extern "C" void flash_read(int32_t addr, int32_t *data) { assert(0); }
+extern "C" void mrom_read(int32_t addr, int32_t *data) { assert(0); }
+
+void itrace(Vysyx_25110284* top) {
     if(!top->reset){
     char buf[128];
     disassemble(buf, sizeof(buf), (uint64_t)(uint32_t)top->pc, (uint8_t *)&top->inst, 4);
@@ -138,7 +143,7 @@ void itrace(Vtop* top) {
     }
 }
 
-void mtrace(Vtop* top) {
+void mtrace(Vysyx_25110284* top) {
     if (!top->reset) {
         if (top->mem_ren) {
             printf("\033[1;36m[mtrace]\033[0m read  at 0x%08x\n",
@@ -165,7 +170,7 @@ void isa_reg_display() {
     };
     printf("\n------------------ Register File ------------------\n");
     for (int i = 0; i < 32; i++) {
-        uint32_t val = g_top->rootp->top__DOT__regfile_inst__DOT__rf[i];
+        uint32_t val = g_top->rootp->ysyx_25110284__DOT__regfile_inst__DOT__rf[i];
         printf("%-3s: 0x%08x  ", reg_name[i], val);
         // 每 4 个换一行
         if ((i + 1) % 4 == 0) printf("\n");
@@ -173,7 +178,7 @@ void isa_reg_display() {
     printf("---------------------------------------------------\n");
 }
 
-void notify_illegal_inst(Vtop* top) {
+void notify_illegal_inst(Vysyx_25110284* top) {
     if(top->inst_valid && top->illegal_inst){
     printf("\033[1;31m[Runtime Error] Illegal instruction 0x%08x at PC = 0x%08x\033[0m\n", top->inst, top->pc);
     itrace(top);

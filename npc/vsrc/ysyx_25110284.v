@@ -1,6 +1,6 @@
 `include "NPC_defines.v"
 
-module top (
+module ysyx_25110284 (
   input  clock,
   input  reset,
   input  io_interrupt,
@@ -67,7 +67,7 @@ module top (
   output        io_slave_rlast,
   output  [3:0] io_slave_rid
 
-`ifdef NPC_SIM
+`ifdef NPC_TARGET
   // Standalone NPC monitor ports; omitted from the SoC CPU interface.
   ,
   output [31:0] pc,
@@ -85,7 +85,7 @@ module top (
 `endif
 );
 
-`ifndef NPC_SIM
+`ifdef SOC_TARGET
   // Internal pipeline observation signals when embedded in ysyxSoC.
   wire [31:0] pc, inst, next_pc;
   wire        mem_ren, mem_wen;
@@ -121,16 +121,10 @@ module top (
   axi_m2s_bundle_t soc_m2s;
   axi_s2m_bundle_t soc_s2m;
 
-`ifdef NPC_SIM
+`ifdef NPC_TARGET
   // mtrace uses the real AXI byte addresses instead of the old aligned mem_addr.
   assign lsu_axi_awaddr  = lsu_m2s.awaddr;
   assign lsu_axi_araddr  = lsu_m2s.araddr;
-`endif
-
-`ifdef NPC_SIM
-  localparam AXI_USE_EXTERNAL = 1'b0;
-`else
-  localparam AXI_USE_EXTERNAL = 1'b1;
 `endif
 
   // Flatten the SoC-facing AXI bundle at the CPU top-level.
@@ -181,7 +175,7 @@ module top (
   assign io_slave_rlast   = 1'b0;
   assign io_slave_rid     = 4'b0;
 
-  AXI_Interconnect #(.USE_EXTERNAL(AXI_USE_EXTERNAL)) axi_ic (
+  AXI_Interconnect axi_ic (
       .clk(clock),
       .rst(reset),
 

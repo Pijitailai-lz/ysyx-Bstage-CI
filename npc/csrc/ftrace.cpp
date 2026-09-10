@@ -111,7 +111,7 @@ void check_ftrace(uint32_t pc, uint32_t target, bool is_call, bool is_ret) {
     }
 }
 
-void ftrace(Vtop* top) {
+void ftrace(Vysyx_25110284* top) {
     uint32_t inst = top->inst;
     uint32_t pc = top->pc;
     uint32_t next_pc = top->next_pc;

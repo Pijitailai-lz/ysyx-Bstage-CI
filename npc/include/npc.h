@@ -7,7 +7,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include "Vtop.h"
+#include "Vysyx_25110284.h"
 #include "verilated.h"
 #ifdef CONFIG_FST_WAVE
 #include "verilated_fst_c.h"
@@ -71,7 +71,7 @@ extern uint64_t total_steps;
 extern bool is_skip_difftest;
 extern uint64_t boot_time_us;
 extern vector<uint32_t> pmem;
-extern Vtop* g_top;
+extern Vysyx_25110284* g_top;
 #ifdef CONFIG_FST_WAVE
 extern VerilatedFstC* tfp;
 extern uint64_t sim_time;
@@ -79,8 +79,8 @@ extern uint64_t sim_time;
 extern long img_size;
 extern "C" int pmem_read_dpi(int raddr);
 extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask);
-void reset(Vtop* top) ;
-void notify_illegal_inst(Vtop* top);
+void reset(Vysyx_25110284* top) ;
+void notify_illegal_inst(Vysyx_25110284* top);
 
 void npc_to_nemu_state(CPU_state *s);
 extern void (*ref_difftest_memcpy)(uint32_t addr, void *buf, size_t n, bool direction);
@@ -91,22 +91,26 @@ void init_difftest(char *ref_so_file, long img_size);
 void difftest();
 void difftest_skip_ref();
 
-void itrace(Vtop* top);
+void itrace(Vysyx_25110284* top);
 void init_disasm();
 void disassemble(char *str, int size, uint64_t pc, uint8_t *code, int nbyte) ;
 
-void mtrace(Vtop* top);
+void mtrace(Vysyx_25110284* top);
 
 void check_ftrace(uint32_t pc, uint32_t target, bool is_call,bool is_ret);
 void init_ftrace(const char *elf_file) ;
-void ftrace(Vtop* top);
+void ftrace(Vysyx_25110284* top);
 
 void isa_reg_display();
 uint64_t get_time_us();
 long load_binary(const char *filename);
-void execute_once(Vtop* top);
-void execute_n_times(Vtop* top, uint64_t n);
+void execute_once(Vysyx_25110284* top);
+void execute_n_times(Vysyx_25110284* top, uint64_t n);
 void sdb_mainloop();
 void setup_simple_memory_test();
+
+//SoC:
+extern "C" void flash_read(int32_t addr, int32_t *data);
+extern "C" void mrom_read(int32_t addr, int32_t *data);
 
 #endif // __NPC_H__

@@ -1,7 +1,7 @@
 #include "npc.h"
 #include <limits.h>
 
-Vtop* g_top = NULL;
+Vysyx_25110284* g_top = NULL;
 #ifdef CONFIG_FST_WAVE
 VerilatedFstC* tfp = NULL;
 uint64_t sim_time = 0;
@@ -57,7 +57,7 @@ int main(int argc, char** argv) {
 #ifdef CONFIG_FST_WAVE
     Verilated::traceEverOn(true);
 #endif
-    Vtop* top = new Vtop();
+    Vysyx_25110284* top = new Vysyx_25110284();
     g_top = top;
 
 #ifdef CONFIG_FST_WAVE

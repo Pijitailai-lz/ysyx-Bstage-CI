@@ -2,7 +2,7 @@
 
 uint64_t total_steps= 1;
 
-void execute_once(Vtop* top) {
+void execute_once(Vysyx_25110284* top) {
 #ifdef CONFIG_ITRACE
     itrace(top); 
 #endif
@@ -45,7 +45,7 @@ void execute_once(Vtop* top) {
     total_steps++;
 }
 
-void execute_n_times(Vtop* top, uint64_t n) {
+void execute_n_times(Vysyx_25110284* top, uint64_t n) {
     if (npc_state.state == NPC_END || npc_state.state == NPC_ABORT) {
         printf("Simulation has already ended.\n");
         return;

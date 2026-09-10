@@ -2,9 +2,7 @@
 
 // AXI4 interconnect: two masters (IFU/LSU), two slaves (CLINT/MEM).
 // It arbitrates the master and decodes the target slave in one FSM.
-module AXI_Interconnect #(
-  parameter USE_EXTERNAL = 1'b0
-) (
+module AXI_Interconnect (
   input  clk,
   input  rst,
   input  axi_m2s_bundle_t ifu_m2s,
@@ -338,24 +336,22 @@ module AXI_Interconnect #(
     .axi_s2m(clint_s2m)
   );
 
-  // In standalone NPC simulation, TARGET_MEM is served by the local DPI
-  // backed Memory.  In ysyxSoC integration, the same path is exported as
-  // the CPU's AXI4 master and served by the SoC Xbar/peripherals.
-  generate
-    if (USE_EXTERNAL) begin : gen_external_mem
-      always @(*) begin
-        soc_m2s = mem_m2s;
-        mem_s2m = soc_s2m;
-      end
-    end else begin : gen_local_mem
-      assign soc_m2s = '0;
-      Memory #(.ADDR_WIDTH(8), .DATA_WIDTH(32)) mem (
-        .clk(clk),
-        .rst(rst),
-        .axi_m2s(mem_m2s),
-        .axi_s2m(mem_s2m)
-      );
-    end
-  endgenerate
+  // 目标由 Kconfig 决定(经 Makefile 传 -DSOC_TARGET / -DNPC_TARGET)：
+  //   SOC_TARGET : TARGET_MEM 走 CPU 的 AXI4 master，交给 ysyxSoC 的 Xbar/外设
+  //   NPC_TARGET : TARGET_MEM 由本地 DPI 支持的 Memory 提供(独立仿真)
+`ifdef SOC_TARGET
+  always @(*) begin
+    soc_m2s = mem_m2s;
+    mem_s2m = soc_s2m;
+  end
+`elsif NPC_TARGET
+  assign soc_m2s = '0;
+  Memory #(.ADDR_WIDTH(8), .DATA_WIDTH(32)) mem (
+    .clk(clk),
+    .rst(rst),
+    .axi_m2s(mem_m2s),
+    .axi_s2m(mem_s2m)
+  );
+`endif
 
 endmodule

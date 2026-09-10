@@ -1,11 +1,40 @@
 # main:
-TOPNAME = top
+KCONFIG_CONFIG = $(abspath .config)
+AUTOCONF_H = $(abspath include/generated/autoconf.h)
+KCONFIG_PATH = $(abspath tools/kconfig)
+MCONF = $(KCONFIG_PATH)/build/mconf
+CONF  = $(KCONFIG_PATH)/build/conf
+-include $(KCONFIG_CONFIG)
+
 BUILD_DIR = ./build
 OBJ_DIR = $(BUILD_DIR)/obj_dir
-BIN = $(BUILD_DIR)/$(TOPNAME)
-VSRCS = $(shell find $(abspath ./vsrc) -name "*.v")
-CSRCS = $(shell find $(abspath ./csrc) -name "*.c" -o -name "*.cc" -o -name "*.cpp")
 YSYX_HOME ?= $(abspath $(CURDIR)/..)
+YSYXSOC_PERIP := $(YSYX_HOME)/ysyxSoC/perip
+YSYXSOC_FULL := $(YSYX_HOME)/ysyxSoC/build/ysyxSoCFull.v
+CSRCS = $(shell find $(abspath ./csrc) -name "*.c" -o -name "*.cc" -o -name "*.cpp")
+
+# 按 Kconfig 的仿真目标切换: 顶层模块 / RTL 源文件 / include 路径
+#   CONFIG_TARGET_SOC=y -> ysyxSoC;  否则 -> riscv32e-npc(默认)
+# CPU/NPC 自身的 RTL(两个目标都需要)
+NPC_VSRCS = $(shell find $(abspath ./vsrc) -type f -name "*.v")
+
+ifeq ($(CONFIG_TARGET_SOC), y)
+  TOPNAME    = ysyxSoCFull
+  VSRCS      = $(shell find $(YSYXSOC_PERIP) -type f -name "*.v")
+  VSRCS     += $(YSYXSOC_FULL)
+  VSRCS     += $(NPC_VSRCS)
+  TARGET_INC = -I$(abspath $(YSYXSOC_PERIP)/uart16550/rtl) \
+               -I$(abspath $(YSYXSOC_PERIP)/spi/rtl) \
+               -I$(abspath ./vsrc)
+  TARGET_DEF = -DSOC_TARGET
+else
+  TOPNAME    = ysyx_25110284
+  VSRCS      = $(NPC_VSRCS)
+  TARGET_INC = -I$(abspath ./vsrc)
+  TARGET_DEF = -DNPC_TARGET
+endif
+
+BIN = $(BUILD_DIR)/$(TOPNAME)
 HELLO_DIR := $(YSYX_HOME)/am-kernels/kernels/hello
 COREMARK_DIR := $(YSYX_HOME)/am-kernels/benchmarks/coremark
 MICROBENCH_DIR := $(YSYX_HOME)/am-kernels/benchmarks/microbench
@@ -14,14 +43,6 @@ RTT_DIR := $(YSYX_HOME)/rt-thread-am/bsp/abstract-machine
 YOSYS_STA := $(abspath ../yosys-sta)
 SYN_VSRCS := $(VSRCS)
 default: $(BIN)
-
-# Kconfig
-KCONFIG_CONFIG = $(abspath .config)
-AUTOCONF_H = $(abspath include/generated/autoconf.h)
-KCONFIG_PATH = $(abspath tools/kconfig)
-MCONF = $(KCONFIG_PATH)/build/mconf
-CONF  = $(KCONFIG_PATH)/build/conf
--include $(KCONFIG_CONFIG)
 
 # 编译环境&库、头文件配置
 VERILATOR = verilator
@@ -34,9 +55,11 @@ SDL2_LDFLAGS := $(shell sdl2-config --libs)
 # Verilator编译参数
 VERILATOR_CFLAGS += -MMD --build -cc \
 				-O3 --x-assign fast --x-initial fast --noassert \
-				--public-flat-rw
-VERILATOR_CFLAGS += -DNPC_SIM
-VERILATOR_CFLAGS += -I$(abspath ./vsrc)
+				--public-flat-rw \
+				--timescale "1ns/1ns" \
+				--no-timing
+VERILATOR_CFLAGS += $(TARGET_DEF)
+VERILATOR_CFLAGS += $(TARGET_INC)
 VERILATOR_LDFLAGS += -lreadline -ldl                #ldl for dlopen
 VERILATOR_CFLAGS += -j $(shell nproc)
 VERILATOR_CFLAGS += -CFLAGS -I$(INC_PATH)
@@ -97,7 +120,7 @@ hello:
 
 syn:
 	$(MAKE) -C $(YOSYS_STA) syn \
-	    DESIGN=top RTL_FILES="$(SYN_VSRCS)" \
+	    DESIGN=$(TOPNAME) RTL_FILES="$(SYN_VSRCS)" \
 	    SDC_FILE=$(YOSYS_STA)/scripts/default.sdc \
 	    CLK_FREQ_MHZ=100 \
 	    CLK_PORT_NAME=clock \
@@ -105,7 +128,7 @@ syn:
 		
 sta:
 	$(MAKE) -C $(YOSYS_STA) sta \
-	    DESIGN=top RTL_FILES="$(SYN_VSRCS)" \
+	    DESIGN=$(TOPNAME) RTL_FILES="$(SYN_VSRCS)" \
 	    SDC_FILE=$(YOSYS_STA)/scripts/default.sdc \
 	    CLK_FREQ_MHZ=100 \
 	    CLK_PORT_NAME=clock \
