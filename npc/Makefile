@@ -7,14 +7,15 @@ CONF  = $(KCONFIG_PATH)/build/conf
 -include $(KCONFIG_CONFIG)
 
 BUILD_DIR = ./build
-OBJ_DIR = $(BUILD_DIR)/obj_dir
 YSYX_HOME ?= $(abspath $(CURDIR)/..)
 YSYXSOC_PERIP := $(YSYX_HOME)/ysyxSoC/perip
 YSYXSOC_FULL := $(YSYX_HOME)/ysyxSoC/build/ysyxSoCFull.v
-CSRCS = $(shell find $(abspath ./csrc) -name "*.c" -o -name "*.cc" -o -name "*.cpp")
 
-# 按 Kconfig 的仿真目标切换: 顶层模块 / RTL 源文件 / include 路径
+# 按 Kconfig 的仿真目标切换: 顶层模块 / RTL 源文件 / C++ 测试台
 #   CONFIG_TARGET_SOC=y -> ysyxSoC;  否则 -> riscv32e-npc(默认)
+# 两个目标各用一套独立测试台, 互不干扰:
+#   csrc_soc/  : SoC 仿真(顶层 ysyxSoCFull, 只能看 UART 输出)
+#   csrc/      : NPC 独立仿真(顶层 ysyx_25110284, 有 difftest/trace)
 # CPU/NPC 自身的 RTL(两个目标都需要)
 NPC_VSRCS = $(shell find $(abspath ./vsrc) -type f -name "*.v")
 
@@ -27,11 +28,17 @@ ifeq ($(CONFIG_TARGET_SOC), y)
                -I$(abspath $(YSYXSOC_PERIP)/spi/rtl) \
                -I$(abspath ./vsrc)
   TARGET_DEF = -DSOC_TARGET
+  CSRCS      = $(shell find $(abspath ./csrc_soc) -name "*.c" -o -name "*.cc" -o -name "*.cpp")
+  SIM_INC    = -I$(abspath ./csrc_soc)
+  OBJ_DIR    = $(BUILD_DIR)/obj_dir_soc
 else
   TOPNAME    = ysyx_25110284
   VSRCS      = $(NPC_VSRCS)
   TARGET_INC = -I$(abspath ./vsrc)
   TARGET_DEF = -DNPC_TARGET
+  CSRCS      = $(shell find $(abspath ./csrc) -name "*.c" -o -name "*.cc" -o -name "*.cpp")
+  SIM_INC    = -I$(abspath ./csrc)
+  OBJ_DIR    = $(BUILD_DIR)/obj_dir
 endif
 
 BIN = $(BUILD_DIR)/$(TOPNAME)
@@ -62,11 +69,16 @@ VERILATOR_CFLAGS += $(TARGET_DEF)
 VERILATOR_CFLAGS += $(TARGET_INC)
 VERILATOR_LDFLAGS += -lreadline -ldl                #ldl for dlopen
 VERILATOR_CFLAGS += -j $(shell nproc)
+VERILATOR_CFLAGS += -CFLAGS $(SIM_INC)
+VERILATOR_CFLAGS += -CFLAGS -I$(NEMU_HOME)/tools/capstone/repo/include
+VERILATOR_CFLAGS += -CFLAGS "$(SDL2_CFLAGS)"
+
+# Kconfig 生成的头文件只有 NPC 侧测试台用NPC得上 (csrc/ 里用到 CONFIG_ITRACE 等宏)。
+ifeq ($(CONFIG_TARGET_NPC), y)
 VERILATOR_CFLAGS += -CFLAGS -I$(INC_PATH)
 VERILATOR_CFLAGS += -CFLAGS -I$(GEN_INC_PATH)
-VERILATOR_CFLAGS += -CFLAGS -I$(NEMU_HOME)/tools/capstone/repo/include
 VERILATOR_CFLAGS += -CFLAGS -include -CFLAGS $(AUTOCONF_H)
-VERILATOR_CFLAGS += -CFLAGS "$(SDL2_CFLAGS)"
+endif
 
 # FST波形追踪 (Kconfig CONFIG_FST_WAVE)
 ifeq ($(CONFIG_FST_WAVE), y)

@@ -9,6 +9,7 @@
 !/E/**
 !Makefile
 !README.md
+!PROJECT_STATUS.md
 !.gitignore
 !setup.sh
 **/.gitignore
