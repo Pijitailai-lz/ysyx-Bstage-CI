@@ -43,17 +43,6 @@ module ysyx_25110284_AXI_Interconnect (
   reg       aw_done;
   reg       w_done;
 
-`ifdef  SOC_TARGET
-  function is_mrom_addr;
-    input [31:0] addr;
-    begin
-      is_mrom_addr =
-          (addr >= 32'h2000_0000) &
-          (addr <= 32'h2000_0FFF);
-    end
-  endfunction
-`endif
-
   function is_mem_addr;
     input [31:0] addr;
     begin
@@ -66,14 +55,19 @@ module ysyx_25110284_AXI_Interconnect (
   endfunction
 
   function is_clint_addr;
+`ifdef  NPC_TARGET
     input [31:0] addr;
     begin
       is_clint_addr = (addr == 32'h1000_0018) | (addr == 32'h1000_001c);
     end
+`elsif SOC_TARGET
+    input [31:0] addr;
+    begin
+      is_clint_addr = (addr >= 32'h0200_0000) & (addr < 32'h0200_FFFF);
+    end
+`endif
   endfunction
 
-
-  // CLINT stays local; memory/DPI handles RAM and simulation MMIO.
   function [1:0] decode_target;
     input [31:0] addr;
 `ifdef  NPC_TARGET
@@ -84,8 +78,8 @@ module ysyx_25110284_AXI_Interconnect (
     end
 `elsif SOC_TARGET
     begin
-      if (is_mrom_addr(addr)) decode_target = TARGET_MEM;
-      else decode_target = TARGET_ERR;
+      if (is_clint_addr(addr)) decode_target = TARGET_CLINT;   // 本地 CLINT
+      else decode_target = TARGET_MEM;     // 其余全部交给 ysyxSoC 总线
     end
 `endif
   endfunction
@@ -364,7 +358,7 @@ module ysyx_25110284_AXI_Interconnect (
   end
 `elsif NPC_TARGET
   assign soc_m2s = '0;
-  ysyx_25110284_Memory #(.ADDR_WIDTH(8), .DATA_WIDTH(32)) mem (
+  ysyx_25110284_Memory #(.DATA_WIDTH(32)) mem (
     .clk(clk),
     .rst(rst),
     .axi_m2s(mem_m2s),

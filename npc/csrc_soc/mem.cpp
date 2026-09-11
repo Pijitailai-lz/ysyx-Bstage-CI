@@ -26,8 +26,6 @@ long soc_load_image(const char *filename) {
 
 extern "C" void flash_read(int32_t addr, int32_t *data) { assert(0); }
 extern "C" void mrom_read(int32_t addr, int32_t *data) {
-    // MROMHelper 是组合逻辑, verilator 会对它反复求值,
-    // 同一笔读可能被调用好几次, 所以只按"地址变化"计数。
     static uint32_t last_addr = 0;
     static int has_last = 0;
     if (!has_last || last_addr != (uint32_t)addr) {
@@ -36,14 +34,13 @@ extern "C" void mrom_read(int32_t addr, int32_t *data) {
         if (g_mrom_reads == 0) g_first_read_addr = (uint32_t)addr;
         g_mrom_reads++;
     }
-    *data = 0x00100073;
+    *data = (int32_t)soc_read_word((uint32_t)addr);
     return;
 }
 
-/*
 // 从镜像里取一个 32 位小端字; 镜像没覆盖的地址读 0。
 uint32_t soc_read_word(uint32_t addr) {
-    int64_t off = (int64_t)addr - (int64_t)IMG_BASE;
+    int64_t off = (int64_t)addr - (int64_t)MROM_BASE;
     uint32_t data = 0;
     for (int i = 0; i < 4; i++) {
         int64_t idx = off + i;
@@ -53,17 +50,3 @@ uint32_t soc_read_word(uint32_t addr) {
     return data;
 }
 
-// MROM 拿到的是总线上的绝对地址
-extern "C" void mrom_read(int raddr, int *rdata) {
-    if (g_mrom_reads == 0) g_first_read_addr = (uint32_t)raddr;
-    g_mrom_reads++;
-    *rdata = (int)soc_read_word((uint32_t)raddr);
-}
-
-// flash 是片外设备, 拿到的是 flash 内部偏移
-extern "C" void flash_read(int addr, int *data) {
-    if (g_flash_reads == 0) g_first_read_addr = FLASH_BASE + (uint32_t)addr;
-    g_flash_reads++;
-    *data = (int)soc_read_word(FLASH_BASE + (uint32_t)addr);
-}
-*/

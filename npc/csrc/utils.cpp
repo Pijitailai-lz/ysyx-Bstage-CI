@@ -128,11 +128,6 @@ extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask) {
     }
 }
 
-// ysyxSoC 目标的 DPI-C 桩：SoC/perip(flash, MROM) 会 import 这两个函数，
-// 独立 NPC 仿真用不到，这里给占位定义以满足链接。
-extern "C" void flash_read(int32_t addr, int32_t *data) { assert(0); }
-extern "C" void mrom_read(int32_t addr, int32_t *data) { assert(0); }
-
 void itrace(Vysyx_25110284* top) {
     if(!top->reset){
     char buf[128];

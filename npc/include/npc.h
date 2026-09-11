@@ -107,6 +107,5 @@ long load_binary(const char *filename);
 void execute_once(Vysyx_25110284* top);
 void execute_n_times(Vysyx_25110284* top, uint64_t n);
 void sdb_mainloop();
-void setup_simple_memory_test();
 
 #endif // __NPC_H__

@@ -21,7 +21,6 @@
 #define PSRAM_BASE  0x80000000
 #define SDRAM_BASE  0xa0000000
 
-#define IMG_BASE   FLASH_BASE
 #define MAX_CYCLES (100ull * 1000 * 1000)
 
 extern VysyxSoCFull *g_top;

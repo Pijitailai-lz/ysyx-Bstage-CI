@@ -1,16 +1,13 @@
 `include "NPC_defines.v"
 
 // AXI4 memory slave. Only single-beat transactions are implemented.
-// Simulation uses DPI pmem. Synthesis/Yosys uses a small on-chip memory array.
-module ysyx_25110284_Memory #(parameter ADDR_WIDTH = 8, DATA_WIDTH = 32) (
+module ysyx_25110284_Memory #(DATA_WIDTH = 32) (
   input  clk, input  rst,
   input  axi_m2s_bundle_t axi_m2s,
   output axi_s2m_bundle_t axi_s2m
 );
 
-`ifdef  YOSYS
-  reg [DATA_WIDTH-1:0] mem [0:(1<<ADDR_WIDTH)-1];
-`else
+`ifndef  YOSYS
   import "DPI-C" function int  pmem_read_dpi (input int raddr);
   import "DPI-C" function void pmem_write_dpi(input int waddr, input int wdata, input byte wmask);
 `endif
@@ -23,7 +20,6 @@ module ysyx_25110284_Memory #(parameter ADDR_WIDTH = 8, DATA_WIDTH = 32) (
   reg [DATA_WIDTH/8-1:0] wstrb_r;
   reg        aw_pending;
   reg        w_pending;
-  integer i;
 
   always @(*) begin
     axi_s2m = '0;
@@ -39,11 +35,9 @@ module ysyx_25110284_Memory #(parameter ADDR_WIDTH = 8, DATA_WIDTH = 32) (
   wire aw_fire = axi_m2s.awvalid & axi_s2m.awready;
   wire w_fire  = axi_m2s.wvalid  & axi_s2m.wready;
   wire write_ready = (aw_pending | aw_fire) & (w_pending | w_fire) & !bvalid_r;
-  wire [ADDR_WIDTH-1:0] raddr = axi_m2s.araddr[ADDR_WIDTH+1:2];
   wire [31:0] write_addr = aw_fire ? axi_m2s.awaddr : awaddr_r;
   wire [DATA_WIDTH-1:0] write_data = w_fire ? axi_m2s.wdata : wdata_r;
   wire [DATA_WIDTH/8-1:0] write_strb = w_fire ? axi_m2s.wstrb : wstrb_r;
-  wire [ADDR_WIDTH-1:0] waddr = write_addr[ADDR_WIDTH+1:2];
 
   always @(posedge clk or posedge rst) begin
     if (rst) begin
@@ -57,9 +51,7 @@ module ysyx_25110284_Memory #(parameter ADDR_WIDTH = 8, DATA_WIDTH = 32) (
       w_pending <= 1'b0;
     end else begin
       if (axi_m2s.arvalid & axi_s2m.arready) begin
-`ifdef  YOSYS
-        rdata_r  <= mem[raddr];
-`else
+`ifndef  YOSYS
         rdata_r  <= pmem_read_dpi(axi_m2s.araddr);
 `endif
         rvalid_r <= 1'b1;
@@ -77,11 +69,7 @@ module ysyx_25110284_Memory #(parameter ADDR_WIDTH = 8, DATA_WIDTH = 32) (
         w_pending <= 1'b1;
       end
       if (write_ready) begin
-`ifdef  YOSYS
-        for (i = 0; i < DATA_WIDTH/8; i = i + 1) begin
-          if (write_strb[i]) mem[waddr][i*8+:8] <= write_data[i*8+:8];
-        end
-`else
+`ifndef  YOSYS
         pmem_write_dpi(write_addr, write_data, {4'b0, write_strb});
 `endif
         bvalid_r <= 1'b1;
