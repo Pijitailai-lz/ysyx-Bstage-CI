@@ -32,7 +32,12 @@ module ysyx_25110284_IFU (
 
   always @(posedge clk or posedge rst) begin
     if (rst) begin
+
+`ifdef NPC_TARGET
       pc_r <= 32'h80000000;
+`elsif SOC_TARGET
+      pc_r <= 32'h20000000;
+`endif
       state <= IDLE;
       arvalid_r <= 1'b1;
       inst_valid <= 1'b0;

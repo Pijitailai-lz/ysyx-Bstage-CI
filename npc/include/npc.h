@@ -109,8 +109,4 @@ void execute_n_times(Vysyx_25110284* top, uint64_t n);
 void sdb_mainloop();
 void setup_simple_memory_test();
 
-//SoC:
-extern "C" void flash_read(int32_t addr, int32_t *data);
-extern "C" void mrom_read(int32_t addr, int32_t *data);
-
 #endif // __NPC_H__

@@ -25,7 +25,20 @@ long soc_load_image(const char *filename) {
 }
 
 extern "C" void flash_read(int32_t addr, int32_t *data) { assert(0); }
-extern "C" void mrom_read(int32_t addr, int32_t *data) { assert(0); }
+extern "C" void mrom_read(int32_t addr, int32_t *data) {
+    // MROMHelper 是组合逻辑, verilator 会对它反复求值,
+    // 同一笔读可能被调用好几次, 所以只按"地址变化"计数。
+    static uint32_t last_addr = 0;
+    static int has_last = 0;
+    if (!has_last || last_addr != (uint32_t)addr) {
+        has_last = 1;
+        last_addr = (uint32_t)addr;
+        if (g_mrom_reads == 0) g_first_read_addr = (uint32_t)addr;
+        g_mrom_reads++;
+    }
+    *data = 0x00100073;
+    return;
+}
 
 /*
 // 从镜像里取一个 32 位小端字; 镜像没覆盖的地址读 0。

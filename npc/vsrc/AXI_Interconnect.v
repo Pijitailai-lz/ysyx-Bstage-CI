@@ -43,7 +43,17 @@ module ysyx_25110284_AXI_Interconnect (
   reg       aw_done;
   reg       w_done;
 
-  // 地址映射：这些判断只负责“这个地址属于哪个设备”。
+`ifdef  SOC_TARGET
+  function is_mrom_addr;
+    input [31:0] addr;
+    begin
+      is_mrom_addr =
+          (addr >= 32'h2000_0000) &
+          (addr <= 32'h2000_0FFF);
+    end
+  endfunction
+`endif
+
   function is_mem_addr;
     input [31:0] addr;
     begin
@@ -62,14 +72,22 @@ module ysyx_25110284_AXI_Interconnect (
     end
   endfunction
 
+
   // CLINT stays local; memory/DPI handles RAM and simulation MMIO.
   function [1:0] decode_target;
     input [31:0] addr;
+`ifdef  NPC_TARGET
     begin
       if (is_clint_addr(addr)) decode_target = TARGET_CLINT;
       else if (is_mem_addr(addr)) decode_target = TARGET_MEM;
       else decode_target = TARGET_ERR;
     end
+`elsif SOC_TARGET
+    begin
+      if (is_mrom_addr(addr)) decode_target = TARGET_MEM;
+      else decode_target = TARGET_ERR;
+    end
+`endif
   endfunction
 
   //LSU请求
