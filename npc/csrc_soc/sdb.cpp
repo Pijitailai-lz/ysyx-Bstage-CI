@@ -12,6 +12,10 @@ static uint32_t cpu_pc(VysyxSoCFull *top) {
     return top->rootp->ysyxSoCFull__DOT__asic__DOT__cpu__DOT__cpu__DOT__pc;
 }
 
+static int cmd_q(char *args) {
+    return -1;
+}
+
 static int cmd_si(char *args) {
     if (g_trap != 0) {
         printf("\033[1;33m[soc] The simulation has already halted. Command ignored.\033[0m\n");
@@ -54,6 +58,7 @@ static struct {
     const char *description;
     int (*handler)(char *);
 } cmd_table[] = {
+    { "q", "Exit NPC", cmd_q },
     { "si", "Step into the next instruction", cmd_si },
     { "c",  "Continue execution",             cmd_c  },
 };
