@@ -65,6 +65,8 @@ VERILATOR_CFLAGS += -MMD --build -cc \
 				--public-flat-rw \
 				--timescale "1ns/1ns" \
 				--no-timing
+# 每次 $write/$display 之后 fflush; 否则没有换行的输出会卡在 stdio 缓冲区里
+VERILATOR_CFLAGS += --autoflush
 VERILATOR_CFLAGS += $(TARGET_DEF)
 VERILATOR_CFLAGS += $(TARGET_INC)
 VERILATOR_LDFLAGS += -lreadline -ldl                #ldl for dlopen
