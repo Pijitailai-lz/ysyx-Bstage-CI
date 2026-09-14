@@ -26,7 +26,7 @@ int main(int argc, char **argv) {
     const char *bin_file = NULL;
 
     for (int i = 1; i < argc; i++) {
-        if (argv[i][0] != '-') {
+        if (strstr(argv[i], ".bin")) {
             bin_file = argv[i];
         }
     }

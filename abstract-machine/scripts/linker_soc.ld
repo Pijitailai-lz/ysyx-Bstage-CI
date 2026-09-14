@@ -24,10 +24,10 @@ SECTIONS {
     *(.sbss*)
     *(.scommon)
   }
-  _stack_top = ALIGN(0x1000);
-  . = _stack_top + 0x8000;
-  _stack_pointer = .;
+  _heap_start    = 0x0f000000;
+  _heap_end      = 0x0f001000;
+  _stack_top     = 0x0f002000;
+  _stack_pointer = _stack_top;
   end = .;
   _end = .;
-  _heap_start = ALIGN(0x1000);
 }

@@ -40,7 +40,9 @@ extern "C" void mrom_read(int32_t addr, int32_t *data) {
 
 // 从镜像里取一个 32 位小端字; 镜像没覆盖的地址读 0。
 uint32_t soc_read_word(uint32_t addr) {
-    int64_t off = (int64_t)addr - (int64_t)MROM_BASE;
+    // 必须按 4 字节对齐: 真实存储器返回的是包含 addr 的那个字,
+    // 再由 LSU 用 addr[1:0] 挑字节; 不取对齐会让 lb/lh 读错字节。
+    int64_t off = (int64_t)(addr & ~3u) - (int64_t)MROM_BASE;
     uint32_t data = 0;
     for (int i = 0; i < 4; i++) {
         int64_t idx = off + i;
