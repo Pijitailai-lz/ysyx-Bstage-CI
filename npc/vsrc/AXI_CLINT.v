@@ -10,8 +10,14 @@ module ysyx_25110284_AXI_CLINT (
 
   localparam RESP_OKAY       = 2'b00;
   localparam RESP_SLVERR     = 2'b10;
+
+`ifdef NPC_TARGET
   localparam UPTIME_LO_ADDR  = 32'h1000_0018;
   localparam UPTIME_HI_ADDR  = 32'h1000_001c;
+`elsif SOC_TARGET
+  localparam UPTIME_LO_ADDR  = 32'h0200_0018;
+  localparam UPTIME_HI_ADDR  = 32'h0200_001c;
+`endif
 
   reg        rvalid_r;
   reg [31:0] rdata_r;
