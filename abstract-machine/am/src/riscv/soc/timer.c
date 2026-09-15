@@ -4,19 +4,8 @@
 #define NPC_CLINT_FREQ_HZ 3000000ull
 
 void __am_timer_init() {
-}//
-
-/*old:
-void __am_timer_uptime(AM_TIMER_UPTIME_T *uptime) {//
-  uint32_t hi1, hi2, lo;
-  do {
-    hi1 = inl(0x1000001c);
-    lo  = inl(0x10000018);
-    hi2 = inl(0x1000001c);
-  } while (hi1 != hi2); 
-  uptime->us = ((uint64_t)hi1 << 32) | lo;
 }
-*/
+
 void __am_timer_uptime(AM_TIMER_UPTIME_T *uptime) {//
   uint32_t hi1, hi2, lo;
   do {
@@ -38,4 +27,4 @@ void __am_timer_rtc(AM_TIMER_RTC_T *rtc) {
   rtc->day    = 0;
   rtc->month  = 0;
   rtc->year   = 2026;
-}//
+}

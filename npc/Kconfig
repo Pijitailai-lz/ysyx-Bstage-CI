@@ -10,7 +10,8 @@ config TARGET_NPC
     bool "riscv32e-npc"
     help
       Simulate the NPC core itself.
-      RTL from vsrc/, top module = top.
+      RTL from vsrc/, top module = ysyx_25110284.
+      Testbench sources are taken from csrc/.
 
 config TARGET_SOC
     bool "ysyxSoC"
@@ -21,6 +22,9 @@ config TARGET_SOC
       Requires running `make verilog` in ysyxSoC first.
 
 endchoice
+
+if TARGET_NPC
+menu "riscv32e-npc"
 
 config BATCH
     bool "Batch execution mode"
@@ -73,3 +77,15 @@ config YOSYS
     help
       Replace DPI-C-based memory access with on-chip 256x32b memories
       (IMEM + DMEM) for yosys synthesis. DPI-C imports are disabled.
+
+endmenu
+
+endif
+
+if TARGET_SOC
+
+menu "ysyxSoC"
+# 目前 ysyxSoC 侧没有额外选项; 以后加波形/trace 就放在这里
+endmenu
+
+endif
