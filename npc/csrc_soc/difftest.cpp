@@ -1,5 +1,6 @@
 #include "soc.h"
 
+#ifdef CONFIG_SOC_DIFFTEST
 void difftest_skip_ref() {
     is_skip_difftest = true;
 }
@@ -67,16 +68,18 @@ void difftest() {
         printf("\033[1;31m[Difftest] PC Mismatch!  \033[0m");
         printf("Expected: 0x%08x, Actual: 0x%08x\n", ref_regs.pc, dut_regs.pc);
         SoC_state.state = SoC_ABORT;
-        SoC_state.halt_pc = dut_regs.pc;
+        SoC_state.halt_pc = commit_pc;
         return;
     }
     for (int i = 0; i < 16; i++) {
         if (dut_regs.gpr[i] != ref_regs.gpr[i]) {
-            printf("\033[1;31m[Difftest] GPR[%d] Mismatch at PC 0x%08x!\033[0m\n", i, dut_regs.pc);
+            printf("\033[1;31m[Difftest] GPR[%d] Mismatch at PC 0x%08x!\033[0m\n", i, commit_pc);
             printf("Expected: 0x%08x, Actual: 0x%08x\n", ref_regs.gpr[i], dut_regs.gpr[i]);
             SoC_state.state = SoC_ABORT;
-            SoC_state.halt_pc = dut_regs.pc;
+            SoC_state.halt_pc = commit_pc;
             return;
         }
     }
 }
+
+#endif // CONFIG_SOC_DIFFTEST

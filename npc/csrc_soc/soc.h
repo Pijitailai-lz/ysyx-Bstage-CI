@@ -67,15 +67,17 @@ extern uint64_t g_mrom_reads;    // SoC 的 MROM 被访问次数
 extern uint64_t g_flash_reads;   // SoC 的 flash 被访问次数
 extern uint32_t g_first_read_addr;   // 第一次读到的地址, 便于定位启动路径
 
-//difftest
+#ifdef CONFIG_SOC_DIFFTEST
 extern bool is_skip_difftest;
 void soc_to_nemu_state(CPU_state *s);
 extern void (*ref_difftest_memcpy)(uint32_t addr, void *buf, size_t n, bool direction);
 extern void (*ref_difftest_regcpy)(void *dut, bool direction);
 extern void (*ref_difftest_exec)(uint64_t n);
 extern void (*ref_difftest_init)(int port);
+extern uint32_t commit_pc;
 void init_difftest(char *ref_so_file, long img_size);
 void difftest();
 void difftest_skip_ref();
+#endif
 
 #endif // __SoC_SOC_H__

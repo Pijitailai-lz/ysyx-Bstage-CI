@@ -3,7 +3,9 @@
 VysyxSoCFull *g_top = NULL;
 uint64_t g_cycle = 0;
 long img_size = 0;
+#ifdef CONFIG_SOC_DIFFTEST
 bool is_skip_difftest = false;
+#endif
 SoC_State SoC_state = { .state = SoC_STOP };
 
 extern "C" void notify_ebreak(int ebreak_code, int pc) {
@@ -24,15 +26,19 @@ static const char *soc_logo =
 
 int main(int argc, char **argv) {
     const char *bin_file = NULL;
+#ifdef CONFIG_SOC_DIFFTEST
     char *diff_so_file = NULL;
+#endif
 
     for (int i = 1; i < argc; i++) {
         if (strstr(argv[i], ".bin")) {
             bin_file = argv[i];
         }
+#ifdef CONFIG_SOC_DIFFTEST
         else if (strcmp(argv[i], "--diff") == 0 && i + 1 < argc) {
             diff_so_file = argv[++i];
         }
+#endif
     }
 
     if (bin_file == NULL) {
@@ -58,9 +64,11 @@ int main(int argc, char **argv) {
     soc_reset(top);
     printf("\033[1;32mSoC Reset Finished.\033[0m\n");
     
+#ifdef CONFIG_SOC_DIFFTEST
     if (diff_so_file != NULL) {
         init_difftest(diff_so_file, img_size);
     }
+#endif
 
     sdb_mainloop();
     printf("SoC memory access: MROM %llu reads, flash %llu reads",

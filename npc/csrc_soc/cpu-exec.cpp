@@ -2,24 +2,31 @@
 
 #define CPU(name) (top->rootp->ysyxSoCFull__DOT__asic__DOT__cpu__DOT__cpu__DOT__##name)
 
+#ifdef CONFIG_SOC_DIFFTEST
 static bool retiring = false;
 // 当前这条指令有没有碰过 NEMU 不认识的地址 (设备)
 static bool dev_access = false;
+uint32_t commit_pc = 0;
+#endif
 
 void soc_tick(VysyxSoCFull *top) {
     top->clock = 1; top->eval();
     top->clock = 0; top->eval();
     g_cycle++;
 
+#ifdef CONFIG_SOC_DIFFTEST
     if (retiring && SoC_state.state == SoC_RUNNING) {
         if (dev_access) difftest_skip_ref();
         difftest();
         dev_access = false;
     }
+#endif
 
     if (SoC_state.state != SoC_RUNNING) return;
 
+#ifdef CONFIG_SOC_DIFFTEST
     retiring = (CPU(inst_valid) == 1 && CPU(lsu_stall) == 0);
+    commit_pc = CPU(pc);
     uint32_t addr = 0;
     bool hit = false;
     if (CPU(io_master_arvalid) && CPU(io_master_arready)) { addr = CPU(io_master_araddr); hit = true; }
@@ -30,6 +37,7 @@ void soc_tick(VysyxSoCFull *top) {
           (addr >= PSRAM_BASE && addr < PSRAM_BASE + 0x8000000))) {
         dev_access = true;
     }
+#endif
 }
 
 void soc_reset(VysyxSoCFull *top) {

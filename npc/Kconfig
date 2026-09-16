@@ -85,7 +85,15 @@ endif
 if TARGET_SOC
 
 menu "ysyxSoC"
-# 目前 ysyxSoC 侧没有额外选项; 以后加波形/trace 就放在这里
+
+config SOC_DIFFTEST
+    bool "Enable diff testing (NEMU)"
+    default y
+    help
+      Compare the DUT with NEMU instruction by instruction.
+      Needs MROM/SRAM support in NEMU (nemu/src/memory/paddr.c);
+      at runtime the reference model is given with --diff <nemu .so>.
+
 endmenu
 
 endif
