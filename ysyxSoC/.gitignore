@@ -1,0 +1,17 @@
+*.*
+*
+!*/
+!.gitignore
+!src/**
+!perip/**
+!spec/**
+!ready-to-run/**
+!build.sc
+!Makefile
+!.mill-version
+!patch/rocket-chip.patch
+!patch/update-firtool.sh
+out/
+build/
+rocket-chip/
+patch/firtool/

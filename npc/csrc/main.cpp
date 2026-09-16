@@ -1,6 +1,11 @@
 #include "npc.h"
+#include <limits.h>
 
-Vtop* g_top = NULL;
+Vysyx_25110284* g_top = NULL;
+#ifdef CONFIG_FST_WAVE
+VerilatedFstC* tfp = NULL;
+uint64_t sim_time = 0;
+#endif
 long img_size = 0;
 bool is_skip_difftest = false;
 NPCState npc_state = { .state = NPC_STOP };
@@ -49,10 +54,27 @@ int main(int argc, char** argv) {
         return -1;
     }
 
-    Vtop* top = new Vtop();
+#ifdef CONFIG_FST_WAVE
+    Verilated::traceEverOn(true);
+#endif
+    Vysyx_25110284* top = new Vysyx_25110284();
     g_top = top;
+
+#ifdef CONFIG_FST_WAVE
+    tfp = new VerilatedFstC();
+    top->trace(tfp, 99);
+    const char *npc_home = getenv("NPC_HOME");
+    assert(npc_home != NULL);
+    char wave_path[PATH_MAX];
+    int path_len = snprintf(wave_path, sizeof(wave_path), "%s/build/wave.fst", npc_home);
+    assert(path_len > 0 && path_len < (int)sizeof(wave_path));
+    tfp->open(wave_path);
+#endif
+
     npc_state.state = NPC_STOP;
     reset(top);
+    welcome();
+    printf("\033[1;32mNPC Reset Finished.\033[0m\n");
 
 #ifdef CONFIG_FTRACE
     if (elf_file != NULL) {
@@ -68,17 +90,20 @@ int main(int argc, char** argv) {
     }
 #endif
 
-    welcome();
-    
-    printf("\033[1;32mNPC Reset Finished.\033[0m\n");
-
 #ifdef CONFIG_DEVICE
     init_device();
 #endif
-
+#ifdef CONFIG_BATCH
+    execute_n_times(top,-1);
+#else
     sdb_mainloop();
+#endif
     int ret = (npc_state.state == NPC_END && npc_state.halt_ret == 0) ? 0 : 1;
 
+#ifdef CONFIG_FST_WAVE
+    tfp->close();
+    delete tfp;
+#endif
     delete top;
     return ret;
 }

@@ -4,5 +4,4 @@
  * NPC Configuration Menu
  *
  */
-#define CONFIG_DEVICE 1
-#define CONFIG_DIFFTEST 1
+#define CONFIG_TARGET_SOC 1

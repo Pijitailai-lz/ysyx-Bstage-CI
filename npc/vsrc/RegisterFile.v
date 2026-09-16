@@ -1,4 +1,4 @@
-module RegisterFile #(
+module ysyx_25110284_RegisterFile #(
     parameter ADDR_WIDTH = 5,
     parameter DATA_WIDTH = 32
 )(

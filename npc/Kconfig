@@ -1,0 +1,91 @@
+mainmenu "NPC Configuration Menu"
+
+choice
+    prompt "Simulation target"
+    default TARGET_NPC
+    help
+      Select which design to simulate.
+
+config TARGET_NPC
+    bool "riscv32e-npc"
+    help
+      Simulate the NPC core itself.
+      RTL from vsrc/, top module = ysyx_25110284.
+      Testbench sources are taken from csrc/.
+
+config TARGET_SOC
+    bool "ysyxSoC"
+    help
+      Simulate the full ysyxSoC.
+      RTL = ysyxSoCFull.v + perip/, top module = ysyxSoCFull.
+      Testbench sources are taken from csrc_soc/ instead of csrc/.
+      Requires running `make verilog` in ysyxSoC first.
+
+endchoice
+
+if TARGET_NPC
+menu "riscv32e-npc"
+
+config BATCH
+    bool "Batch execution mode"
+    default y
+    help
+      Enable batch mode to run program automatically.
+
+menu "Tracing"
+config FST_WAVE
+    bool "Enable FST waveform tracing"
+    default y
+    help
+      Enable FST waveform generation during simulation.
+      Waveform file (wave.fst) can be viewed with GTKWave.
+
+config ITRACE
+    bool "Enable instruction tracer (ITrace)"
+    default y
+    help
+      Enable the instruction tracer to log every executed instruction.
+
+config MTRACE
+    bool "Enable memory tracer (MTrace)"
+    default n
+    help
+      Log all memory read/write operations.
+
+config FTRACE
+    bool "Enable function tracer (Ftrace)"
+    default n
+    help
+      Enable function call/return tracing based on ELF symbols.
+endmenu
+
+config DIFFTEST
+    bool "Enable diff testing"
+    default n
+    help
+      Enable diff testing to compare the output of the program with NEMU.
+
+config DEVICE
+    bool "Enable VGA and KEYBOARD"
+    default n
+    help
+      Enable VGA and KEYBOARD device drivers.
+
+config YOSYS
+    bool "Yosys synthesis mode (replace DPI-C with on-chip memories)"
+    default n
+    help
+      Replace DPI-C-based memory access with on-chip 256x32b memories
+      (IMEM + DMEM) for yosys synthesis. DPI-C imports are disabled.
+
+endmenu
+
+endif
+
+if TARGET_SOC
+
+menu "ysyxSoC"
+# 目前 ysyxSoC 侧没有额外选项; 以后加波形/trace 就放在这里
+endmenu
+
+endif

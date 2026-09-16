@@ -26,7 +26,7 @@ image: image-dep
 	@echo + OBJCOPY "->" $(IMAGE_REL).bin
 	@$(OBJCOPY) -S --set-section-flags .bss=alloc,contents -O binary $(IMAGE).elf $(IMAGE).bin
 	
-NPC_EXEC = $(NPC_HOME)/build/top
+NPC_EXEC = $(NPC_HOME)/build/ysyx_25110284
 NEMU_SO = $(NEMU_HOME)/build/riscv32-nemu-interpreter-so
 
 run: insert-arg

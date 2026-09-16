@@ -2,7 +2,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include "npc.h"
-#include "Vtop___024root.h"
+#include "Vysyx_25110284___024root.h"
 
 void difftest_skip_ref() {
     is_skip_difftest = true;
@@ -16,12 +16,12 @@ void (*ref_difftest_init)(int port) = NULL;
 void npc_to_nemu_state(CPU_state *s) {
     s->pc = g_top->pc; 
     for (int i = 0; i < 32; i++) {
-        s->gpr[i] = g_top->rootp->top__DOT__regfile_inst__DOT__rf[i];
+        s->gpr[i] = g_top->rootp->ysyx_25110284__DOT__regfile_inst__DOT__rf[i];
     }
-     s -> mstatus = g_top->rootp->top__DOT__csr_inst__DOT__mstatus;
-     s -> mtvec = g_top->rootp->top__DOT__csr_inst__DOT__mtvec;
-     s -> mepc = g_top->rootp->top__DOT__csr_inst__DOT__mepc;
-     s -> mcause = g_top->rootp->top__DOT__csr_inst__DOT__mcause;
+     s -> mstatus = g_top->rootp->ysyx_25110284__DOT__csr_inst__DOT__mstatus;
+     s -> mtvec = g_top->rootp->ysyx_25110284__DOT__csr_inst__DOT__mtvec;
+     s -> mepc = g_top->rootp->ysyx_25110284__DOT__csr_inst__DOT__mepc;
+     s -> mcause = g_top->rootp->ysyx_25110284__DOT__csr_inst__DOT__mcause;
 }
 
 void init_difftest(char *ref_so_file, long img_size) {
@@ -32,7 +32,6 @@ void init_difftest(char *ref_so_file, long img_size) {
         printf("Failed to load %s: %s\n", ref_so_file, dlerror());
         assert(0);
     }
-
     ref_difftest_memcpy = (void (*)(uint32_t, void*, size_t, bool))dlsym(handle, "difftest_memcpy");
     ref_difftest_regcpy = (void (*)(void*, bool))dlsym(handle, "difftest_regcpy");
     ref_difftest_exec   = (void (*)(uint64_t))dlsym(handle, "difftest_exec");
@@ -61,7 +60,6 @@ void difftest() {
         is_skip_difftest = false;
         return;
     }
-
         ref_difftest_exec(1);
     ref_difftest_regcpy(&ref_regs, false);
 

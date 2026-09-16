@@ -1,48 +1,111 @@
-TOPNAME = top
-BUILD_DIR = ./build
-OBJ_DIR = $(BUILD_DIR)/obj_dir
-BIN = $(BUILD_DIR)/$(TOPNAME)
+# ============================================================================
+# NPC / ysyxSoC 仿真
+#
+#   make menuconfig   选择仿真目标(riscv32e-npc / ysyxSoC) 以及各自的选项
+#   make              编译出 build/ysyx_25110284 或 build/ysyxSoCFull
+#   make run ARGS=... 直接跑仿真
+#   make hello        编译并运行 AM 的 hello
+#   make syn / sta    Yosys 综合 / 时序分析
+#   make clean
+#
+# 两个目标各有一套独立的测试台, 由 Kconfig 的 TARGET_* 切换:
+#   csrc/      NPC 独立仿真 (顶层 ysyx_25110284, 有 difftest/trace)
+#   csrc_soc/  SoC 仿真     (顶层 ysyxSoCFull, 只能看 UART 输出)
+# ============================================================================
 
+# ---------------------------------------------------------------- Kconfig ---
 KCONFIG_CONFIG = $(abspath .config)
-AUTOCONF_H = $(abspath include/generated/autoconf.h)
-KCONFIG_PATH = $(abspath tools/kconfig)
-MCONF = $(KCONFIG_PATH)/build/mconf
-CONF  = $(KCONFIG_PATH)/build/conf
-
+AUTOCONF_H     = $(abspath include/generated/autoconf.h)
+KCONFIG_PATH   = $(abspath tools/kconfig)
+MCONF          = $(KCONFIG_PATH)/build/mconf
+CONF           = $(KCONFIG_PATH)/build/conf
 -include $(KCONFIG_CONFIG)
 
-default: $(BIN)
+# ------------------------------------------------------------ 目录与工具 ---
+BUILD_DIR     = ./build
+YSYX_HOME    ?= $(abspath $(CURDIR)/..)
+YSYXSOC_PERIP := $(YSYX_HOME)/ysyxSoC/perip
+YSYXSOC_FULL  := $(YSYX_HOME)/ysyxSoC/build/ysyxSoCFull.v
+YOSYS_STA     := $(YSYX_HOME)/yosys-sta
 
-VERILATOR = verilator
-INC_PATH = $(abspath ./include)
-GEN_INC_PATH = $(abspath ./include/generated)
-LIBCAPSTONE = $(NEMU_HOME)/tools/capstone/repo/libcapstone.so.5
-SDL2_CFLAGS := $(shell sdl2-config --cflags)
+VERILATOR     = verilator
+GEN_INC_PATH  = $(abspath ./include/generated)    # autoconf.h 在这儿
+LIBCAPSTONE   = $(NEMU_HOME)/tools/capstone/repo/libcapstone.so.5
+SDL2_CFLAGS  := $(shell sdl2-config --cflags)
 SDL2_LDFLAGS := $(shell sdl2-config --libs)
 
+HELLO_DIR       := $(YSYX_HOME)/am-kernels/kernels/hello
+COREMARK_DIR    := $(YSYX_HOME)/am-kernels/benchmarks/coremark
+MICROBENCH_DIR  := $(YSYX_HOME)/am-kernels/benchmarks/microbench
+TYPING_GAME_DIR := $(YSYX_HOME)/am-kernels/kernels/typing-game
+RTT_DIR         := $(YSYX_HOME)/rt-thread-am/bsp/abstract-machine
+
+# ------------------------------------------------- 按 Kconfig 切换目标 ---
+# CPU 自身的 RTL (两个目标都要)
+NPC_VSRCS = $(shell find $(abspath ./vsrc) -type f -name "*.v")
+
+ifeq ($(CONFIG_TARGET_SOC), y)
+  TOPNAME    = ysyxSoCFull
+  TARGET_DEF = -DSOC_TARGET
+  VSRCS      = $(shell find $(YSYXSOC_PERIP) -type f -name "*.v") \
+               $(YSYXSOC_FULL) \
+               $(NPC_VSRCS)
+  TARGET_INC = -I$(YSYXSOC_PERIP)/uart16550/rtl \
+               -I$(YSYXSOC_PERIP)/spi/rtl \
+               -I$(abspath ./vsrc)
+  CSRCS      = $(shell find $(abspath ./csrc_soc) -name "*.cpp")
+  SIM_INC    = -I$(abspath ./csrc_soc)
+  OBJ_DIR    = $(BUILD_DIR)/obj_dir_soc
+else
+  TOPNAME    = ysyx_25110284
+  TARGET_DEF = -DNPC_TARGET
+  VSRCS      = $(NPC_VSRCS)
+  TARGET_INC = -I$(abspath ./vsrc)
+  CSRCS      = $(shell find $(abspath ./csrc) -name "*.cpp")
+  SIM_INC    = -I$(abspath ./csrc)
+  OBJ_DIR    = $(BUILD_DIR)/obj_dir
+endif
+
+BIN = $(BUILD_DIR)/$(TOPNAME)
+
+# --------------------------------------------------------- Verilator 参数 ---
 VERILATOR_CFLAGS += -MMD --build -cc \
-				-O3 --x-assign fast --x-initial fast --noassert \
-				--public-flat-rw
-VERILATOR_LDFLAGS += -lreadline -ldl                #ldl for dlopen
-VERILATOR_CFLAGS += -j $(shell nproc)
-VERILATOR_CFLAGS += -CFLAGS -I$(INC_PATH)
+                    -O3 --x-assign fast --x-initial fast --noassert \
+                    --public-flat-rw \
+                    --timescale "1ns/1ns" \
+                    --no-timing \
+                    -j $(shell nproc)
+
+# 每次 $write/$display 之后 fflush, 否则没有换行的输出会卡在 stdio 缓冲区里
+VERILATOR_CFLAGS += --autoflush
+# 把 autoconf.h 并进预编译头(不是用 -include, 避免和 verilator 自带的 PCH 抢位置)
+# 这样两个目标的 C++ 测试台都能用 Kconfig 宏 (CONFIG_*)
+VERILATOR_CFLAGS += --compiler-include $(AUTOCONF_H)
+
+VERILATOR_CFLAGS += $(TARGET_DEF)
+VERILATOR_CFLAGS += $(TARGET_INC)
+VERILATOR_CFLAGS += -CFLAGS $(SIM_INC)
 VERILATOR_CFLAGS += -CFLAGS -I$(GEN_INC_PATH)
 VERILATOR_CFLAGS += -CFLAGS -I$(NEMU_HOME)/tools/capstone/repo/include
-VERILATOR_CFLAGS += -CFLAGS -include -CFLAGS $(AUTOCONF_H)
 VERILATOR_CFLAGS += -CFLAGS "$(SDL2_CFLAGS)"
+
 MY_LDFLAGS += -lreadline -ldl $(SDL2_LDFLAGS)
 
-VSRCS = $(shell find $(abspath ./vsrc) -name "*.v")
-CSRCS = $(shell find $(abspath ./csrc) -name "*.c" -o -name "*.cc" -o -name "*.cpp")
+# FST 波形 (NPC 侧)
+ifeq ($(CONFIG_FST_WAVE), y)
+VERILATOR_CFLAGS += --trace-fst
+MY_LDFLAGS += -llz4
+endif
 
-menuconfig:
-	@$(MAKE) -s -C $(KCONFIG_PATH) mconf NAME=mconf
-	$(MCONF) Kconfig
+# Yosys 综合模式
+ifeq ($(CONFIG_YOSYS), y)
+VERILATOR_CFLAGS += -DYOSYS
+endif
 
-$(AUTOCONF_H): $(KCONFIG_CONFIG)
-	@mkdir -p $(dir $@)
-	@$(MAKE) -s -C $(KCONFIG_PATH) conf NAME=conf
-	$(CONF) --syncconfig Kconfig
+# ------------------------------------------------------------- 构建规则 ---
+$(shell mkdir -p $(BUILD_DIR))
+
+default: $(BIN)
 
 $(BIN): $(VSRCS) $(CSRCS) $(LIBCAPSTONE) $(AUTOCONF_H)
 	$(VERILATOR) $(VERILATOR_CFLAGS) \
@@ -55,17 +118,62 @@ $(BIN): $(VSRCS) $(CSRCS) $(LIBCAPSTONE) $(AUTOCONF_H)
 $(LIBCAPSTONE):
 	$(MAKE) -C $(NEMU_HOME)/tools/capstone
 
-$(shell mkdir -p $(BUILD_DIR))
+# ----------------------------------------------------------- Kconfig 规则 ---
+# 依赖里带上 Kconfig: 改了菜单也要重新生成 autoconf.h
+$(AUTOCONF_H): $(KCONFIG_CONFIG) Kconfig
+	@mkdir -p $(dir $@)
+	@$(MAKE) -s -C $(KCONFIG_PATH) conf NAME=conf
+	$(CONF) --syncconfig Kconfig
 
+menuconfig:
+	@$(MAKE) -s -C $(KCONFIG_PATH) mconf NAME=mconf
+	$(MCONF) Kconfig
+
+# ------------------------------------------------------------- 运行目标 ---
 run: $(BIN)
 	@$(BIN) $(ARGS)
+
+hello:
+	@$(MAKE) -C $(HELLO_DIR) ARCH=riscv32e-npc run mainargs=test
+
+coremark:
+	@$(MAKE) -C $(COREMARK_DIR) ARCH=riscv32e-npc run
+
+microbench:
+	@$(MAKE) -C $(MICROBENCH_DIR) ARCH=riscv32e-npc mainargs=train run
+
+typing-game:
+	@$(MAKE) -C $(TYPING_GAME_DIR) ARCH=riscv32e-npc run
+
+RTT:
+	@$(MAKE) -C $(RTT_DIR) ARCH=riscv32e-npc run
 
 sim: run
 	$(call git_commit, "sim RTL")
 	@echo "LiZhe zui suai!"
 
+# ------------------------------------------------------------- 综合目标 ---
+SYN_VSRCS := $(VSRCS)
+
+syn:
+	$(MAKE) -C $(YOSYS_STA) syn \
+	    DESIGN=$(TOPNAME) RTL_FILES="$(SYN_VSRCS)" \
+	    SDC_FILE=$(YOSYS_STA)/scripts/default.sdc \
+	    CLK_FREQ_MHZ=100 \
+	    CLK_PORT_NAME=clock \
+	    O=$(abspath ./build)
+
+sta:
+	$(MAKE) -C $(YOSYS_STA) sta \
+	    DESIGN=$(TOPNAME) RTL_FILES="$(SYN_VSRCS)" \
+	    SDC_FILE=$(YOSYS_STA)/scripts/default.sdc \
+	    CLK_FREQ_MHZ=100 \
+	    CLK_PORT_NAME=clock \
+	    O=$(abspath ./build)
+
+# ------------------------------------------------------------------ 清理 ---
 clean:
 	rm -rf $(BUILD_DIR)
 	rm -rf $(abspath ./include/generated)
 
-.PHONY: default run wave sim clean lint menuconfig
+.PHONY: default run sim clean menuconfig hello coremark microbench typing-game RTT syn sta

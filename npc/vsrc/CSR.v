@@ -1,11 +1,13 @@
-module CSR (
+`include "NPC_defines.v"
+
+module ysyx_25110284_CSR (
     input clk,
     input rst,
     input [31:0] pc,
     input [11:0] addr,
     input        en,
     input [31:0] wdata,
-    input        is_ecall,
+    input inst_decode_bundle_t idu_bundle,  // 译码信号捆
     output reg[31:0] rdata,
     output [31:0] mtvec_data,
     output [31:0] mepc_data
@@ -37,10 +39,10 @@ module CSR (
             mepc    <= 32'h0;
             mcause  <= 32'h0;
         end else begin
-            if (is_ecall) begin
+            if (idu_bundle.is_ecall) begin
                 mepc   <= pc;
                 mcause <= 32'd11;
-            end 
+            end
             else if (en) begin
                 case (addr)
                     12'h300: mstatus <= wdata;
@@ -52,8 +54,6 @@ module CSR (
             end
         end
     end
-
-
 
     always @(*) begin
         case (addr)
@@ -68,8 +68,6 @@ module CSR (
         default: rdata = 32'b0;
         endcase
 end
-
     assign mtvec_data = mtvec;
     assign mepc_data = mepc;
 endmodule
-

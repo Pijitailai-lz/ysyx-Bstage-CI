@@ -1,11 +1,22 @@
 #include <am.h>
+#include "../riscv.h"
+
+#define NPC_CLINT_FREQ_HZ 3000000ull
+
 void __am_timer_init() {
 }//
 
-static inline uint32_t inl(uintptr_t addr) {
-  return *(volatile uint32_t *)addr;
+/*old:
+void __am_timer_uptime(AM_TIMER_UPTIME_T *uptime) {//
+  uint32_t hi1, hi2, lo;
+  do {
+    hi1 = inl(0x1000001c);
+    lo  = inl(0x10000018);
+    hi2 = inl(0x1000001c);
+  } while (hi1 != hi2); 
+  uptime->us = ((uint64_t)hi1 << 32) | lo;
 }
-
+*/
 void __am_timer_uptime(AM_TIMER_UPTIME_T *uptime) {//
   uint32_t hi1, hi2, lo;
   do {
@@ -14,7 +25,8 @@ void __am_timer_uptime(AM_TIMER_UPTIME_T *uptime) {//
     hi2 = inl(0x1000001c);
   } while (hi1 != hi2); 
 
-  uptime->us = ((uint64_t)hi1 << 32) | lo;
+  uint64_t mtime = ((uint64_t)hi1 << 32) | lo;
+  uptime->us = mtime * 1000000ull / NPC_CLINT_FREQ_HZ;
 }
 
 

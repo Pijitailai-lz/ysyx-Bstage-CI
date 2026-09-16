@@ -1,12 +1,14 @@
 #!/bin/bash
 
+# Environment variables are loaded temporarily by setup.sh.
 # usage: addenv env_name path
 function addenv() {
-  sed -i -e "/^export $1=.*/d" ~/.bashrc
-  echo "export $1=`readlink -f $2`" >> ~/.bashrc
-  echo "By default this script will add environment variables into ~/.bashrc."
-  echo "After that, please run 'source ~/.bashrc' to let these variables take effect."
-  echo "If you use shell other than bash, please add these environment variables manually."
+  local env_value
+  env_value=$(readlink -f "$2")
+  printf -v "$1" '%s' "$env_value"
+  export "$1"
+  echo "$1=$env_value (only available inside this script)"
+  echo "Run 'source ./setup.sh' to load all project variables in your current shell."
 }
 
 # usage: init repo branch directory trace [env]
