@@ -1,9 +1,35 @@
 #include "soc.h"
 
+#define CPU(name) (top->rootp->ysyxSoCFull__DOT__asic__DOT__cpu__DOT__cpu__DOT__##name)
+
+static bool retiring = false;
+// 当前这条指令有没有碰过 NEMU 不认识的地址 (设备)
+static bool dev_access = false;
+
 void soc_tick(VysyxSoCFull *top) {
-    top->clock = 0; top->eval();
     top->clock = 1; top->eval();
+    top->clock = 0; top->eval();
     g_cycle++;
+
+    if (retiring && SoC_state.state == SoC_RUNNING) {
+        if (dev_access) difftest_skip_ref();
+        difftest();
+        dev_access = false;
+    }
+
+    if (SoC_state.state != SoC_RUNNING) return;
+
+    retiring = (CPU(inst_valid) == 1 && CPU(lsu_stall) == 0);
+    uint32_t addr = 0;
+    bool hit = false;
+    if (CPU(io_master_arvalid) && CPU(io_master_arready)) { addr = CPU(io_master_araddr); hit = true; }
+    if (CPU(io_master_awvalid) && CPU(io_master_awready)) { addr = CPU(io_master_awaddr); hit = true; }
+    if (hit &&
+        !((addr >= MROM_BASE  && addr < MROM_BASE  + 0x1000) ||
+          (addr >= SRAM_BASE  && addr < SRAM_BASE  + 0x2000) ||
+          (addr >= PSRAM_BASE && addr < PSRAM_BASE + 0x8000000))) {
+        dev_access = true;
+    }
 }
 
 void soc_reset(VysyxSoCFull *top) {
@@ -16,8 +42,14 @@ void soc_reset(VysyxSoCFull *top) {
 }
 
 void soc_execute_n_times(VysyxSoCFull *top, uint64_t max_cycles) {
+    if (SoC_state.state == SoC_END || SoC_state.state == SoC_ABORT) {
+        printf("Simulation has already ended.\n");
+        return;
+    }
+    SoC_state.state = SoC_RUNNING;
     while (g_cycle < max_cycles) {
         soc_tick(top);
-        if (g_trap != 0) break;
+        if (SoC_state.state != SoC_RUNNING) break;   // ebreak 或 difftest 出错都会离开 RUNNING
     }
+    if (SoC_state.state == SoC_RUNNING) SoC_state.state = SoC_STOP;
 }
