@@ -2,6 +2,7 @@
 
 module ysyx_25110284_LSU (
   input clk, input rst,
+  input [31:0] pc,                  // 出错时报给仿真环境用
   input inst_decode_bundle_t idu_bundle,
   input inst_valid,
   input [31:0] alu_result,
@@ -14,6 +15,11 @@ module ysyx_25110284_LSU (
   output reg [31:0] load_data,
   output lsu_stall
 );
+
+`ifndef YOSYS
+  // 从机返回的不是 OKAY/EXOKAY (即 SLVERR/DECERR) 时, 用 ebreak 通知仿真环境停下。
+  import "DPI-C" function void notify_ebreak(input int ebreak_code, input int pc);
+`endif
 
   // addr 是软件请求的实际字节地址。
   reg [3:0] wmask; reg [31:0] wdata;
@@ -130,6 +136,9 @@ module ysyx_25110284_LSU (
   wire lsu_w_fire  = axi_m2s.wvalid  & axi_s2m.wready;
   wire lsu_r_fire  = axi_s2m.rvalid & axi_m2s.rready;
   wire lsu_b_fire  = axi_s2m.bvalid & axi_m2s.bready;
+  // 响应里的 bit1: 0 = OKAY/EXOKAY, 1 = SLVERR/DECERR
+  wire load_bad    = lsu_r_fire & axi_s2m.rresp[1];
+  wire store_bad   = lsu_b_fire & axi_s2m.bresp[1];
   wire aw_done_next = aw_done | lsu_aw_fire;
   wire w_done_next  = w_done  | lsu_w_fire;
   // 写地址和写数据都握手后，才可以进入等待写响应状态。
@@ -179,6 +188,12 @@ module ysyx_25110284_LSU (
           w_done <= 1'b0;
         end
       endcase
+
+`ifndef YOSYS
+      // 访问出界: 直接当 ebreak, 让仿真环境报 BAD TRAP 并停下
+      if (load_bad)  notify_ebreak(32'd1, pc);
+      if (store_bad) notify_ebreak(32'd1, pc);
+`endif
     end
   end
 

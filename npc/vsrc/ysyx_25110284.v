@@ -233,6 +233,7 @@ module ysyx_25110284 (
   ysyx_25110284_LSU lsu_inst (
     .clk(clock),
     .rst(reset),
+    .pc(pc),
     .idu_bundle(idu_bundle),
     .inst_valid(inst_valid),
     .alu_result(alu_result),

@@ -52,7 +52,6 @@ extern VysyxSoCFull *g_top;
 extern std::vector<uint8_t> g_img;   // 程序镜像(原始字节)
 extern uint64_t g_cycle;             // 已仿真的时钟周期数
 extern CPU_state g_cpu_state;        // CPU 状态
-// halt 的原因/位置统一记在 SoC_state 里 (见 main.cpp 的 notify_ebreak)
 
 void soc_reset(VysyxSoCFull *top);
 void soc_tick(VysyxSoCFull *top);
