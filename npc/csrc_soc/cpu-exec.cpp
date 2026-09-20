@@ -47,6 +47,8 @@ void soc_reset(VysyxSoCFull *top) {
     top->reset = 0;
     top->clock = 0;
     top->eval();
+
+    printf("\033[1;32mSoC Reset Finished.\033[0m\n");
 }
 
 void soc_execute_n_times(VysyxSoCFull *top, uint64_t max_cycles) {

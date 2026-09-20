@@ -23,6 +23,11 @@ static const char *soc_logo =
 "██║  ██║██║███████║╚██████╗ ╚████╔╝        ███████║╚██████╔╝╚██████╗\n"
 "╚═╝  ╚═╝╚═╝╚══════╝ ╚═════╝  ╚═══╝         ╚══════╝ ╚═════╝  ╚═════╝";
 
+static void welcome() {
+    printf("\033[1;5;36m%s\033[0m\n", soc_logo);
+    printf("Welcome to \033[33;41mysyx\033[0m-soc!\n");
+}
+
 
 int main(int argc, char **argv) {
     const char *bin_file = NULL;
@@ -52,17 +57,8 @@ int main(int argc, char **argv) {
     VysyxSoCFull *top = new VysyxSoCFull();
     g_top = top;
 
-    // SoC 顶层的外部输入: 串口不接收, 其余按键/GPIO 拉低
-    top->externalPins_uart_rx  = 0;
-    top->externalPins_gpio_in  = 0;
-    top->externalPins_ps2_clk  = 0;
-    top->externalPins_ps2_data = 0;
-
-    printf("%s\n", soc_logo);
-    printf("Welcome to \033[33;41mysyx\033[0m-soc!\n");
-
+    welcome();
     soc_reset(top);
-    printf("\033[1;32mSoC Reset Finished.\033[0m\n");
     
 #ifdef CONFIG_SOC_DIFFTEST
     if (diff_so_file != NULL) {
