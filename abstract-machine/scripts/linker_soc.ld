@@ -8,7 +8,7 @@ MEMORY {
 SECTIONS {
   . = ORIGIN(mrom);
 
-  //代码和只读数据: VMA = LMA = MROM
+  /* 代码和只读数据: VMA = LMA = MROM */
   .text : {
     *(entry)
     *(.text*)
