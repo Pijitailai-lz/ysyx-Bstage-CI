@@ -46,6 +46,7 @@ NPC_VSRCS = $(shell find $(abspath ./vsrc) -type f -name "*.v")
 
 ifeq ($(CONFIG_TARGET_SOC), y)
   TOPNAME    = ysyxSoCFull
+  AM_ARCH    = riscv32e-ysyxsoc
   TARGET_DEF = -DSOC_TARGET
   VSRCS      = $(shell find $(YSYXSOC_PERIP) -type f -name "*.v") \
                $(YSYXSOC_FULL) \
@@ -58,6 +59,7 @@ ifeq ($(CONFIG_TARGET_SOC), y)
   OBJ_DIR    = $(BUILD_DIR)/obj_dir_soc
 else
   TOPNAME    = ysyx_25110284
+  AM_ARCH    = riscv32e-npc
   TARGET_DEF = -DNPC_TARGET
   VSRCS      = $(NPC_VSRCS)
   TARGET_INC = -I$(abspath ./vsrc)
@@ -130,23 +132,24 @@ menuconfig:
 	$(MCONF) Kconfig
 
 # ------------------------------------------------------------- 运行目标 ---
+
 run: $(BIN)
 	@$(BIN) $(ARGS)
 
 hello:
-	@$(MAKE) -C $(HELLO_DIR) ARCH=riscv32e-npc run mainargs=test
+	@$(MAKE) -C $(HELLO_DIR) ARCH=$(AM_ARCH) run mainargs=test
 
 coremark:
-	@$(MAKE) -C $(COREMARK_DIR) ARCH=riscv32e-npc run
+	@$(MAKE) -C $(COREMARK_DIR) ARCH=$(AM_ARCH) run
 
 microbench:
-	@$(MAKE) -C $(MICROBENCH_DIR) ARCH=riscv32e-npc mainargs=train run
+	@$(MAKE) -C $(MICROBENCH_DIR) ARCH=$(AM_ARCH) mainargs=train run
 
 typing-game:
-	@$(MAKE) -C $(TYPING_GAME_DIR) ARCH=riscv32e-npc run
+	@$(MAKE) -C $(TYPING_GAME_DIR) ARCH=$(AM_ARCH) run
 
 RTT:
-	@$(MAKE) -C $(RTT_DIR) ARCH=riscv32e-npc run
+	@$(MAKE) -C $(RTT_DIR) ARCH=$(AM_ARCH) run
 
 sim: run
 	$(call git_commit, "sim RTL")

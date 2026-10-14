@@ -3,7 +3,13 @@
 #include <klib.h>          // memcpy / memset (bootloader 用)
 
 #define UART_BASE 0x10000000L
-#define UART_TX   0
+#define UART_TX  0
+#define UART_LCR 3
+#define UART_DLL 0
+#define UART_DLM 1
+#define UART_LSR 5
+#define UART_THRE (1 << 5)
+
 
 extern char _heap_start;
 extern char _heap_end;
@@ -18,7 +24,10 @@ Area heap = RANGE(&_heap_start, &_heap_end);
 static const char mainargs[MAINARGS_MAX_LEN] = TOSTRING(MAINARGS_PLACEHOLDER); // defined in CFLAGS
 
 void putch(char ch) {
-*(volatile uint8_t *)(UART_BASE + UART_TX) = ch;//
+  while ((*(volatile uint8_t *)(UART_BASE + UART_LSR) & UART_THRE) == 0) {
+    // 等待发送队列变空
+  }
+  *(volatile uint8_t *)(UART_BASE + UART_TX) = ch;//
 }
 
 void halt(int code) {
@@ -30,6 +39,19 @@ void halt(int code) {
 void _trm_init() {
   memcpy(&_data_start, &_data_lma, &_data_end - &_data_start);   // 数据段: MROM -> SRAM
   memset(&_bss_start, 0, &_bss_end - &_bss_start);               // .bss 清零
+
+    // 1. 打开 DLAB，允许访问除数寄存器
+  *(volatile uint8_t *)(UART_BASE + UART_LCR) = 0x80;
+
+  // 2. 设置除数低 8 位
+  *(volatile uint8_t *)(UART_BASE + UART_DLL) = 0x01;
+
+  // 3. 设置除数高 8 位
+  *(volatile uint8_t *)(UART_BASE + UART_DLM) = 0x00;
+
+  // 4. 关闭 DLAB，恢复 8N1 格式
+  *(volatile uint8_t *)(UART_BASE + UART_LCR) = 0x03;
+
   int ret = main(mainargs);
   halt(ret);
 }
