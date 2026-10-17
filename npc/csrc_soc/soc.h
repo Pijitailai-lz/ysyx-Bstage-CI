@@ -49,7 +49,8 @@ typedef struct {
 extern SoC_State SoC_state;
 
 extern VysyxSoCFull *g_top;
-extern std::vector<uint8_t> g_img;   // 程序镜像(原始字节)
+extern std::vector<uint8_t> mrom;   // 程序镜像(原始字节)
+extern std::vector<uint8_t> flash;   // flash 的内容(原始字节)
 extern uint64_t g_cycle;             // 已仿真的时钟周期数
 extern CPU_state g_cpu_state;        // CPU 状态
 
@@ -61,7 +62,8 @@ void sdb_mainloop(void);
 
 // ---- 存储器模型 (DPI-C: mrom_read / flash_read) ----
 long soc_load_image(const char *filename);
-uint32_t soc_read_word(uint32_t addr);
+uint32_t soc_read_word_mrom(uint32_t addr);
+uint32_t soc_read_word_flash(uint32_t addr);
 extern uint64_t g_mrom_reads;    // SoC 的 MROM 被访问次数
 extern uint64_t g_flash_reads;   // SoC 的 flash 被访问次数
 extern uint32_t g_first_read_addr;   // 第一次读到的地址, 便于定位启动路径

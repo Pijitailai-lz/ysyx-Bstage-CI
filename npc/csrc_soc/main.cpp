@@ -59,6 +59,13 @@ int main(int argc, char **argv) {
 
     welcome();
     soc_reset(top);
+
+
+flash.resize(1024 * 1024, 0xff);
+flash[0] = 0x11;
+flash[1] = 0x22;
+flash[2] = 0x33;
+flash[3] = 0x44;
     
 #ifdef CONFIG_SOC_DIFFTEST
     if (diff_so_file != NULL) {
