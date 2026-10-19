@@ -55,7 +55,7 @@ assign in_prdata  = data[31:0];
   localparam XIP_CTRL_CFG  = 4'd4;
   localparam XIP_SS        = 4'd5;
   localparam XIP_CTRL_GO   = 4'd6;
-  localparam XIP_WAIT_BUSY = 4'd7;
+  localparam XIP_WAIT_IRQ  = 4'd7;
   localparam XIP_RX        = 4'd8;
   localparam XIP_DONE      = 4'd9;
 
@@ -89,7 +89,9 @@ assign in_prdata  = data[31:0];
     spi_wb_stb   = 1'b0;
     spi_wb_cyc   = 1'b0;
 
-    if (xip_state != XIP_IDLE && xip_state != XIP_DONE) begin
+    // 等待中断期间不能访问寄存器：任何 ack 都会清掉 wb_int_o。
+    if (xip_state != XIP_IDLE && xip_state != XIP_DONE &&
+        xip_state != XIP_WAIT_IRQ) begin
       spi_wb_stb = 1'b1;
       spi_wb_cyc = 1'b1;
     end
@@ -112,7 +114,8 @@ assign in_prdata  = data[31:0];
       end
       XIP_CTRL_CFG: begin
         spi_wb_adr   = 5'h10;
-        spi_wb_dat_i = 32'h0000_2440;
+        // IE | ASS | TX_NEG | CHAR_LEN=64
+        spi_wb_dat_i = 32'h0000_3440;
         spi_wb_we    = 1'b1;
       end
       XIP_SS: begin
@@ -122,11 +125,8 @@ assign in_prdata  = data[31:0];
       end
       XIP_CTRL_GO: begin
         spi_wb_adr   = 5'h10;
-        spi_wb_dat_i = 32'h0000_2540;
+        spi_wb_dat_i = 32'h0000_3540;
         spi_wb_we    = 1'b1;
-      end
-      XIP_WAIT_BUSY: begin
-        spi_wb_adr = 5'h10;
       end
       XIP_RX: begin
         spi_wb_adr = 5'h00;
@@ -154,11 +154,9 @@ assign in_prdata  = data[31:0];
         XIP_DIV:      if (spi_wb_ack) xip_state <= XIP_CTRL_CFG;
         XIP_CTRL_CFG: if (spi_wb_ack) xip_state <= XIP_SS;
         XIP_SS:       if (spi_wb_ack) xip_state <= XIP_CTRL_GO;
-        XIP_CTRL_GO:  if (spi_wb_ack) xip_state <= XIP_WAIT_BUSY;
-        XIP_WAIT_BUSY: begin
-          if (spi_wb_ack && !spi_wb_dat_o[8])
-            xip_state <= XIP_RX;
-        end
+        XIP_CTRL_GO:  if (spi_wb_ack) xip_state <= XIP_WAIT_IRQ;
+        // ctrl[IE] 置位时，SPI master 在传输结束拉高 wb_int_o。
+        XIP_WAIT_IRQ: if (normal_wb_irq) xip_state <= XIP_RX;
         XIP_RX: begin
           if (spi_wb_ack) begin
             xip_rdata <= {spi_wb_dat_o[7:0],
