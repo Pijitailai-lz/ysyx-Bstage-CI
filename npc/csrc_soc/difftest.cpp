@@ -38,7 +38,8 @@ void init_difftest(char *ref_so_file, long img_size) {
 
     ref_difftest_init(0);
 
-    ref_difftest_memcpy(0x20000000, mrom.data(), img_size, true);
+    // 同步整个 Flash 后端，镜像之外的 0xff 也与 DUT 一致。
+    ref_difftest_memcpy(FLASH_BASE, flash.data(), flash.size(), true);
 
     CPU_state cpu;
     soc_to_nemu_state(&cpu);

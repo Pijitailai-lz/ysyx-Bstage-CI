@@ -17,11 +17,23 @@ long soc_load_image(const char *filename) {
         exit(1);
     }
     fseek(fp, 0, SEEK_END);
-    mrom.resize(ftell(fp));
+    long size = ftell(fp);
+    if (size <= 0 || size > FLASH_SIZE) {
+        fprintf(stderr, "Error: image size %ld is invalid (flash capacity: %d bytes)\n",
+                size, FLASH_SIZE);
+        fclose(fp);
+        exit(1);
+    }
+    flash.assign(FLASH_SIZE, 0xff);
     fseek(fp, 0, SEEK_SET);
-    size_t bytes_read = fread(mrom.data(), 1, mrom.size(), fp);
+    size_t bytes_read = fread(flash.data(), 1, (size_t)size, fp);
     fclose(fp);
-    printf("\033[1;34mLoaded %zu bytes from %s\033[0m\n", bytes_read, filename);
+    if (bytes_read != (size_t)size) {
+        fprintf(stderr, "Error: failed to read complete image %s\n", filename);
+        exit(1);
+    }
+    printf("\033[1;34mLoaded %zu bytes into flash at 0x%08x from %s\033[0m\n",
+           bytes_read, FLASH_BASE, filename);
     return (long)bytes_read;
 }
 
@@ -31,7 +43,7 @@ extern "C" void flash_read(int32_t addr, int32_t *data){
     if (!has_last || last_addr != (uint32_t)addr) {
         has_last = 1;
         last_addr = (uint32_t)addr;
-        if (g_mrom_reads == 0 && g_flash_reads == 0) g_first_read_addr = (uint32_t)addr;
+        if (g_mrom_reads == 0 && g_flash_reads == 0) g_first_read_addr = FLASH_BASE + (uint32_t)addr;
         g_flash_reads++;
     }
     *data = (int32_t)soc_read_word_flash((uint32_t)addr);
@@ -67,7 +79,7 @@ uint32_t soc_read_word_flash(uint32_t addr) {
     uint32_t data = 0;
     for (int i = 0; i < 4; i++) {
         int64_t idx = off + i;
-        uint8_t byte = (idx >= 0 && idx < (int64_t)flash.size()) ? flash[idx] : 0;
+        uint8_t byte = (idx >= 0 && idx < (int64_t)flash.size()) ? flash[idx] : 0xff;
         data |= (uint32_t)byte << (8 * i);
     }
     return data;

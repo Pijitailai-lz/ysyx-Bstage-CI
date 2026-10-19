@@ -27,12 +27,18 @@ void soc_tick(VysyxSoCFull *top) {
 #ifdef CONFIG_SOC_DIFFTEST
     retiring = (CPU(inst_valid) == 1 && CPU(lsu_stall) == 0);
     commit_pc = CPU(pc);
+    // CLINT 在 CPU 内部，不经过下面观察的 SoC 外部 AXI 接口。
+    if (CPU(inst_valid) && (CPU(mem_ren) || CPU(mem_wen)) &&
+        CPU(alu_result) >= 0x02000000u && CPU(alu_result) < 0x02010000u) {
+        dev_access = true;
+    }
     uint32_t addr = 0;
     bool hit = false;
     if (CPU(io_master_arvalid) && CPU(io_master_arready)) { addr = CPU(io_master_araddr); hit = true; }
     if (CPU(io_master_awvalid) && CPU(io_master_awready)) { addr = CPU(io_master_awaddr); hit = true; }
     if (hit &&
         !((addr >= MROM_BASE  && addr < MROM_BASE  + 0x1000) ||
+          (addr >= FLASH_BASE && addr < FLASH_BASE + FLASH_SIZE) ||
           (addr >= SRAM_BASE  && addr < SRAM_BASE  + 0x2000) ||
           (addr >= PSRAM_BASE && addr < PSRAM_BASE + 0x8000000))) {
         dev_access = true;
@@ -57,7 +63,7 @@ void soc_execute_n_times(VysyxSoCFull *top, uint64_t max_cycles) {
         return;
     }
     SoC_state.state = SoC_RUNNING;
-    while (g_cycle < max_cycles) {
+    for (uint64_t n = 0; n < max_cycles; n++) {
         soc_tick(top);
         if (SoC_state.state != SoC_RUNNING) break;   // ebreak 或 difftest 出错都会离开 RUNNING
     }

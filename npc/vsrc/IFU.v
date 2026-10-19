@@ -36,7 +36,7 @@ module ysyx_25110284_IFU (
 `ifdef NPC_TARGET
       pc_r <= 32'h80000000;
 `elsif SOC_TARGET
-      pc_r <= 32'h20000000;
+      pc_r <= 32'h30000000;
 `endif
       state <= IDLE;
       arvalid_r <= 1'b1;

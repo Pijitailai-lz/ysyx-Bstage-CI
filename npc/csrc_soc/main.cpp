@@ -61,15 +61,6 @@ int main(int argc, char **argv) {
     soc_reset(top);
 
 
-    // Flash 偏移 0 放置 char-test 的 16 字节机器码，其余位置填 0xff。
-    flash = {
-        0xb7, 0x07, 0x00, 0x10,
-        0x13, 0x07, 0x10, 0x04,
-        0x23, 0x80, 0xe7, 0x00,
-        0x6f, 0x00, 0x00, 0x00
-    };
-    flash.resize(1024 * 1024, 0xff);
-    
 #ifdef CONFIG_SOC_DIFFTEST
     if (diff_so_file != NULL) {
         init_difftest(diff_so_file, img_size);

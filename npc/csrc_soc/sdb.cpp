@@ -36,7 +36,7 @@ static int cmd_si(char *args) {
     return 0;
 }
 
-// c: 一直跑到撞上 trap 或跑满 MAX_CYCLES
+// c: 跑到 trap 或本次执行满 MAX_CYCLES，再输入 c 可以继续。
 static int cmd_c(char *args) {
     if (SoC_state.state == SoC_END || SoC_state.state == SoC_ABORT) {
         printf("\033[1;33m[soc] The simulation has already halted. Command ignored.\033[0m\n");

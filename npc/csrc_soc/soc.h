@@ -25,6 +25,7 @@
 #define MROM_BASE   0x20000000
 #define SRAM_BASE   0x0f000000
 #define FLASH_BASE  0x30000000
+#define FLASH_SIZE  0x00100000  // 1 MiB = 1,048,576 字节
 #define PSRAM_BASE  0x80000000
 #define SDRAM_BASE  0xa0000000
 
@@ -49,7 +50,7 @@ typedef struct {
 extern SoC_State SoC_state;
 
 extern VysyxSoCFull *g_top;
-extern std::vector<uint8_t> mrom;   // 程序镜像(原始字节)
+extern std::vector<uint8_t> mrom;   // 保留的 MROM 后端，不再加载启动镜像
 extern std::vector<uint8_t> flash;   // flash 的内容(原始字节)
 extern uint64_t g_cycle;             // 已仿真的时钟周期数
 extern CPU_state g_cpu_state;        // CPU 状态
