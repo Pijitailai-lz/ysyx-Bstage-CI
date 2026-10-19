@@ -35,6 +35,19 @@ void halt(int code) {
   while (1);
 }
 
+// 读出只读的机器标识 CSR，用于在串口上确认当前运行的 NPC 身份。
+static uint32_t read_mvendorid(void) {
+  uint32_t value;
+  asm volatile("csrr %0, 0xf11" : "=r"(value));
+  return value;
+}
+
+static uint32_t read_marchid(void) {
+  uint32_t value;
+  asm volatile("csrr %0, 0xf12" : "=r"(value));
+  return value;
+}
+
 void _trm_init() {
   memcpy(&_data_start, &_data_lma, &_data_end - &_data_start);   // 数据段: Flash -> SRAM
   memset(&_bss_start, 0, &_bss_end - &_bss_start);               // .bss 清零
@@ -50,6 +63,11 @@ void _trm_init() {
 
   // 4. 关闭 DLAB，恢复 8N1 格式
   *(volatile uint8_t *)(UART_BASE + UART_LCR) = 0x03;
+
+  uint32_t vendorid = read_mvendorid();
+  uint32_t marchid  = read_marchid();
+  printf("mvendorid = 0x%08x\n", (unsigned)vendorid);
+  printf("marchid   = %u\n", (unsigned)marchid);
 
   int ret = main(mainargs);
   halt(ret);

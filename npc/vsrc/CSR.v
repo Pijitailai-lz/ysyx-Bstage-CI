@@ -18,7 +18,7 @@ module ysyx_25110284_CSR (
     reg [31:0] mepc;
     reg [31:0] mcause;
     wire [31:0] mvendorid = 32'h79737978;
-    wire [31:0] marchid   = 32'h17F279C;
+    wire [31:0] marchid   = 32'h17F270C;
 
     always @(posedge clk) begin
         if (rst) begin
