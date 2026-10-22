@@ -2,7 +2,7 @@ ENTRY(_start)
 
 MEMORY {
   mrom : ORIGIN = 0x20000000, LENGTH = 4K
-  flash : ORIGIN = 0x30000000, LENGTH = 0x00100000 /* 1 MiB */
+  flash : ORIGIN = 0x30000000, LENGTH = 16M
   sram : ORIGIN = 0x0f000000, LENGTH = 8K
   psram : ORIGIN = 0x80000000, LENGTH = 4M
 }
@@ -32,6 +32,7 @@ SECTIONS {
   .rodata : ALIGN(4) {
     _rodata_start = .;
     *(.rodata*)
+    *(.srodata*)
     . = ALIGN(4);
     _rodata_end = .;
   } > psram AT> flash
@@ -64,6 +65,12 @@ SECTIONS {
 
   _stack_top  = ORIGIN(sram) + LENGTH(sram);
   _stack_pointer = _stack_top;
+
+  PROVIDE(_data_extra_start = 0);
+  PROVIDE(_data_extra_end = 0);
+  PROVIDE(_data_extra_lma = 0);
+  PROVIDE(_bss_extra_start = 0);
+  PROVIDE(_bss_extra_end = 0);
   
   ASSERT(_heap_start <= _heap_end, "PSRAM data/bss overlaps heap end")
   end = .;

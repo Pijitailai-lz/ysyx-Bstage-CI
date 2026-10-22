@@ -20,7 +20,7 @@ static void put_char(char **out, char c, size_t *cnt, size_t limit) {
 }
 
 // 先算出数字长度，再按字段宽度补空格或 0；负号计入宽度。
-static void print_uint(char **out, uint32_t val, int base,
+static void print_uint(char **out, uint64_t val, int base,
                        int width, char pad, bool negative,
                        size_t *cnt, size_t limit) {
   char buf[32];
@@ -46,12 +46,45 @@ static void print_uint(char **out, uint32_t val, int base,
   }
 }
 
-//打印有符号整数
-static void print_int(char **out, int32_t val, int width, char pad,
+// 打印有符号整数
+static void print_int(char **out, int64_t val, int width, char pad,
                       size_t *cnt, size_t limit) {
-  // 用无符号运算取绝对值，INT32_MIN 也不会发生有符号溢出。
-  uint32_t magnitude = val < 0 ? 0u - (uint32_t)val : (uint32_t)val;
+  // 用无符号运算取绝对值，INT64_MIN 也不会发生有符号溢出。
+  uint64_t magnitude = val < 0 ? 0 - (uint64_t)val : (uint64_t)val;
   print_uint(out, magnitude, 10, width, pad, val < 0, cnt, limit);
+}
+
+typedef enum {
+  LEN_NONE,
+  LEN_HH,
+  LEN_H,
+  LEN_L,
+  LEN_LL,
+  LEN_Z,
+} length_modifier_t;
+
+static int64_t read_signed(va_list *ap, length_modifier_t len) {
+  switch (len) {
+    case LEN_HH: return (int8_t)va_arg(*ap, int);
+    case LEN_H:  return (int16_t)va_arg(*ap, int);
+    case LEN_L:  return (int64_t)va_arg(*ap, long);
+    case LEN_LL: return (int64_t)va_arg(*ap, long long);
+    case LEN_Z:  return (int64_t)va_arg(*ap, ptrdiff_t);
+    case LEN_NONE:
+    default:     return (int64_t)va_arg(*ap, int);
+  }
+}
+
+static uint64_t read_unsigned(va_list *ap, length_modifier_t len) {
+  switch (len) {
+    case LEN_HH: return (uint8_t)va_arg(*ap, unsigned int);
+    case LEN_H:  return (uint16_t)va_arg(*ap, unsigned int);
+    case LEN_L:  return (uint64_t)va_arg(*ap, unsigned long);
+    case LEN_LL: return (uint64_t)va_arg(*ap, unsigned long long);
+    case LEN_Z:  return (uint64_t)va_arg(*ap, size_t);
+    case LEN_NONE:
+    default:     return (uint64_t)va_arg(*ap, unsigned int);
+  }
 }
 
 int vsnprintf(char *out, size_t n, const char *fmt, va_list ap) {
@@ -78,6 +111,29 @@ int vsnprintf(char *out, size_t n, const char *fmt, va_list ap) {
       else width = width * 10 + digit;
       fmt++;
     }
+
+    length_modifier_t len = LEN_NONE;
+    if (*fmt == 'h') {
+      fmt++;
+      if (*fmt == 'h') {
+        len = LEN_HH;
+        fmt++;
+      } else {
+        len = LEN_H;
+      }
+    } else if (*fmt == 'l') {
+      fmt++;
+      if (*fmt == 'l') {
+        len = LEN_LL;
+        fmt++;
+      } else {
+        len = LEN_L;
+      }
+    } else if (*fmt == 'z') {
+      len = LEN_Z;
+      fmt++;
+    }
+
     // 不完整的格式到这里结束，避免越过字符串末尾。
     if (*fmt == '\0') {
       while (spec_start < fmt) put_char(out ? &ptr : NULL, *spec_start++, &cnt, n);
@@ -102,17 +158,17 @@ int vsnprintf(char *out, size_t n, const char *fmt, va_list ap) {
         break;
       }
       case 'd': {
-        int v = va_arg(ap, int);
+        int64_t v = read_signed(&ap, len);
         print_int(out ? &ptr : NULL, v, width, pad, &cnt, n);
         break;
       }
       case 'u': {
-        uint32_t v = va_arg(ap, uint32_t);
+        uint64_t v = read_unsigned(&ap, len);
         print_uint(out ? &ptr : NULL, v, 10, width, pad, false, &cnt, n);
         break;
       }
       case 'x': {
-        uint32_t v = va_arg(ap, uint32_t);
+        uint64_t v = read_unsigned(&ap, len);
         print_uint(out ? &ptr : NULL, v, 16, width, pad, false, &cnt, n);
         break;
       }

@@ -16,7 +16,9 @@ extern char _heap_end;
 
 extern char _text_start, _text_end, _text_lma;
 extern char _rodata_start, _rodata_end, _rodata_lma;
+extern char _data_extra_start, _data_extra_end, _data_extra_lma;//RTT
 extern char _data_start, _data_end, _data_lma;   // 数据段: PSRAM 地址 / PSRAM 结尾 / Flash 里的初值
+extern char _bss_extra_start, _bss_extra_end;//RTT
 extern char _bss_start, _bss_end;                // .bss 的范围
 int main(const char *args);
 
@@ -51,7 +53,7 @@ static uint32_t read_marchid(void) {
 }
 
 static inline __attribute__((always_inline))
-static void bootloader(void) {
+void bootloader(void) {
   volatile uint32_t *src;
   volatile uint32_t *dst;
   volatile uint32_t *end;
@@ -73,6 +75,17 @@ static void bootloader(void) {
   dst = (volatile uint32_t *)&_data_start;
   end = (volatile uint32_t *)&_data_end;
   while (dst < end) *dst++ = *src++;
+
+  //复制 RTT的.data_extra 到 PSRAM
+  src = (volatile uint32_t *)&_data_extra_lma;
+  dst = (volatile uint32_t *)&_data_extra_start;
+  end = (volatile uint32_t *)&_data_extra_end;
+  while (dst < end) *dst++ = *src++;
+
+  //复制 RTT的.bss_extra 到 PSRAM
+  dst = (volatile uint32_t *)&_bss_extra_start;
+  end = (volatile uint32_t *)&_bss_extra_end;
+  while (dst < end) *dst++ = 0;
 
   //清零 PSRAM 中的 .bss
   dst = (volatile uint32_t *)&_bss_start;

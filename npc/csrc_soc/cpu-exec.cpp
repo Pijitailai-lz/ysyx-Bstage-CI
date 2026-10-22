@@ -40,7 +40,7 @@ void soc_tick(VysyxSoCFull *top) {
         !((addr >= MROM_BASE  && addr < MROM_BASE  + 0x1000) ||
           (addr >= FLASH_BASE && addr < FLASH_BASE + FLASH_SIZE) ||
           (addr >= SRAM_BASE  && addr < SRAM_BASE  + 0x2000) ||
-          (addr >= PSRAM_BASE && addr < PSRAM_BASE + 0x8000000))) {
+          (addr >= PSRAM_BASE && addr < PSRAM_BASE + PSRAM_SIZE))) {
         dev_access = true;
     }
 #endif

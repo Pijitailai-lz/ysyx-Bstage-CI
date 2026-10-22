@@ -30,19 +30,25 @@ static uint8_t pmem[CONFIG_MSIZE] PG_ALIGN = {};
 #define SRAM_BASE 0x0f000000u
 #define SRAM_SIZE 0x2000       /* 8KB */
 #define FLASH_BASE 0x30000000u
-#define FLASH_SIZE 0x00100000  /* 1 MiB = 1,048,576 字节，与 SoC 仿真后端一致 */
+#define FLASH_SIZE 0x01000000  /* 16 MiB，与 SoC 仿真后端一致 */
+#define PSRAM_BASE 0x80000000u
+#define PSRAM_SIZE 0x00400000  /* 4 MiB，与 SoC PSRAM 映射一致 */
 
 static uint8_t mrom[MROM_SIZE] PG_ALIGN = {};
 static uint8_t sram[SRAM_SIZE] PG_ALIGN = {};
 static uint8_t flash[FLASH_SIZE] PG_ALIGN = {};
+static uint8_t psram[PSRAM_SIZE] PG_ALIGN = {};
 
 static inline bool in_mrom(paddr_t a) { return a - MROM_BASE < MROM_SIZE; }
 static inline bool in_sram(paddr_t a) { return a - SRAM_BASE < SRAM_SIZE; }
 static inline bool in_flash(paddr_t a) { return a - FLASH_BASE < FLASH_SIZE; }
+static inline bool in_psram(paddr_t a) { return a - PSRAM_BASE < PSRAM_SIZE; }
 
 
 uint8_t* guest_to_host(paddr_t paddr) {
-  if (in_mrom(paddr)) {
+  if (in_psram(paddr)) {
+    return psram + paddr - PSRAM_BASE;
+  } else if (in_mrom(paddr)) {
     return mrom + paddr - MROM_BASE;
   } else if (in_sram(paddr)) {
     return sram + paddr - SRAM_BASE;
@@ -51,7 +57,14 @@ uint8_t* guest_to_host(paddr_t paddr) {
   }
   return pmem + paddr - CONFIG_MBASE; 
 }
-paddr_t host_to_guest(uint8_t *haddr) { return haddr - pmem + CONFIG_MBASE; }
+paddr_t host_to_guest(uint8_t *haddr) {
+  uintptr_t host = (uintptr_t)haddr;
+  uintptr_t psram_host = (uintptr_t)psram;
+  if (host - psram_host < PSRAM_SIZE) {
+    return PSRAM_BASE + host - psram_host;
+  }
+  return haddr - pmem + CONFIG_MBASE;
+}
 
 static word_t pmem_read(paddr_t addr, int len) {
   word_t ret = host_read(guest_to_host(addr), len);
@@ -77,7 +90,8 @@ void init_mem() {
 }
 
 word_t paddr_read(paddr_t addr, int len) {//
-  if (likely(in_pmem(addr) || in_mrom(addr) || in_sram(addr) || in_flash(addr))) {
+  if (likely(in_pmem(addr) || in_mrom(addr) || in_sram(addr) ||
+             in_flash(addr) || in_psram(addr))) {
     word_t ret = pmem_read(addr, len);
 #ifdef CONFIG_MTRACE
     if (CONFIG_MTRACE_COND) {
@@ -93,7 +107,8 @@ word_t paddr_read(paddr_t addr, int len) {//
 }
 
 void paddr_write(paddr_t addr, int len, word_t data) {
-if (likely(in_pmem(addr) || in_mrom(addr) || in_sram(addr) || in_flash(addr))) {
+if (likely(in_pmem(addr) || in_mrom(addr) || in_sram(addr) ||
+           in_flash(addr) || in_psram(addr))) {
   if (in_mrom(addr) || in_flash(addr)) {
     printf(ANSI_FMT("nemu Warning: write to ROM at addr = " FMT_PADDR " pc = " FMT_WORD, ANSI_FG_RED) "\n", addr, cpu.pc);
     return;
