@@ -14,7 +14,7 @@
 extern char _heap_start;
 extern char _heap_end;
 
-extern char _data_start, _data_end, _data_lma;   // 数据段: SRAM 地址 / SRAM 结尾 / Flash 里的初值
+extern char _data_start, _data_end, _data_lma;   // 数据段: PSRAM 地址 / PSRAM 结尾 / Flash 里的初值
 extern char _bss_start, _bss_end;                // .bss 的范围
 int main(const char *args);
 
@@ -49,7 +49,7 @@ static uint32_t read_marchid(void) {
 }
 
 void _trm_init() {
-  memcpy(&_data_start, &_data_lma, &_data_end - &_data_start);   // 数据段: Flash -> SRAM
+  memcpy(&_data_start, &_data_lma, &_data_end - &_data_start);   // 数据段: Flash -> PSRAM
   memset(&_bss_start, 0, &_bss_end - &_bss_start);               // .bss 清零
 
     // 1. 打开 DLAB，允许访问除数寄存器

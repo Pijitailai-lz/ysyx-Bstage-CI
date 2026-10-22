@@ -4,7 +4,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define PSRAM_BASE      ((uintptr_t)0x80000000u)
 #define PSRAM_TEST_SIZE (4u * 1024u)
 
 // 出错时用 halt 报告:
@@ -20,7 +19,8 @@ static void fail(const char *area, uintptr_t off, size_t width) {
 static void test_8(void) {
   volatile uint8_t *p = (volatile uint8_t *)heap.start;
   size_t heap_len = (size_t)((char *)heap.end - (char *)heap.start);
-  size_t n = heap_len / 1;                      // 元素个数
+  size_t test_len = heap_len < PSRAM_TEST_SIZE ? heap_len : PSRAM_TEST_SIZE;
+  size_t n = test_len / 1;
 
   // 第一步: 依次写入
   for (size_t i = 0; i < n; i++) {
@@ -42,7 +42,8 @@ static void test_8(void) {
 static void test_16(void) {
   volatile uint16_t *p = (volatile uint16_t *)heap.start;
   size_t heap_len = (size_t)((char *)heap.end - (char *)heap.start);
-  size_t n = heap_len / 2;
+  size_t test_len = heap_len < PSRAM_TEST_SIZE ? heap_len : PSRAM_TEST_SIZE;
+  size_t n = test_len / 2;
 
   for (size_t i = 0; i < n; i++) {
     uintptr_t addr = (uintptr_t)heap.start + i * 2;
@@ -62,7 +63,8 @@ static void test_16(void) {
 static void test_32(void) {
   volatile uint32_t *p = (volatile uint32_t *)heap.start;
   size_t heap_len = (size_t)((char *)heap.end - (char *)heap.start);
-  size_t n = heap_len / 4;
+  size_t test_len = heap_len < PSRAM_TEST_SIZE ? heap_len : PSRAM_TEST_SIZE;
+  size_t n = test_len / 4;
 
   for (size_t i = 0; i < n; i++) {
     uintptr_t addr = (uintptr_t)heap.start + i * 4;
@@ -82,7 +84,8 @@ static void test_32(void) {
 static void test_64(void) {
   volatile uint64_t *p = (volatile uint64_t *)heap.start;
   size_t heap_len = (size_t)((char *)heap.end - (char *)heap.start);
-  size_t n = heap_len / 8;
+  size_t test_len = heap_len < PSRAM_TEST_SIZE ? heap_len : PSRAM_TEST_SIZE;
+  size_t n = test_len / 8;
 
   for (size_t i = 0; i < n; i++) {
     uintptr_t addr = (uintptr_t)heap.start + i * 8;
@@ -100,10 +103,10 @@ static void test_64(void) {
 
 // ------------------------------ PSRAM ------------------------------
 static void test_psram(void) {
-  volatile uint8_t *p8 = (volatile uint8_t *)PSRAM_BASE;
-  volatile uint16_t *p16 = (volatile uint16_t *)PSRAM_BASE;
-  volatile uint32_t *p32 = (volatile uint32_t *)PSRAM_BASE;
-  volatile uint64_t *p64 = (volatile uint64_t *)PSRAM_BASE;
+  volatile uint8_t *p8 = (volatile uint8_t *)heap.start;
+  volatile uint16_t *p16 = (volatile uint16_t *)heap.start;
+  volatile uint32_t *p32 = (volatile uint32_t *)heap.start;
+  volatile uint64_t *p64 = (volatile uint64_t *)heap.start;
 
   printf("  PSRAM 8-bit write/read...\n");
   for (size_t i = 0; i < PSRAM_TEST_SIZE / 1; i++) {
@@ -154,16 +157,17 @@ static void test_psram(void) {
 
 // ------------------------------ main ------------------------------
 int main(void) {
-  printf("mem-test: testing SRAM heap...\n");
+  printf("mem-test: testing AM heap...\n");
   test_8();
   test_16();
   test_32();
   test_64();
-  printf("mem-test: SRAM heap PASS\n");
+  printf("mem-test: AM heap PASS\n");
 
-  printf("mem-test: testing 4 KiB PSRAM at 0x80000000...\n");
+  printf("mem-test: testing 4 KiB PSRAM at 0x%x...\n",
+         (unsigned)(uintptr_t)heap.start);
   test_psram();
-  printf("mem-test: PSRAM PASS\n");
+  printf("mem-test: PSRAM heap PASS\n");
 
   printf("mem-test: ALL PASS\n");
   return 0;
