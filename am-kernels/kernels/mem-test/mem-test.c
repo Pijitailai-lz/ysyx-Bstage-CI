@@ -1,12 +1,18 @@
-// mem-test: 测试可写内存 (AM 的堆区) 的读写是否正确
+// mem-test: 测试 AM 堆区和 PSRAM 的读写是否正确
 #include <am.h>
+#include <klib.h>
 #include <stddef.h>
 #include <stdint.h>
+
+#define PSRAM_BASE      ((uintptr_t)0x80000000u)
+#define PSRAM_TEST_SIZE (4u * 1024u)
 
 // 出错时用 halt 报告:
 //   code = (访问宽度 << 24) | (出错的字节偏移 & 0xffffff)
 // 仿真会打 "HIT BAD TRAP at PC = ..., code: ...", 从 code 就能还原出错位置
-static void fail(uintptr_t off, size_t width) {
+static void fail(const char *area, uintptr_t off, size_t width) {
+  printf("mem-test: %s %u-bit mismatch at offset 0x%x\n",
+         area, (unsigned)width, (unsigned)off);
   halt((int)((width << 24) | (off & 0xffffff)));
 }
 
@@ -27,7 +33,7 @@ static void test_8(void) {
     uintptr_t addr = (uintptr_t)heap.start + i * 1;
     uint8_t expect = (uint8_t)(addr & 0xff);
     if (p[i] != expect) {
-      fail(i * 1, 1);
+      fail("heap", i * 1, 1);
     }
   }
 }
@@ -47,7 +53,7 @@ static void test_16(void) {
     uintptr_t addr = (uintptr_t)heap.start + i * 2;
     uint16_t expect = (uint16_t)(addr & 0xffff);
     if (p[i] != expect) {
-      fail(i * 2, 2);
+      fail("heap", i * 2, 2);
     }
   }
 }
@@ -67,7 +73,7 @@ static void test_32(void) {
     uintptr_t addr = (uintptr_t)heap.start + i * 4;
     uint32_t expect = (uint32_t)(addr & 0xffffffffu);
     if (p[i] != expect) {
-      fail(i * 4, 4);
+      fail("heap", i * 4, 4);
     }
   }
 }
@@ -87,16 +93,78 @@ static void test_64(void) {
     uintptr_t addr = (uintptr_t)heap.start + i * 8;
     uint64_t expect = (uint64_t)addr;
     if (p[i] != expect) {
-      fail(i * 8, 8);
+      fail("heap", i * 8, 8);
+    }
+  }
+}
+
+// ------------------------------ PSRAM ------------------------------
+static void test_psram(void) {
+  volatile uint8_t *p8 = (volatile uint8_t *)PSRAM_BASE;
+  volatile uint16_t *p16 = (volatile uint16_t *)PSRAM_BASE;
+  volatile uint32_t *p32 = (volatile uint32_t *)PSRAM_BASE;
+  volatile uint64_t *p64 = (volatile uint64_t *)PSRAM_BASE;
+
+  printf("  PSRAM 8-bit write/read...\n");
+  for (size_t i = 0; i < PSRAM_TEST_SIZE / 1; i++) {
+    p8[i] = (uint8_t)(i ^ (i >> 3) ^ 0x5a);
+  }
+  for (size_t i = 0; i < PSRAM_TEST_SIZE / 1; i++) {
+    uint8_t expect = (uint8_t)(i ^ (i >> 3) ^ 0x5a);
+    if (p8[i] != expect) {
+      fail("PSRAM", i * 1, 1);
+    }
+  }
+
+  printf("  PSRAM 16-bit write/read...\n");
+  for (size_t i = 0; i < PSRAM_TEST_SIZE / 2; i++) {
+    p16[i] = (uint16_t)(i * 257u + 0x1234u);
+  }
+  for (size_t i = 0; i < PSRAM_TEST_SIZE / 2; i++) {
+    uint16_t expect = (uint16_t)(i * 257u + 0x1234u);
+    if (p16[i] != expect) {
+      fail("PSRAM", i * 2, 2);
+    }
+  }
+
+  printf("  PSRAM 32-bit write/read...\n");
+  for (size_t i = 0; i < PSRAM_TEST_SIZE / 4; i++) {
+    p32[i] = 0xa5a50000u ^ (uint32_t)(i * 0x01010101u);
+  }
+  for (size_t i = 0; i < PSRAM_TEST_SIZE / 4; i++) {
+    uint32_t expect = 0xa5a50000u ^ (uint32_t)(i * 0x01010101u);
+    if (p32[i] != expect) {
+      fail("PSRAM", i * 4, 4);
+    }
+  }
+
+  printf("  PSRAM 64-bit write/read...\n");
+  for (size_t i = 0; i < PSRAM_TEST_SIZE / 8; i++) {
+    p64[i] = 0x1234567800000000ull |
+             ((uint64_t)i << 4) | (uint64_t)i;
+  }
+  for (size_t i = 0; i < PSRAM_TEST_SIZE / 8; i++) {
+    uint64_t expect = 0x1234567800000000ull |
+                      ((uint64_t)i << 4) | (uint64_t)i;
+    if (p64[i] != expect) {
+      fail("PSRAM", i * 8, 8);
     }
   }
 }
 
 // ------------------------------ main ------------------------------
 int main(void) {
+  printf("mem-test: testing SRAM heap...\n");
   test_8();
   test_16();
   test_32();
   test_64();
+  printf("mem-test: SRAM heap PASS\n");
+
+  printf("mem-test: testing 4 KiB PSRAM at 0x80000000...\n");
+  test_psram();
+  printf("mem-test: PSRAM PASS\n");
+
+  printf("mem-test: ALL PASS\n");
   return 0;
 }

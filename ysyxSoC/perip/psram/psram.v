@@ -4,6 +4,91 @@ module psram(
   inout [3:0] dio
 );
 
-  assign dio = 4'bz;
+  localparam [7:0] CMD_QUAD_READ  = 8'heb;
+  localparam [7:0] CMD_QUAD_WRITE = 8'h38;
+
+  reg [7:0] mem [0:4 * 1024 * 1024 -1];
+
+  reg [6:0]  command_prefix;
+  reg [7:0]  operation;
+  reg [23:0] address;
+  reg [3:0]  previous_write_nibble;
+  reg [4:0]  counter;
+
+  wire [3:0] din = dio;
+
+  reg [1:0]  byte_offset;
+  reg [21:0] read_byte_address;
+  reg [7:0]  read_byte;
+  reg [3:0]  read_nibble;
+  reg        read_drive;
+
+  always @(*) begin
+    byte_offset = 2'b0;
+
+    case (counter)
+      5'd20: byte_offset = 2'd0;
+      5'd21: byte_offset = 2'd0;
+      5'd22: byte_offset = 2'd1;
+      5'd23: byte_offset = 2'd1;
+      5'd24: byte_offset = 2'd2;
+      5'd25: byte_offset = 2'd2;
+      5'd26: byte_offset = 2'd3;
+      5'd27: byte_offset = 2'd3;
+      default: byte_offset = 2'd0;
+    endcase
+
+    read_byte_address = address[21:0] + {20'b0, byte_offset};
+    read_byte = mem[read_byte_address];
+    read_nibble = counter[0] ? read_byte[3:0] : read_byte[7:4];
+
+    read_drive =
+        !ce_n &&
+        (operation == CMD_QUAD_READ) &&
+        (counter >= 5'd20) &&
+        (counter <= 5'd27);
+  end
+
+  assign dio = read_drive ? read_nibble : 4'bz;
+
+  always @(posedge sck or posedge ce_n) begin
+    if (ce_n) begin
+      command_prefix       <= 7'b0;
+      operation            <= 8'b0;
+      address              <= 24'b0;
+      previous_write_nibble <= 4'b0;
+    end else begin
+      if (counter < 5'd8) begin
+        command_prefix <= {command_prefix[5:0], din[0]};
+        if (counter == 5'd7) begin
+          operation <= {command_prefix, din[0]};
+          if ({command_prefix, din[0]} != CMD_QUAD_READ &&
+              {command_prefix, din[0]} != CMD_QUAD_WRITE) begin
+            $fatal(1, "psram: unsupported command %02x", {command_prefix, din[0]});
+          end
+        end
+      end else if (counter < 5'd14) begin
+        address <= {address[19:0], din};
+        if (counter == 5'd13 && address[23:22] != 2'b0)
+          $fatal(1, "psram: address 0x%06x exceeds the 4 MiB device", {address[19:0], din});
+      end else if (operation == CMD_QUAD_WRITE) begin
+        case (counter)
+          5'd15: mem[address[21:0]]         <= {previous_write_nibble, din};
+          5'd17: mem[address[21:0] + 22'd1] <= {previous_write_nibble, din};
+          5'd19: mem[address[21:0] + 22'd2] <= {previous_write_nibble, din};
+          5'd21: mem[address[21:0] + 22'd3] <= {previous_write_nibble, din};
+          default: ;
+        endcase
+        previous_write_nibble <= din;
+      end
+    end
+  end
+
+  always @(negedge sck or posedge ce_n) begin
+    if (ce_n)
+      counter <= 5'b0;
+    else
+      counter <= counter + 5'b1;
+  end
 
 endmodule
