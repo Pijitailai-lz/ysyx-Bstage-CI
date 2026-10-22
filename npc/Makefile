@@ -143,7 +143,7 @@ coremark:
 	@$(MAKE) -C $(COREMARK_DIR) ARCH=$(AM_ARCH) run
 
 microbench:
-	@$(MAKE) -C $(MICROBENCH_DIR) ARCH=$(AM_ARCH) mainargs=train run
+	@$(MAKE) -C $(MICROBENCH_DIR) ARCH=$(AM_ARCH) mainargs=test run
 
 typing-game:
 	@$(MAKE) -C $(TYPING_GAME_DIR) ARCH=$(AM_ARCH) run

@@ -14,6 +14,8 @@
 extern char _heap_start;
 extern char _heap_end;
 
+extern char _text_start, _text_end, _text_lma;
+extern char _rodata_start, _rodata_end, _rodata_lma;
 extern char _data_start, _data_end, _data_lma;   // 数据段: PSRAM 地址 / PSRAM 结尾 / Flash 里的初值
 extern char _bss_start, _bss_end;                // .bss 的范围
 int main(const char *args);
@@ -48,21 +50,49 @@ static uint32_t read_marchid(void) {
   return value;
 }
 
-void _trm_init() {
-  memcpy(&_data_start, &_data_lma, &_data_end - &_data_start);   // 数据段: Flash -> PSRAM
-  memset(&_bss_start, 0, &_bss_end - &_bss_start);               // .bss 清零
+static inline __attribute__((always_inline))
+static void bootloader(void) {
+  volatile uint32_t *src;
+  volatile uint32_t *dst;
+  volatile uint32_t *end;
 
+  //复制 .text 到 PSRAM
+  src = (volatile uint32_t *)&_text_lma;
+  dst = (volatile uint32_t *)&_text_start;
+  end = (volatile uint32_t *)&_text_end;
+  while (dst < end) *dst++ = *src++;
+
+  //复制 .rodata 到 PSRAM
+  src = (volatile uint32_t *)&_rodata_lma;
+  dst = (volatile uint32_t *)&_rodata_start;
+  end = (volatile uint32_t *)&_rodata_end;
+  while (dst < end) *dst++ = *src++;
+
+  //复制 .data 到 PSRAM
+  src = (volatile uint32_t *)&_data_lma;
+  dst = (volatile uint32_t *)&_data_start;
+  end = (volatile uint32_t *)&_data_end;
+  while (dst < end) *dst++ = *src++;
+
+  //清零 PSRAM 中的 .bss
+  dst = (volatile uint32_t *)&_bss_start;
+  end = (volatile uint32_t *)&_bss_end;
+  while (dst < end) *dst++ = 0;
+
+  //初始化 UART
     // 1. 打开 DLAB，允许访问除数寄存器
   *(volatile uint8_t *)(UART_BASE + UART_LCR) = 0x80;
-
   // 2. 设置除数低 8 位
   *(volatile uint8_t *)(UART_BASE + UART_DLL) = 0x01;
-
   // 3. 设置除数高 8 位
   *(volatile uint8_t *)(UART_BASE + UART_DLM) = 0x00;
-
   // 4. 关闭 DLAB，恢复 8N1 格式
   *(volatile uint8_t *)(UART_BASE + UART_LCR) = 0x03;
+}
+
+void _trm_init() {
+
+  bootloader();
 
   uint32_t vendorid = read_mvendorid();
   uint32_t marchid  = read_marchid();
