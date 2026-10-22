@@ -11,10 +11,18 @@ SECTIONS {
 
   . = ORIGIN(flash);
 
-  bootloader : {
+  .fsbl : ALIGN(4) {
     *(entry)
-    *(.text._trm_init)
   } > flash AT> flash
+
+  .ssbl : ALIGN(4) {
+    _ssbl_start = .;
+    *(.text._trm_init)
+    . = ALIGN(4);
+    _ssbl_end = .;
+  } > sram AT> flash
+
+  _ssbl_lma = LOADADDR(.ssbl);
 
   . = ORIGIN(psram);
 
@@ -66,13 +74,17 @@ SECTIONS {
   _stack_top  = ORIGIN(sram) + LENGTH(sram);
   _stack_pointer = _stack_top;
 
+  ASSERT(_ssbl_end + 0x400 <= _stack_top,
+         "SSBL overlaps the SRAM stack")
+
   PROVIDE(_data_extra_start = 0);
   PROVIDE(_data_extra_end = 0);
   PROVIDE(_data_extra_lma = 0);
   PROVIDE(_bss_extra_start = 0);
   PROVIDE(_bss_extra_end = 0);
-  
+
   ASSERT(_heap_start <= _heap_end, "PSRAM data/bss overlaps heap end")
+
   end = .;
   _end = .;
 }
