@@ -16,6 +16,7 @@ module sdram(
   localparam BANK_BITS = 2;
   localparam BANK_NUM  = 4;
   localparam COL_NUM   = 512;
+  localparam [COL_BITS-1:0] COL_LAST = 9'd511;
   localparam MEM_WORDS = 1 << (BANK_BITS + ROW_BITS + COL_BITS); //16M 个存储单元。每个单元 16 位，容量为：16777216 × 2 Byte = 32 MiB
 
   localparam [2:0] CMD_LOAD_MODE    = 3'b000;
@@ -58,11 +59,11 @@ module sdram(
       {write_bank, write_row, write_col};
 
   wire [COL_BITS-1:0] read_col_next =
-      (read_col == COL_NUM - 1) ? {COL_BITS{1'b0}} : read_col + 1'b1;
+      (read_col == COL_LAST) ? {COL_BITS{1'b0}} : read_col + 1'b1;
   wire [COL_BITS-1:0] write_col_next =
-      (write_col == COL_NUM - 1) ? {COL_BITS{1'b0}} : write_col + 1'b1;
+      (write_col == COL_LAST) ? {COL_BITS{1'b0}} : write_col + 1'b1;
   wire [COL_BITS-1:0] write_cmd_col_next =
-      (a[COL_BITS-1:0] == COL_NUM - 1) ?
+      (a[COL_BITS-1:0] == COL_LAST) ?
       {COL_BITS{1'b0}} : a[COL_BITS-1:0] + 1'b1;
 
   wire [15:0] read_dq = {
