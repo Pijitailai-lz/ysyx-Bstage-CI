@@ -14,6 +14,10 @@ void soc_tick(VysyxSoCFull *top) {
     top->clock = 0; top->eval();
     g_cycle++;
 
+#ifdef CONFIG_SOC_NVBOARD
+    nvboard_update();
+#endif
+
 #ifdef CONFIG_SOC_DIFFTEST
     if (retiring && SoC_state.state == SoC_RUNNING) {
         if (dev_access) difftest_skip_ref();

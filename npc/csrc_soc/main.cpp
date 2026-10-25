@@ -28,6 +28,16 @@ static void welcome() {
     printf("Welcome to \033[33;41mysyx\033[0m-soc!\n");
 }
 
+#ifdef CONFIG_SOC_NVBOARD
+static void soc_nvboard_init(VysyxSoCFull *top) {
+    nvboard_bind_pin(&top->externalPins_gpio_out, 16,
+                     LD15, LD14, LD13, LD12, LD11, LD10, LD9, LD8,
+                     LD7,  LD6,  LD5,  LD4,  LD3,  LD2,  LD1, LD0);
+    nvboard_init();
+    nvboard_update();
+}
+#endif
+
 
 int main(int argc, char **argv) {
     const char *bin_file = NULL;
@@ -56,6 +66,10 @@ int main(int argc, char **argv) {
 
     VysyxSoCFull *top = new VysyxSoCFull();
     g_top = top;
+
+#ifdef CONFIG_SOC_NVBOARD
+    soc_nvboard_init(top);
+#endif
 
     welcome();
     soc_reset(top);
@@ -90,6 +104,9 @@ int main(int argc, char **argv) {
                (unsigned long long)g_cycle);
     }
 
+#ifdef CONFIG_SOC_NVBOARD
+    nvboard_quit();
+#endif
     delete top;
     return ret;
 }

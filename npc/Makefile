@@ -13,6 +13,8 @@
 #   csrc_soc/  SoC 仿真     (顶层 ysyxSoCFull, Flash XIP 启动)
 # ============================================================================
 
+.DEFAULT_GOAL := default
+
 # ---------------------------------------------------------------- Kconfig ---
 KCONFIG_CONFIG = $(abspath .config)
 AUTOCONF_H     = $(abspath include/generated/autoconf.h)
@@ -33,6 +35,7 @@ GEN_INC_PATH  = $(abspath ./include/generated)    # autoconf.h 在这儿
 LIBCAPSTONE   = $(NEMU_HOME)/tools/capstone/repo/libcapstone.so.5
 SDL2_CFLAGS  := $(shell sdl2-config --cflags)
 SDL2_LDFLAGS := $(shell sdl2-config --libs)
+NVBOARD_HOME ?= $(YSYX_HOME)/nvboard
 
 HELLO_DIR       := $(YSYX_HOME)/am-kernels/kernels/hello
 COREMARK_DIR    := $(YSYX_HOME)/am-kernels/benchmarks/coremark
@@ -91,7 +94,16 @@ VERILATOR_CFLAGS += -CFLAGS -I$(GEN_INC_PATH)
 VERILATOR_CFLAGS += -CFLAGS -I$(NEMU_HOME)/tools/capstone/repo/include
 VERILATOR_CFLAGS += -CFLAGS "$(SDL2_CFLAGS)"
 
-MY_LDFLAGS += -lreadline -ldl $(SDL2_LDFLAGS)
+MY_LDFLAGS += -lreadline -ldl
+
+ifeq ($(CONFIG_SOC_NVBOARD), y)
+include $(NVBOARD_HOME)/scripts/nvboard.mk
+VERILATOR_CFLAGS += -CFLAGS -I$(NVBOARD_USR_INC)
+MY_LDFLAGS += $(NVBOARD_ARCHIVE) -lSDL2_image -lSDL2_ttf
+NVBOARD_DEP = $(NVBOARD_ARCHIVE)
+endif
+
+MY_LDFLAGS += $(SDL2_LDFLAGS)
 
 # FST 波形 (NPC 侧)
 ifeq ($(CONFIG_FST_WAVE), y)
@@ -109,7 +121,7 @@ $(shell mkdir -p $(BUILD_DIR))
 
 default: $(BIN)
 
-$(BIN): $(VSRCS) $(CSRCS) $(LIBCAPSTONE) $(AUTOCONF_H)
+$(BIN): $(VSRCS) $(CSRCS) $(LIBCAPSTONE) $(AUTOCONF_H) $(NVBOARD_DEP)
 	$(VERILATOR) $(VERILATOR_CFLAGS) \
 		--top-module $(TOPNAME) \
 		$(VSRCS) $(CSRCS) \

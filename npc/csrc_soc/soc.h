@@ -83,4 +83,8 @@ void difftest();
 void difftest_skip_ref();
 #endif
 
+#ifdef CONFIG_SOC_NVBOARD
+#include <nvboard.h>
+#endif
+
 #endif // __SoC_SOC_H__
