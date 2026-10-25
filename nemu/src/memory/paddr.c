@@ -34,7 +34,7 @@ static uint8_t pmem[CONFIG_MSIZE] PG_ALIGN = {};
 #define PSRAM_BASE 0x80000000u
 #define PSRAM_SIZE 0x00400000  /* 4 MiB，与 SoC PSRAM 映射一致 */
 #define SDRAM_BASE 0xa0000000u
-#define SDRAM_SIZE 0x02000000  /* 32 MiB，与 SoC SDRAM 映射一致 */
+#define SDRAM_SIZE 0x08000000  /* 128 MiB，两组 32-bit rank 字扩展 */
 
 static uint8_t mrom[MROM_SIZE] PG_ALIGN = {};
 static uint8_t sram[SRAM_SIZE] PG_ALIGN = {};

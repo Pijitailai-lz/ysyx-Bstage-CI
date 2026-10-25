@@ -218,7 +218,7 @@ endmodule
 module sdram(
   input        clk,
   input        cke,
-  input        cs,
+  input [ 1:0] cs,
   input        ras,
   input        cas,
   input        we,
@@ -228,10 +228,10 @@ module sdram(
   inout [31:0] dq
 );
 
-  sdram_chip chip_low(
+  sdram_chip rank0_low(
     .clk(clk),
     .cke(cke),
-    .cs(cs),
+    .cs(cs[0]),
     .ras(ras),
     .cas(cas),
     .we(we),
@@ -241,10 +241,36 @@ module sdram(
     .dq(dq[15:0])
   );
 
-  sdram_chip chip_high(
+  sdram_chip rank0_high(
     .clk(clk),
     .cke(cke),
-    .cs(cs),
+    .cs(cs[0]),
+    .ras(ras),
+    .cas(cas),
+    .we(we),
+    .a(a),
+    .ba(ba),
+    .dqm(dqm[3:2]),
+    .dq(dq[31:16])
+  );
+
+  sdram_chip rank1_low(
+    .clk(clk),
+    .cke(cke),
+    .cs(cs[1]),
+    .ras(ras),
+    .cas(cas),
+    .we(we),
+    .a(a),
+    .ba(ba),
+    .dqm(dqm[1:0]),
+    .dq(dq[15:0])
+  );
+
+  sdram_chip rank1_high(
+    .clk(clk),
+    .cke(cke),
+    .cs(cs[1]),
     .ras(ras),
     .cas(cas),
     .we(we),

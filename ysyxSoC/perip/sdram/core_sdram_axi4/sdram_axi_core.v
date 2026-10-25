@@ -51,7 +51,7 @@ module sdram_axi_core
     ,output [ 31:0]  inport_read_data_o
     ,output          sdram_clk_o
     ,output          sdram_cke_o
-    ,output          sdram_cs_o
+    ,output [  1:0]  sdram_cs_o
     ,output          sdram_ras_o
     ,output          sdram_cas_o
     ,output          sdram_we_o
@@ -76,8 +76,11 @@ parameter SDRAM_READ_LATENCY     = 2;
 // Defines / Local params
 //-----------------------------------------------------------------
 localparam SDRAM_BANK_W          = 2;
+localparam SDRAM_RANK_W          = 1;
 localparam SDRAM_DQM_W           = 4;
 localparam SDRAM_BANKS           = 2 ** SDRAM_BANK_W;
+localparam SDRAM_RANKS           = 2;
+localparam SDRAM_DEVICES         = 8;
 localparam SDRAM_ROW_W           = SDRAM_ADDR_W - SDRAM_COL_W - SDRAM_BANK_W;
 localparam SDRAM_REFRESH_CNT     = 2 ** SDRAM_ROW_W;
 localparam SDRAM_START_DELAY     = 100000 / (1000 / SDRAM_MHZ); // 100uS
@@ -165,8 +168,8 @@ wire [SDRAM_DATA_W-1:0] sdram_data_in_w;
 
 reg                    refresh_q;
 
-reg [SDRAM_BANKS-1:0]  row_open_q;
-reg [SDRAM_ROW_W-1:0]  active_row_q[0:SDRAM_BANKS-1];
+reg [SDRAM_DEVICES-1:0] row_open_q;
+reg [SDRAM_ROW_W-1:0]  active_row_q[0:SDRAM_DEVICES-1];
 
 reg  [STATE_W-1:0]     state_q;
 reg  [STATE_W-1:0]     next_state_r;
@@ -174,14 +177,17 @@ reg  [STATE_W-1:0]     target_state_r;
 reg  [STATE_W-1:0]     target_state_q;
 reg  [STATE_W-1:0]     delay_state_q;
 
-// Address bits: one 32-bit word per SDRAM column.
-wire [SDRAM_ADDR_W-1:0] ram_word_addr_w = ram_addr_w[SDRAM_ADDR_W+1:2];
+// One 32-bit word per SDRAM column, with one rank-address bit.
+wire [SDRAM_ADDR_W:0] ram_word_addr_w = ram_addr_w[SDRAM_ADDR_W+2:2];
 wire [SDRAM_ROW_W-1:0]  addr_col_w =
     {{(SDRAM_ROW_W-SDRAM_COL_W){1'b0}}, ram_word_addr_w[SDRAM_COL_W-1:0]};
 wire [SDRAM_BANK_W-1:0] addr_bank_w =
     ram_word_addr_w[SDRAM_COL_W+SDRAM_BANK_W-1:SDRAM_COL_W];
 wire [SDRAM_ROW_W-1:0]  addr_row_w =
     ram_word_addr_w[SDRAM_ADDR_W-1:SDRAM_COL_W+SDRAM_BANK_W];
+wire [SDRAM_RANK_W-1:0] addr_rank_w = ram_word_addr_w[SDRAM_ADDR_W];
+wire [SDRAM_BANK_W+SDRAM_RANK_W-1:0] addr_device_w =
+    {addr_rank_w, addr_bank_w};
 
 //-----------------------------------------------------------------
 // SDRAM State Machine
@@ -222,7 +228,7 @@ begin
         else if (ram_req_w)
         begin
             // Open row hit
-            if (row_open_q[addr_bank_w] && addr_row_w == active_row_q[addr_bank_w])
+            if (row_open_q[addr_device_w] && addr_row_w == active_row_q[addr_device_w])
             begin
                 if (!ram_rd_w)
                     next_state_r = STATE_WRITE0;
@@ -230,7 +236,7 @@ begin
                     next_state_r = STATE_READ;
             end
             // Row miss, close row, open new row
-            else if (row_open_q[addr_bank_w])
+            else if (row_open_q[addr_device_w])
             begin
                 next_state_r   = STATE_PRECHARGE;
 
@@ -277,7 +283,7 @@ begin
         if (!refresh_q && ram_req_w && ram_rd_w)
         begin
             // Open row hit
-            if (row_open_q[addr_bank_w] && addr_row_w == active_row_q[addr_bank_w])
+            if (row_open_q[addr_device_w] && addr_row_w == active_row_q[addr_device_w])
                 next_state_r = STATE_READ;
         end
     end
@@ -299,7 +305,7 @@ begin
         if (!refresh_q && ram_req_w && (ram_wr_w != 4'b0))
         begin
             // Open row hit
-            if (row_open_q[addr_bank_w] && addr_row_w == active_row_q[addr_bank_w])
+            if (row_open_q[addr_device_w] && addr_row_w == active_row_q[addr_device_w])
                 next_state_r = STATE_WRITE0;
         end
     end
@@ -366,7 +372,7 @@ begin
         if (!refresh_q && ram_req_w && ram_rd_w)
         begin
             // Open row hit
-            if (row_open_q[addr_bank_w] && addr_row_w == active_row_q[addr_bank_w])
+            if (row_open_q[addr_device_w] && addr_row_w == active_row_q[addr_device_w])
                 delay_r = 4'd0;
         end
     end
@@ -492,10 +498,10 @@ begin
     dqm_q           <= {SDRAM_DQM_W{1'b0}};
     data_rd_en_q    <= 1'b1;
 
-    for (idx=0;idx<SDRAM_BANKS;idx=idx+1)
+    for (idx=0;idx<SDRAM_DEVICES;idx=idx+1)
         active_row_q[idx] <= {SDRAM_ROW_W{1'b0}};
 
-    row_open_q      <= {SDRAM_BANKS{1'b0}};
+    row_open_q      <= {SDRAM_DEVICES{1'b0}};
 end
 else
 begin
@@ -558,8 +564,8 @@ begin
         addr_q        <= addr_row_w;
         bank_q        <= addr_bank_w;
 
-        active_row_q[addr_bank_w]  <= addr_row_w;
-        row_open_q[addr_bank_w]    <= 1'b1;
+        active_row_q[addr_device_w]  <= addr_row_w;
+        row_open_q[addr_device_w]    <= 1'b1;
     end
     //-----------------------------------------
     // STATE_PRECHARGE
@@ -572,7 +578,7 @@ begin
             // Precharge all banks
             command_q           <= CMD_PRECHARGE;
             addr_q[ALL_BANKS]   <= 1'b1;
-            row_open_q          <= {SDRAM_BANKS{1'b0}};
+            row_open_q          <= {SDRAM_DEVICES{1'b0}};
         end
         else
         begin
@@ -581,7 +587,7 @@ begin
             addr_q[ALL_BANKS]   <= 1'b0;
             bank_q              <= addr_bank_w;
 
-            row_open_q[addr_bank_w] <= 1'b0;
+            row_open_q[addr_device_w] <= 1'b0;
         end
     end
     //-----------------------------------------
@@ -698,7 +704,15 @@ assign sdram_data_output_o   =  data_q;
 assign sdram_data_in_w       = sdram_data_input_i;
 
 assign sdram_cke_o  = cke_q;
-assign sdram_cs_o   = command_q[3];
+// Initialization and refresh commands apply to both ranks. Normal memory
+// accesses use the high word-address bit to select exactly one rank.
+wire cs_both_ranks_w =
+    (state_q == STATE_INIT) ||
+    (state_q == STATE_REFRESH) ||
+    (state_q == STATE_PRECHARGE && target_state_r == STATE_REFRESH);
+wire [SDRAM_RANKS-1:0] cs_access_w =
+    addr_rank_w ? {1'b1, 1'b0} : {1'b0, 1'b1};
+assign sdram_cs_o = cs_both_ranks_w ? {SDRAM_RANKS{1'b0}} : cs_access_w;
 assign sdram_ras_o  = command_q[2];
 assign sdram_cas_o  = command_q[1];
 assign sdram_we_o   = command_q[0];
