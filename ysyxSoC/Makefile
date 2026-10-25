@@ -15,6 +15,27 @@ $(V_FILE_FINAL): $(SCALA_FILES)
 	mv $(V_FILE_GEN) $@
 	sed -i -e 's/_\(aw\|ar\|w\|r\|b\)_\(\|bits_\)/_\1/g' $@
 	sed -i '/firrtl_black_box_resource_files.f/, $$d' $@
+	@set -eu; \
+	  test "$$(grep -Fc '                sdram_bundle_dqm,' $@)" -eq 1; \
+	  test "$$(grep -Fc '  inout  [15:0] sdram_bundle_dq' $@)" -eq 1; \
+	  test "$$(grep -Fc '                sdram_dqm,' $@)" -eq 1; \
+	  test "$$(grep -Fc '  inout  [15:0] sdram_dq,' $@)" -eq 1; \
+	  test "$$(grep -Fc '  wire [1:0]  _asic_sdram_dqm;' $@)" -eq 1; \
+	  test "$$(grep -Fc '  wire [15:0] _dq_wire;' $@)" -eq 1; \
+	  sed -i \
+	    -e 's/^                sdram_bundle_dqm,\(.*\)$$/  output [3:0]  sdram_bundle_dqm,\1/' \
+	    -e 's/^  inout  \[15:0\] sdram_bundle_dq\(.*\)$$/  inout  [31:0] sdram_bundle_dq\1/' \
+	    -e 's/^                sdram_dqm,\(.*\)$$/  output [3:0]  sdram_dqm,\1/' \
+	    -e 's/^  inout  \[15:0\] sdram_dq,\(.*\)$$/  inout  [31:0] sdram_dq,\1/' \
+	    -e 's/^  wire \[1:0\]  _asic_sdram_dqm;\(.*\)$$/  wire [3:0]  _asic_sdram_dqm;\1/' \
+	    -e 's/^  wire \[15:0\] _dq_wire;\(.*\)$$/  wire [31:0] _dq_wire;\1/' \
+	    $@; \
+	  test "$$(grep -Fc '  output [3:0]  sdram_bundle_dqm,' $@)" -eq 1; \
+	  test "$$(grep -Fc '  inout  [31:0] sdram_bundle_dq' $@)" -eq 1; \
+	  test "$$(grep -Fc '  output [3:0]  sdram_dqm,' $@)" -eq 1; \
+	  test "$$(grep -Fc '  inout  [31:0] sdram_dq,' $@)" -eq 1; \
+	  test "$$(grep -Fc '  wire [3:0]  _asic_sdram_dqm;' $@)" -eq 1; \
+	  test "$$(grep -Fc '  wire [31:0] _dq_wire;' $@)" -eq 1
 
 verilog: $(V_FILE_FINAL)
 
