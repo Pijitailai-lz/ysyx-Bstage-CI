@@ -29,7 +29,7 @@ SECTIONS {
     __am_apps_data_end = .;
     . = ALIGN(8);
     _data_extra_end = .;
-  } > psram AT> flash
+  } > sdram AT> flash
   _data_extra_lma = LOADADDR(.data.extra);
 }
 INSERT BEFORE .data;
@@ -45,6 +45,6 @@ SECTIONS {
     __am_apps_bss_end = .;
     . = ALIGN(8);
     _bss_extra_end = .;
-  } > psram
+  } > sdram
 }
 INSERT BEFORE .bss;

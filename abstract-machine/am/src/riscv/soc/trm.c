@@ -17,7 +17,7 @@ extern char _heap_end;
 extern char _text_start, _text_end, _text_lma;
 extern char _rodata_start, _rodata_end, _rodata_lma;
 extern char _data_extra_start, _data_extra_end, _data_extra_lma;//RTT
-extern char _data_start, _data_end, _data_lma;   // 数据段: PSRAM 地址 / PSRAM 结尾 / Flash 里的初值
+extern char _data_start, _data_end, _data_lma;   // 数据段: SDRAM 地址 / SDRAM 结尾 / Flash 里的初值
 extern char _bss_extra_start, _bss_extra_end;//RTT
 extern char _bss_start, _bss_end;                // .bss 的范围
 int main(const char *args);
@@ -58,36 +58,36 @@ void bootloader(void) {
   volatile uint32_t *dst;
   volatile uint32_t *end;
 
-  //复制 .text 到 PSRAM
+  //复制 .text 到 SDRAM
   src = (volatile uint32_t *)&_text_lma;
   dst = (volatile uint32_t *)&_text_start;
   end = (volatile uint32_t *)&_text_end;
   while (dst < end) *dst++ = *src++;
 
-  //复制 .rodata 到 PSRAM
+  //复制 .rodata 到 SDRAM
   src = (volatile uint32_t *)&_rodata_lma;
   dst = (volatile uint32_t *)&_rodata_start;
   end = (volatile uint32_t *)&_rodata_end;
   while (dst < end) *dst++ = *src++;
 
-  //复制 .data 到 PSRAM
+  //复制 .data 到 SDRAM
   src = (volatile uint32_t *)&_data_lma;
   dst = (volatile uint32_t *)&_data_start;
   end = (volatile uint32_t *)&_data_end;
   while (dst < end) *dst++ = *src++;
 
-  //复制 RTT的.data_extra 到 PSRAM
+  //复制 RTT的.data_extra 到 SDRAM
   src = (volatile uint32_t *)&_data_extra_lma;
   dst = (volatile uint32_t *)&_data_extra_start;
   end = (volatile uint32_t *)&_data_extra_end;
   while (dst < end) *dst++ = *src++;
 
-  //复制 RTT的.bss_extra 到 PSRAM
+  //清零 RTT的.bss_extra
   dst = (volatile uint32_t *)&_bss_extra_start;
   end = (volatile uint32_t *)&_bss_extra_end;
   while (dst < end) *dst++ = 0;
 
-  //清零 PSRAM 中的 .bss
+  //清零 SDRAM 中的 .bss
   dst = (volatile uint32_t *)&_bss_start;
   end = (volatile uint32_t *)&_bss_end;
   while (dst < end) *dst++ = 0;
