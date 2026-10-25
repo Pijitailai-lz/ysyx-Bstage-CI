@@ -98,8 +98,9 @@ config SOC_NVBOARD
     bool "Enable NVBoard"
     default n
     help
-      Show the SoC GPIO outputs on NVBoard.
-      The 16 GPIO outputs are connected to LD15..LD0.
+      Connect the SoC GPIO ports to NVBoard.
+      LEDs use LD15..LD0, switches use SW15..SW0,
+      and the eight hex digits use SEG7..SEG0.
       Disable this option for headless simulations and CI.
 
 endmenu

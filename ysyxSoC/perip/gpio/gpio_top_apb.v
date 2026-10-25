@@ -62,6 +62,12 @@ module gpio_top_apb(
         4'd7: seg_decode = 8'b11100000;
         4'd8: seg_decode = 8'b11111110;
         4'd9: seg_decode = 8'b11110110;
+        4'd10: seg_decode = 8'b11101110;
+        4'd11: seg_decode = 8'b00111110;
+        4'd12: seg_decode = 8'b10011100;
+        4'd13: seg_decode = 8'b01111010;
+        4'd14: seg_decode = 8'b10011110;
+        4'd15: seg_decode = 8'b10001110;
         default: seg_decode = 8'b00000000;
       endcase
     end
