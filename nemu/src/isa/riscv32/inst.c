@@ -50,6 +50,25 @@ static void decode_operand(Decode *s, int *rd, uint32_t *src1, uint32_t *src2, u
   }
 }
 
+static bool csr_read_only_value(uint32_t addr, uint32_t *value) {
+  switch (addr) {
+    case 0xf11: *value = 0x79737978; return true;  // mvendorid: "ysyx"
+    case 0xf12: *value = 0x017f270c; return true;  // marchid: 25110284
+    default: return false;
+  }
+}
+
+static uint32_t *csr_writable_reg(uint32_t addr) {
+  switch (addr) {
+    case 0x300: return &cpu.mstatus;
+    case 0x305: return &cpu.mtvec;
+    case 0x341: return &cpu.mepc;
+    case 0x342: return &cpu.mcause;
+    default: panic("Unimplemented CSR address: 0x%x", addr);
+  }
+  return NULL;
+}
+
 static int decode_exec(Decode *s) {
   s->dnpc = s->snpc;
 
@@ -70,31 +89,28 @@ static int decode_exec(Decode *s) {
   s->dnpc = cpu.mepc;);
   INSTPAT("??????? ????? ????? 001 ????? 11100 11", csrrw , I, {
   uint32_t csr_addr = BITS(s->isa.inst, 31, 20);
-  uint32_t *csr_reg = NULL;
-  switch (csr_addr) {
-    case 0x300: csr_reg = &cpu.mstatus; break;
-    case 0x305: csr_reg = &cpu.mtvec;   break;
-    case 0x341: csr_reg = &cpu.mepc;    break;
-    case 0x342: csr_reg = &cpu.mcause;  break;
-    default: panic("Unimplemented CSR address: 0x%x at PC " FMT_WORD, csr_addr, s->pc);
+  uint32_t old_val;
+  if (csr_read_only_value(csr_addr, &old_val)) {
+    if (src1 != 0)
+      panic("Write to read-only CSR 0x%x at PC " FMT_WORD, csr_addr, s->pc);
+  } else {
+    uint32_t *csr_reg = csr_writable_reg(csr_addr);
+    old_val = *csr_reg;
+    *csr_reg = src1;
   }
-  uint32_t old_val = *csr_reg;
-  *csr_reg = src1;
   R(rd) = old_val;
 });
   INSTPAT("??????? ????? ????? 010 ????? 11100 11", csrrs , I, {
   uint32_t csr_addr = BITS(s->isa.inst, 31, 20);
-  uint32_t *csr_reg = NULL;
-  switch (csr_addr) {
-    case 0x300: csr_reg = &cpu.mstatus; break;
-    case 0x305: csr_reg = &cpu.mtvec;   break;
-    case 0x341: csr_reg = &cpu.mepc;    break;
-    case 0x342: csr_reg = &cpu.mcause;  break;
-    default: panic("Unimplemented CSR address: 0x%x", csr_addr);
+  uint32_t old_val;
+  if (csr_read_only_value(csr_addr, &old_val)) {
+    if (src1 != 0)
+      panic("Set bits in read-only CSR 0x%x at PC " FMT_WORD, csr_addr, s->pc);
+  } else {
+    uint32_t *csr_reg = csr_writable_reg(csr_addr);
+    old_val = *csr_reg;
+    *csr_reg = old_val | src1;
   }
-
-  uint32_t old_val = *csr_reg;
-  *csr_reg = old_val | src1; 
   R(rd) = old_val;
 });
 
