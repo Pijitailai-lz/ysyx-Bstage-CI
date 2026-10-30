@@ -98,9 +98,10 @@ config SOC_NVBOARD
     bool "Enable NVBoard"
     default n
     help
-      Connect the SoC GPIO ports to NVBoard.
+      Connect the SoC GPIO ports and UART transmitter to NVBoard.
       LEDs use LD15..LD0, switches use SW15..SW0,
-      and the eight hex digits use SEG7..SEG0.
+      the eight hex digits use SEG7..SEG0, and GPIO's UART
+      TX pin uses NVBoard's UART_TX.
       Disable this option for headless simulations and CI.
 
 endmenu
