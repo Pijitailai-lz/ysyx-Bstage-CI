@@ -53,6 +53,7 @@ static void soc_nvboard_init(VysyxSoCFull *top) {
     nvboard_bind_pin(&top->externalPins_gpio_seg_7, 8,
                      SEG7A, SEG7B, SEG7C, SEG7D, SEG7E, SEG7F, SEG7G, DEC7P);
     nvboard_bind_pin(&top->externalPins_uart_tx, 1, UART_TX);
+    nvboard_bind_pin(&top->externalPins_uart_rx, 1, UART_RX);
     nvboard_init();
     nvboard_update();
 }

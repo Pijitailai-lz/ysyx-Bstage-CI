@@ -1,6 +1,11 @@
 #include <am.h>
 #include <klib-macros.h>
 
+#define UART_BASE 0x10000000ul
+#define UART_RBR  0
+#define UART_LSR  5
+#define UART_LSR_DR 1
+
 void __am_timer_init();
 
 void __am_timer_rtc(AM_TIMER_RTC_T *);
@@ -8,7 +13,14 @@ void __am_timer_uptime(AM_TIMER_UPTIME_T *);
 
 static void __am_timer_config(AM_TIMER_CONFIG_T *cfg) { cfg->present = true; cfg->has_rtc = true; }
 static void __am_input_config(AM_INPUT_CONFIG_T *cfg) { cfg->present = false; }
-static void __am_uart_config(AM_UART_CONFIG_T *cfg) { cfg->present = false; }
+static void __am_uart_config(AM_UART_CONFIG_T *cfg) { cfg->present = true; }
+static void __am_uart_rx(AM_UART_RX_T *rx) {
+  if (*(volatile uint8_t *)(UART_BASE + UART_LSR) & UART_LSR_DR) {
+    rx->data = *(volatile uint8_t *)(UART_BASE + UART_RBR);
+  } else {
+    rx->data = (char)0xff;
+  }
+}
 // GPU/键盘的 IOE 接口尚未实现，查询时明确报告不存在。
 static void __am_gpu_config(AM_GPU_CONFIG_T *cfg) {
   *cfg = (AM_GPU_CONFIG_T) { .present = false };
@@ -22,6 +34,7 @@ static void *lut[128] = {
   [AM_INPUT_CONFIG] = __am_input_config,
   [AM_GPU_CONFIG  ] = __am_gpu_config,
   [AM_UART_CONFIG]  = __am_uart_config,
+  [AM_UART_RX    ]  = __am_uart_rx,
 };
 
 static void fail(void *buf) { panic("access nonexist register"); }
