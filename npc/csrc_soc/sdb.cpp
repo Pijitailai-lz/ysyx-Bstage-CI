@@ -36,14 +36,14 @@ static int cmd_si(char *args) {
     return 0;
 }
 
-// c: 跑到 trap 或本次执行满 MAX_CYCLES，再输入 c 可以继续。
+// c: 持续运行，直到 ebreak、Difftest 失败或用户关闭 NVBoard。
 static int cmd_c(char *args) {
     if (SoC_state.state == SoC_END || SoC_state.state == SoC_ABORT) {
         printf("\033[1;33m[soc] The simulation has already halted. Command ignored.\033[0m\n");
         return 0;
     }
     uint64_t start = g_cycle;
-    soc_execute_n_times(g_top, MAX_CYCLES);
+    soc_execute(g_top);
     printf("[soc] ran %llu cycles, total %llu, PC = 0x%08x\n",
            (unsigned long long)(g_cycle - start),
            (unsigned long long)g_cycle, cpu_pc(g_top));

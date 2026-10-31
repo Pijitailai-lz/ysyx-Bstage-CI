@@ -61,15 +61,13 @@ void soc_reset(VysyxSoCFull *top) {
     printf("\033[1;32mSoC Reset Finished.\033[0m\n");
 }
 
-void soc_execute_n_times(VysyxSoCFull *top, uint64_t max_cycles) {
+void soc_execute(VysyxSoCFull *top) {
     if (SoC_state.state == SoC_END || SoC_state.state == SoC_ABORT) {
         printf("Simulation has already ended.\n");
         return;
     }
     SoC_state.state = SoC_RUNNING;
-    for (uint64_t n = 0; n < max_cycles; n++) {
+    while (SoC_state.state == SoC_RUNNING) {
         soc_tick(top);
-        if (SoC_state.state != SoC_RUNNING) break;   // ebreak 或 difftest 出错都会离开 RUNNING
     }
-    if (SoC_state.state == SoC_RUNNING) SoC_state.state = SoC_STOP;
 }

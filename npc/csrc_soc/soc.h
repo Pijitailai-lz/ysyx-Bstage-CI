@@ -30,8 +30,6 @@
 #define PSRAM_SIZE  0x00400000  // IS66WVS4M8ALL: 4 MiB
 #define SDRAM_BASE  0xa0000000
 
-#define MAX_CYCLES (100ull * 1000 * 1000)
-
 typedef struct {
     uint32_t gpr[32]; 
     uint32_t pc;
@@ -58,7 +56,7 @@ extern CPU_state g_cpu_state;        // CPU 状态
 
 void soc_reset(VysyxSoCFull *top);
 void soc_tick(VysyxSoCFull *top);
-void soc_execute_n_times(VysyxSoCFull *top, uint64_t max_cycles);
+void soc_execute(VysyxSoCFull *top);
 
 void sdb_mainloop(void);
 
