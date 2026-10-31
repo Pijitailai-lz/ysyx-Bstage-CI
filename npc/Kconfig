@@ -98,11 +98,11 @@ config SOC_NVBOARD
     bool "Enable NVBoard"
     default n
     help
-      Connect the SoC GPIO, UART and PS/2 keyboard to NVBoard.
+      Connect the SoC GPIO, UART, PS/2 keyboard and VGA to NVBoard.
       LEDs use LD15..LD0, switches use SW15..SW0,
       the eight hex digits use SEG7..SEG0, and GPIO's UART
       TX/RX pins use UART_TX/UART_RX. The PS/2 pins use
-      NVBoard's PS2_CLK/PS2_DAT.
+      PS2_CLK/PS2_DAT, and VGA uses the NVBoard VGA pins.
       Disable this option for headless simulations and CI.
 
 endmenu
