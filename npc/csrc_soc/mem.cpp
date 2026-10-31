@@ -5,9 +5,6 @@
 // 分别通过 DPI-C 的 flash_read / mrom_read 取数
 
 std::vector<uint8_t> mrom;
-uint64_t g_mrom_reads = 0;
-uint64_t g_flash_reads = 0;
-uint32_t g_first_read_addr = 0;
 std::vector<uint8_t> flash;
 
 long soc_load_image(const char *filename) {
@@ -38,27 +35,11 @@ long soc_load_image(const char *filename) {
 }
 
 extern "C" void flash_read(int32_t addr, int32_t *data){ 
-    static uint32_t last_addr = 0;
-    static int has_last = 0;
-    if (!has_last || last_addr != (uint32_t)addr) {
-        has_last = 1;
-        last_addr = (uint32_t)addr;
-        if (g_mrom_reads == 0 && g_flash_reads == 0) g_first_read_addr = FLASH_BASE + (uint32_t)addr;
-        g_flash_reads++;
-    }
     *data = (int32_t)soc_read_word_flash((uint32_t)addr);
     return;
 }
 
 extern "C" void mrom_read(int32_t addr, int32_t *data) {
-    static uint32_t last_addr = 0;
-    static int has_last = 0;
-    if (!has_last || last_addr != (uint32_t)addr) {
-        has_last = 1;
-        last_addr = (uint32_t)addr;
-        if (g_mrom_reads == 0 && g_flash_reads == 0) g_first_read_addr = (uint32_t)addr;
-        g_mrom_reads++;
-    }
     *data = (int32_t)soc_read_word_mrom((uint32_t)addr);
     return;
 }

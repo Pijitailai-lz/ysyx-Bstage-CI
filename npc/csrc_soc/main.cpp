@@ -114,10 +114,6 @@ int main(int argc, char **argv) {
 #endif
 
     sdb_mainloop();
-    printf("SoC memory access: MROM %llu reads, flash %llu reads",
-           (unsigned long long)g_mrom_reads, (unsigned long long)g_flash_reads);
-    if (g_mrom_reads + g_flash_reads > 0) printf(" (first at 0x%08x)", g_first_read_addr);
-    printf("\n");
 
     int ret = 1;
     if (SoC_state.state == SoC_END) {
