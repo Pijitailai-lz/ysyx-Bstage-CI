@@ -115,22 +115,8 @@ int main(int argc, char **argv) {
 
     sdb_mainloop();
 
-    int ret = 1;
-    if (SoC_state.state == SoC_END) {
-        if (SoC_state.halt_ret == 0) {
-            printf("\033[1;32mHIT GOOD TRAP\033[0m at PC = 0x%08x, cycle %llu\n",
-                   SoC_state.halt_pc, (unsigned long long)g_cycle);
-            ret = 0;
-        } else {
-            printf("\033[1;31mHIT BAD TRAP\033[0m at PC = 0x%08x, code: %d, cycle %llu\n",
-                   SoC_state.halt_pc, (int)SoC_state.halt_ret, (unsigned long long)g_cycle);
-        }
-    } else if (SoC_state.state == SoC_ABORT) {
-        printf("\033[1;31m[Difftest] ABORT: 状态不一致, 仿真已停止\033[0m\n");
-    } else {
-        printf("\033[1;33mSimulation stopped: no trap reached, %llu cycles simulated.\033[0m\n",
-               (unsigned long long)g_cycle);
-    }
+    soc_ipc_display();
+    int ret = (SoC_state.state == SoC_END && SoC_state.halt_ret == 0) ? 0 : 1;
 
 #ifdef CONFIG_SOC_NVBOARD
     nvboard_quit();

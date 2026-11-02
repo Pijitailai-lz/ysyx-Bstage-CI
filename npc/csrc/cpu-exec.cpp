@@ -1,8 +1,33 @@
 #include "npc.h"
 
-uint64_t total_steps= 1;
+#define ANSI_FG_BLUE   "\033[1;34m"
+#define ANSI_FG_CYAN   "\033[1;36m"
+#define ANSI_FG_YELLOW "\033[1;33m"
+#define ANSI_FG_GREEN  "\033[1;32m"
+#define ANSI_NONE      "\033[0m"
+
+uint64_t total_exec_cycles = 0;
+uint64_t total_insts = 0;
+
+void ipc_display() {
+    if (total_exec_cycles == 0) return;
+
+    double ipc = total_exec_cycles == 0
+               ? 0.0
+               : (double)total_insts / (double)total_exec_cycles;
+    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
+           " total guest instructions = " ANSI_FG_CYAN "%llu" ANSI_NONE "\n",
+           (unsigned long long)total_insts);
+    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
+           " total execution cycles = " ANSI_FG_YELLOW "%llu" ANSI_NONE "\n",
+           (unsigned long long)total_exec_cycles);
+    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
+           " IPC = " ANSI_FG_GREEN "%.6f" ANSI_NONE "\n", ipc);
+}
 
 void execute_once(Vysyx_25110284* top) {
+    bool retiring = top->inst_valid &&
+                    !top->rootp->ysyx_25110284__DOT__lsu_stall;
 #ifdef CONFIG_ITRACE
     itrace(top); 
 #endif
@@ -29,6 +54,9 @@ void execute_once(Vysyx_25110284* top) {
     tfp->dump(sim_time++);
 #endif
 
+    total_exec_cycles++;
+    if (retiring) total_insts++;
+
     notify_illegal_inst(top);
     if (npc_state.state != NPC_RUNNING) return;
 
@@ -42,7 +70,6 @@ void execute_once(Vysyx_25110284* top) {
     }
 #endif
 
-    total_steps++;
 }
 
 void execute_n_times(Vysyx_25110284* top, uint64_t n) {
@@ -53,7 +80,9 @@ void execute_n_times(Vysyx_25110284* top, uint64_t n) {
     npc_state.state = NPC_RUNNING;
     for (uint64_t i = 0; i < n ; i++) {
         if(n <= 10){
-            printf("step %lu: PC [0x%08x -> 0x%08x]\n",total_steps , top->pc, top->next_pc);
+            printf("step %llu: PC [0x%08x -> 0x%08x]\n",
+                   (unsigned long long)(total_exec_cycles + 1),
+                   top->pc, top->next_pc);
             
         }
         execute_once(top);
@@ -72,7 +101,6 @@ void execute_n_times(Vysyx_25110284* top, uint64_t n) {
                 printf("\033[1;31mHIT BAD TRAP\033[0m at PC = 0x%08x, code: %d\n",
                        npc_state.halt_pc, npc_state.halt_ret);
             }
-            printf("Total cycles: %lu\n", total_steps);
             break;
 
         case NPC_ABORT:

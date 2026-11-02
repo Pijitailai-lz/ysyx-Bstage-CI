@@ -1,5 +1,11 @@
 #include "soc.h"
 
+#define ANSI_FG_BLUE   "\033[1;34m"
+#define ANSI_FG_CYAN   "\033[1;36m"
+#define ANSI_FG_YELLOW "\033[1;33m"
+#define ANSI_FG_GREEN  "\033[1;32m"
+#define ANSI_NONE      "\033[0m"
+
 #define CPU(name) (top->rootp->ysyxSoCFull__DOT__asic__DOT__cpu__DOT__cpu__DOT__##name)
 
 #ifdef CONFIG_SOC_DIFFTEST
@@ -9,9 +15,36 @@ static bool dev_access = false;
 uint32_t commit_pc = 0;
 #endif
 
+static uint64_t g_exec_cycles = 0;
+static uint64_t g_inst = 0;
+
+void soc_ipc_display(void) {
+    if (g_exec_cycles == 0) return;
+
+    double ipc = g_exec_cycles == 0
+               ? 0.0
+               : (double)g_inst / (double)g_exec_cycles;
+    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
+           " total guest instructions = " ANSI_FG_CYAN "%llu" ANSI_NONE "\n",
+           (unsigned long long)g_inst);
+    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
+           " total execution cycles = " ANSI_FG_YELLOW "%llu" ANSI_NONE "\n",
+           (unsigned long long)g_exec_cycles);
+    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
+           " IPC = " ANSI_FG_GREEN "%.6f" ANSI_NONE "\n", ipc);
+}
+
 void soc_tick(VysyxSoCFull *top) {
+    bool was_running = SoC_state.state == SoC_RUNNING;
+    bool retiring_now = was_running &&
+                        (CPU(inst_valid) == 1) &&
+                        (CPU(lsu_stall) == 0);
+
     top->clock = 1; top->eval();
     top->clock = 0; top->eval();
+
+    if (was_running) g_exec_cycles++;
+    if (retiring_now) g_inst++;
     g_cycle++;
 
 #ifdef CONFIG_SOC_NVBOARD
@@ -69,5 +102,25 @@ void soc_execute(VysyxSoCFull *top) {
     SoC_state.state = SoC_RUNNING;
     while (SoC_state.state == SoC_RUNNING) {
         soc_tick(top);
+    }
+
+    switch (SoC_state.state) {
+    case SoC_END:
+        if (SoC_state.halt_ret == 0) {
+            printf(ANSI_FG_GREEN "HIT GOOD TRAP" ANSI_NONE
+                   " at PC = 0x%08x, cycle %llu\n",
+                   SoC_state.halt_pc, (unsigned long long)g_cycle);
+        } else {
+            printf("\033[1;31mHIT BAD TRAP\033[0m"
+                   " at PC = 0x%08x, code: %d, cycle %llu\n",
+                   SoC_state.halt_pc, (int)SoC_state.halt_ret,
+                   (unsigned long long)g_cycle);
+        }
+        break;
+    case SoC_ABORT:
+        printf("\033[1;31m[Difftest] ABORT: 状态不一致, 仿真已停止\033[0m\n");
+        break;
+    case SoC_STOP:
+        break;
     }
 }

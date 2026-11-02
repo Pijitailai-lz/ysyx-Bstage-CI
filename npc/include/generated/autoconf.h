@@ -4,5 +4,4 @@
  * NPC Configuration Menu
  *
  */
-#define CONFIG_TARGET_SOC 1
-#define CONFIG_SOC_NVBOARD 1
+#define CONFIG_TARGET_NPC 1

@@ -57,6 +57,7 @@ extern CPU_state g_cpu_state;        // CPU 状态
 void soc_reset(VysyxSoCFull *top);
 void soc_tick(VysyxSoCFull *top);
 void soc_execute(VysyxSoCFull *top);
+void soc_ipc_display(void);
 
 void sdb_mainloop(void);
 

@@ -42,11 +42,7 @@ static int cmd_c(char *args) {
         printf("\033[1;33m[soc] The simulation has already halted. Command ignored.\033[0m\n");
         return 0;
     }
-    uint64_t start = g_cycle;
     soc_execute(g_top);
-    printf("[soc] ran %llu cycles, total %llu, PC = 0x%08x\n",
-           (unsigned long long)(g_cycle - start),
-           (unsigned long long)g_cycle, cpu_pc(g_top));
     return 0;
 }
 

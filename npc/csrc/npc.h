@@ -67,7 +67,6 @@ extern SDL_Texture *texture ;
 extern uint32_t i8042_data_port_base;
 
 extern NPCState npc_state;
-extern uint64_t total_steps;
 extern bool is_skip_difftest;
 extern uint64_t boot_time_us;
 extern vector<uint32_t> pmem;
@@ -106,6 +105,7 @@ uint64_t get_time_us();
 long load_binary(const char *filename);
 void execute_once(Vysyx_25110284* top);
 void execute_n_times(Vysyx_25110284* top, uint64_t n);
+void ipc_display();
 void sdb_mainloop();
 
 #endif // __NPC_H__
