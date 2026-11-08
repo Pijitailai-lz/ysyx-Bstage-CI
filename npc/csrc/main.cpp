@@ -98,7 +98,9 @@ int main(int argc, char** argv) {
 #else
     sdb_mainloop();
 #endif
+#ifdef CONFIG_STATISTICS
     statistics();
+#endif
     int ret = (npc_state.state == NPC_END && npc_state.halt_ret == 0) ? 0 : 1;
 
 #ifdef CONFIG_FST_WAVE

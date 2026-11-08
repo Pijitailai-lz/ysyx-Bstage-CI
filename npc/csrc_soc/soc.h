@@ -59,7 +59,9 @@ extern uint64_t g_cycle;             // 已仿真的时钟周期数
 void soc_reset(VysyxSoCFull *top);
 void soc_tick(VysyxSoCFull *top);
 void soc_execute(VysyxSoCFull *top);
+#ifdef CONFIG_SOC_STATISTICS
 void soc_ipc_display(void);
+#endif
 
 void sdb_mainloop(void);
 

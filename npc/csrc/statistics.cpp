@@ -1,5 +1,7 @@
 #include "npc.h"
 
+#ifdef CONFIG_STATISTICS
+
 #define ANSI_FG_BLUE   "\033[1;34m"
 #define ANSI_FG_CYAN   "\033[1;36m"
 #define ANSI_FG_YELLOW "\033[1;33m"
@@ -143,24 +145,99 @@ void statistics_sample(Vysyx_25110284 *top) {
     }
 }
 
+static int display_width(const char *text) {
+    int width = 0;
+    const unsigned char *p = (const unsigned char *)text;
+    while (*p != '\0') {
+        if (*p < 0x80) {
+            width++;
+            p++;
+        } else if ((*p & 0xe0) == 0xc0) {
+            width++;
+            p += 2;
+        } else if ((*p & 0xf0) == 0xe0) {
+            width += 2;
+            p += 3;
+        } else {
+            width += 2;
+            p += 4;
+        }
+    }
+    return width;
+}
+
+static void print_field(const char *text, int width, bool right_align) {
+    int padding = width - display_width(text);
+    if (right_align) {
+        for (int i = 0; i < padding; i++) putchar(' ');
+        fputs(text, stdout);
+    } else {
+        fputs(text, stdout);
+        for (int i = 0; i < padding; i++) putchar(' ');
+    }
+}
+
+static void print_table_rule(const int *widths, int columns) {
+    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE " +");
+    for (int col = 0; col < columns; col++) {
+        for (int i = 0; i < widths[col] + 2; i++) putchar('-');
+        putchar('+');
+    }
+    putchar('\n');
+}
+
+static void print_table_row(const char **cells, const int *widths,
+                            const bool *right_align, int columns) {
+    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE " |");
+    for (int col = 0; col < columns; col++) {
+        putchar(' ');
+        print_field(cells[col], widths[col], right_align[col]);
+        printf(" |");
+    }
+    putchar('\n');
+}
+
+static void print_table_header(const char *title, const char **headers,
+                               const int *widths, int columns) {
+    printf(ANSI_FG_BLUE "[statistics] %s\n" ANSI_NONE, title);
+    print_table_rule(widths, columns);
+    bool right_align[4] = {};
+    print_table_row(headers, widths, right_align, columns);
+    print_table_rule(widths, columns);
+}
+
 static void print_ifu_reason(const char *label, uint64_t value) {
+    static const int widths[] = {14, 8, 12};
+    static const bool right_align[] = {false, true, true};
+    char value_text[32];
+    char ratio_text[32];
     double ratio = statistics_data.ifu_no_fetch == 0
                  ? 0.0
                  : 100.0 * value / statistics_data.ifu_no_fetch;
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
-           " %s = %llu 周期，占未取指周期 %.2f%%\n",
-           label, (unsigned long long)value, ratio);
+    snprintf(value_text, sizeof(value_text), "%llu",
+             (unsigned long long)value);
+    snprintf(ratio_text, sizeof(ratio_text), "%.2f%%", ratio);
+    const char *cells[] = {label, value_text, ratio_text};
+    print_table_row(cells, widths, right_align, 3);
 }
 
 static void print_category(const char *label, uint64_t count,
                            uint64_t cycles) {
+    static const int widths[] = {10, 8, 8, 8};
+    static const bool right_align[] = {false, true, true, true};
+    char count_text[32];
+    char ratio_text[32];
+    char average_text[32];
     double ratio = statistics_data.committed == 0
                  ? 0.0
                  : 100.0 * count / statistics_data.committed;
     double average = count == 0 ? 0.0 : (double)cycles / count;
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
-           " %s = %llu 条，占 %.2f%%，平均 %.2f 周期\n",
-           label, (unsigned long long)count, ratio, average);
+    snprintf(count_text, sizeof(count_text), "%llu",
+             (unsigned long long)count);
+    snprintf(ratio_text, sizeof(ratio_text), "%.2f%%", ratio);
+    snprintf(average_text, sizeof(average_text), "%.2f", average);
+    const char *cells[] = {label, count_text, ratio_text, average_text};
+    print_table_row(cells, widths, right_align, 4);
 }
 
 void statistics(void) {
@@ -173,33 +250,63 @@ void statistics(void) {
                ? 0.0
                : (double)statistics_data.committed / (double)total_exec_cycles;
 
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
-           " 提交指令总数 = " ANSI_FG_CYAN "%llu" ANSI_NONE "\n",
-           (unsigned long long)statistics_data.committed);
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
-           " 执行周期总数 = " ANSI_FG_YELLOW "%llu" ANSI_NONE "\n",
-           (unsigned long long)total_exec_cycles);
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
-           " IPC = " ANSI_FG_GREEN "%.6f" ANSI_NONE "\n", ipc);
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
-           " 取指次数 = %llu\n",
-           (unsigned long long)statistics_data.ifu_fetch);
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
-           " 未取指周期数 = %llu\n",
-           (unsigned long long)statistics_data.ifu_no_fetch);
+    static const int overview_widths[] = {12, 8};
+    static const int ifu_widths[] = {14, 8, 12};
+    static const int lsu_widths[] = {6, 8, 8};
+    static const int category_widths[] = {10, 8, 8, 8};
+    static const int summary_widths[] = {16, 8};
+    static const bool overview_right[] = {false, true};
+    static const bool ifu_right[] = {false, true, true};
+    static const bool lsu_right[] = {false, true, true};
+    static const bool category_right[] = {false, true, true, true};
+    static const bool summary_right[] = {false, true};
+    char buffer[32];
+
+    const char *overview_headers[] = {"指标", "数值"};
+    print_table_header("总体统计", overview_headers,
+                       overview_widths, 2);
+    const char *committed_row[] = {
+        "提交指令总数",
+        (snprintf(buffer, sizeof(buffer), "%llu",
+                  (unsigned long long)statistics_data.committed), buffer)
+    };
+    print_table_row(committed_row, overview_widths, overview_right, 2);
+    const char *cycle_row[] = {
+        "执行周期总数",
+        (snprintf(buffer, sizeof(buffer), "%llu",
+                  (unsigned long long)total_exec_cycles), buffer)
+    };
+    print_table_row(cycle_row, overview_widths, overview_right, 2);
+    const char *ipc_row[] = {
+        "IPC",
+        (snprintf(buffer, sizeof(buffer), "%.6f", ipc), buffer)
+    };
+    print_table_row(ipc_row, overview_widths, overview_right, 2);
+    print_table_rule(overview_widths, 2);
+
+    const char *ifu_headers[] = {"原因", "周期数", "占未取指周期"};
+    print_table_header("IFU 未取指原因", ifu_headers, ifu_widths, 3);
+    const char *fetch_row[] = {
+        "成功取指",
+        (snprintf(buffer, sizeof(buffer), "%llu",
+                  (unsigned long long)statistics_data.ifu_fetch), buffer),
+        "-"
+    };
+    print_table_row(fetch_row, ifu_widths, ifu_right, 3);
+    const char *no_fetch_row[] = {
+        "未取指合计",
+        (snprintf(buffer, sizeof(buffer), "%llu",
+                  (unsigned long long)statistics_data.ifu_no_fetch), buffer),
+        "100.00%"
+    };
+    print_table_row(no_fetch_row, ifu_widths, ifu_right, 3);
     print_ifu_reason("等待读地址", statistics_data.ifu_ar_wait_cycles);
     print_ifu_reason("等待读数据", statistics_data.ifu_r_wait_cycles);
     print_ifu_reason("读地址握手", statistics_data.ifu_ar_fire_cycles);
     print_ifu_reason("访存阻塞", statistics_data.ifu_lsu_block_cycles);
     print_ifu_reason("指令提交切换", statistics_data.ifu_busy_cycles);
     print_ifu_reason("其他未取指周期", statistics_data.ifu_other_cycles);
-
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
-           " 载入数据返回次数 = %llu\n",
-           (unsigned long long)statistics_data.lsu_load_data);
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
-           " 存储响应返回次数 = %llu\n",
-           (unsigned long long)statistics_data.lsu_store_done);
+    print_table_rule(ifu_widths, 3);
 
     double average_load = statistics_data.load == 0
                         ? 0.0
@@ -215,13 +322,52 @@ void statistics(void) {
                        : (double)(statistics_data.lsu_load_latency +
                                   statistics_data.lsu_store_latency) /
                          memory_insts;
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
-           " 平均 load 延迟 = %.2f 周期\n", average_load);
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
-           " 平均 store 延迟 = %.2f 周期\n", average_store);
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
-           " 平均 LSU 延迟 = %.2f 周期\n", average_lsu);
 
+    const char *lsu_headers[] = {"类型", "完成次数", "平均延迟"};
+    print_table_header("LSU 访存统计", lsu_headers, lsu_widths, 3);
+    char load_count_text[32];
+    char load_average_text[32];
+    snprintf(load_count_text, sizeof(load_count_text), "%llu",
+             (unsigned long long)statistics_data.lsu_load_data);
+    snprintf(load_average_text, sizeof(load_average_text), "%.2f",
+             average_load);
+    const char *load_row[] = {
+        "load",
+        load_count_text,
+        load_average_text
+    };
+    print_table_row(load_row, lsu_widths, lsu_right, 3);
+    char store_count_text[32];
+    char store_average_text[32];
+    snprintf(store_count_text, sizeof(store_count_text), "%llu",
+             (unsigned long long)statistics_data.lsu_store_done);
+    snprintf(store_average_text, sizeof(store_average_text), "%.2f",
+             average_store);
+    const char *store_row[] = {
+        "store",
+        store_count_text,
+        store_average_text
+    };
+    print_table_row(store_row, lsu_widths, lsu_right, 3);
+    char total_count_text[32];
+    char total_average_text[32];
+    snprintf(total_count_text, sizeof(total_count_text), "%llu",
+             (unsigned long long)memory_insts);
+    snprintf(total_average_text, sizeof(total_average_text), "%.2f",
+             average_lsu);
+    const char *lsu_total_row[] = {
+        "合计",
+        total_count_text,
+        total_average_text
+    };
+    print_table_row(lsu_total_row, lsu_widths, lsu_right, 3);
+    print_table_rule(lsu_widths, 3);
+
+    const char *category_headers[] = {
+        "类别", "指令数", "占比", "平均周期"
+    };
+    print_table_header("指令类别统计", category_headers,
+                       category_widths, 4);
     print_category("计算类指令", statistics_data.compute,
                    statistics_data.category_cycles[CLASS_COMPUTE]);
     print_category("载入指令", statistics_data.load,
@@ -238,13 +384,24 @@ void statistics(void) {
                    statistics_data.category_cycles[CLASS_SYSTEM]);
     print_category("非法指令", statistics_data.illegal,
                    statistics_data.category_cycles[CLASS_ILLEGAL]);
+    print_table_rule(category_widths, 4);
 
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
-           " 执行单元完成次数 = %llu\n",
-           (unsigned long long)statistics_data.exu_complete);
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
-           " 分类指令总数 = %llu\n",
-           (unsigned long long)decoded);
+    const char *summary_headers[] = {"指标", "数值"};
+    print_table_header("汇总校验", summary_headers,
+                       summary_widths, 2);
+    const char *exu_row[] = {
+        "执行单元完成次数",
+        (snprintf(buffer, sizeof(buffer), "%llu",
+                  (unsigned long long)statistics_data.exu_complete), buffer)
+    };
+    print_table_row(exu_row, summary_widths, summary_right, 2);
+    const char *decoded_row[] = {
+        "分类指令总数",
+        (snprintf(buffer, sizeof(buffer), "%llu",
+                  (unsigned long long)decoded), buffer)
+    };
+    print_table_row(decoded_row, summary_widths, summary_right, 2);
+    print_table_rule(summary_widths, 2);
 
     if (decoded != statistics_data.committed) {
         printf("\033[1;31m[statistics] 一致性检查失败："
@@ -253,3 +410,5 @@ void statistics(void) {
                (unsigned long long)statistics_data.committed);
     }
 }
+
+#endif

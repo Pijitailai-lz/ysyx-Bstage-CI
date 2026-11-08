@@ -134,8 +134,10 @@ uint64_t get_time_us();
 long load_binary(const char *filename);
 void execute_once(Vysyx_25110284* top);
 void execute_n_times(Vysyx_25110284* top, uint64_t n);
+#ifdef CONFIG_STATISTICS
 void statistics_sample(Vysyx_25110284* top);
 void statistics();
+#endif
 void sdb_mainloop();
 
 #endif // __NPC_H__

@@ -32,6 +32,13 @@ config BATCH
     help
       Enable batch mode to run program automatically.
 
+config STATISTICS
+    bool "Enable instruction and performance statistics"
+    default y
+    help
+      Collect and print IPC, instruction category, IFU stall,
+      LSU latency and related performance counters.
+
 menu "Tracing"
 config FST_WAVE
     bool "Enable FST waveform tracing"
@@ -104,6 +111,13 @@ config SOC_NVBOARD
       TX/RX pins use UART_TX/UART_RX. The PS/2 pins use
       PS2_CLK/PS2_DAT, and VGA uses the NVBoard VGA pins.
       Disable this option for headless simulations and CI.
+
+config SOC_STATISTICS
+    bool "Enable statistics output"
+    default y
+    help
+      Print committed instruction count, execution cycles and IPC
+      when the SoC simulation exits.
 
 endmenu
 
