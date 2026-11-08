@@ -81,6 +81,9 @@ module ysyx_25110284 (
   output [31:0] lsu_axi_araddr,
   output        inst_valid,
   output        ifu_r_fire,
+  output        ifu_ar_fire,
+  output        ifu_ar_wait,
+  output        ifu_r_wait,
   output        lsu_r_fire,
   output        lsu_b_fire,
   output        illegal_inst
@@ -131,6 +134,9 @@ module ysyx_25110284 (
 
   // Simulation-only statistics events exported to the C++ testbench.
   assign ifu_r_fire = ifu_m2s.rready & ifu_s2m.rvalid;
+  assign ifu_ar_fire = ifu_m2s.arvalid & ifu_s2m.arready;
+  assign ifu_ar_wait = ifu_m2s.arvalid & ~ifu_s2m.arready;
+  assign ifu_r_wait = ifu_m2s.rready & ~ifu_s2m.rvalid;
   assign lsu_r_fire = lsu_m2s.rready & lsu_s2m.rvalid;
   assign lsu_b_fire = lsu_m2s.bready & lsu_s2m.bvalid;
 `endif
