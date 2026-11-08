@@ -6,6 +6,18 @@
 #define ANSI_FG_GREEN  "\033[1;32m"
 #define ANSI_NONE      "\033[0m"
 
+uint32_t commit_pc = 0;
+
+#ifdef CONFIG_DIFFTEST
+static bool dev_access = false;
+
+static inline bool difftest_memory_addr(uint32_t addr) {
+    return addr >= PMEM_BASE &&
+           (uint64_t)(addr - PMEM_BASE) <
+               (uint64_t)pmem.size() * sizeof(pmem[0]);
+}
+#endif
+
 uint64_t total_exec_cycles = 0;
 uint64_t total_insts = 0;
 
@@ -28,6 +40,7 @@ void ipc_display() {
 void execute_once(Vysyx_25110284* top) {
     bool retiring = top->inst_valid &&
                     !top->rootp->ysyx_25110284__DOT__lsu_stall;
+    uint32_t retiring_pc = top->pc;
 #ifdef CONFIG_ITRACE
     itrace(top); 
 #endif
@@ -61,12 +74,18 @@ void execute_once(Vysyx_25110284* top) {
     if (npc_state.state != NPC_RUNNING) return;
 
 #ifdef CONFIG_DIFFTEST
-    if (ref_difftest_exec != NULL) {
-        if (top->inst_valid == 1) {
-            difftest_skip_ref();
-        } else {
-            difftest();
-        }
+    if (retiring && ref_difftest_exec != NULL) {
+        commit_pc = retiring_pc;
+        if (dev_access) difftest_skip_ref();
+        difftest();
+        dev_access = false;
+    }
+    if (npc_state.state != NPC_RUNNING) return;
+
+    uint32_t addr = (uint32_t)top->rootp->ysyx_25110284__DOT__alu_result;
+    if (top->inst_valid && (top->mem_ren || top->mem_wen) &&
+        !difftest_memory_addr(addr)) {
+        dev_access = true;
     }
 #endif
 

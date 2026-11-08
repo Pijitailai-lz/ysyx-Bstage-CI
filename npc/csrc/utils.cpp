@@ -52,24 +52,21 @@ extern "C" void notify_ebreak(int ebreak_code, int pc) {
 
 extern "C" int pmem_read_dpi(int raddr) {
     uint32_t addr = (uint32_t)raddr;
-    static uint64_t latch_uptime = 0;
 
     int rdata = 0;
 
     if (addr == KBD_ADDR) {
-        difftest_skip_ref();
         return (int)i8042_data_port_base;
     }
 
     if (addr == VGACTL_ADDR) {
-        difftest_skip_ref();
         return (int)vga_ctl[0]; 
     }
     if (addr == VGACTL_ADDR + 4) {
-        difftest_skip_ref();
         return (int)vga_ctl[1];
     }
 
+/*
     if (addr == UPTIME_LO_ADDR) {
         difftest_skip_ref();
         latch_uptime = get_time_us() - boot_time_us;
@@ -79,6 +76,7 @@ extern "C" int pmem_read_dpi(int raddr) {
         difftest_skip_ref();
         rdata = (int)(latch_uptime >> 32);
     }
+*/
     if (addr >= PMEM_BASE) {
         uint32_t offset = addr - PMEM_BASE;
         if ((offset >> 2) < pmem.size()) {
@@ -93,20 +91,17 @@ extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask) {
 
 
     if (addr == VGACTL_ADDR + 4) {
-        difftest_skip_ref();
         vga_ctl[1] = (uint32_t)wdata;
         return;
     }
 
     if (addr >= FB_ADDR && addr < FB_ADDR + SCREEN_W * SCREEN_H * sizeof(uint32_t)) {
-        difftest_skip_ref();
         uint32_t offset = (addr - FB_ADDR) >> 2;
         vga_vmem[offset] = (uint32_t)wdata; 
         return;
     }
 
     if (addr == UART_ADDR) {
-        difftest_skip_ref();
         for (int i = 0; i < 4; i++) {
             if (wmask & (1 << i)) {
                 char ch = (wdata >> (i * 8)) & 0xFF;

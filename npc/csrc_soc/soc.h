@@ -23,12 +23,15 @@
 // 地址映射  ysyxSoC/src/SoC.scala
 #define UART_BASE   0x10000000
 #define MROM_BASE   0x20000000
+#define MROM_SIZE   0x00001000  // 4 KiB
 #define SRAM_BASE   0x0f000000
+#define SRAM_SIZE   0x00002000  // 8 KiB
 #define FLASH_BASE  0x30000000
 #define FLASH_SIZE  0x01000000  // 16 MiB
 #define PSRAM_BASE  0x80000000
 #define PSRAM_SIZE  0x00400000  // IS66WVS4M8ALL: 4 MiB
 #define SDRAM_BASE  0xa0000000
+#define SDRAM_SIZE  0x08000000  // 128 MiB
 
 typedef struct {
     uint32_t gpr[32]; 
@@ -52,7 +55,6 @@ extern VysyxSoCFull *g_top;
 extern std::vector<uint8_t> mrom;   // 保留的 MROM 后端，不再加载启动镜像
 extern std::vector<uint8_t> flash;   // flash 的内容(原始字节)
 extern uint64_t g_cycle;             // 已仿真的时钟周期数
-extern CPU_state g_cpu_state;        // CPU 状态
 
 void soc_reset(VysyxSoCFull *top);
 void soc_tick(VysyxSoCFull *top);

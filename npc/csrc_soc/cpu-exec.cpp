@@ -9,10 +9,17 @@
 #define CPU(name) (top->rootp->ysyxSoCFull__DOT__asic__DOT__cpu__DOT__cpu__DOT__##name)
 
 #ifdef CONFIG_SOC_DIFFTEST
-static bool retiring = false;
 // 当前这条指令有没有碰过 NEMU 不认识的地址 (设备)
 static bool dev_access = false;
 uint32_t commit_pc = 0;
+
+static inline bool difftest_memory_addr(uint32_t addr) {
+    return (addr >= MROM_BASE  && addr < MROM_BASE  + MROM_SIZE)  ||
+           (addr >= SRAM_BASE  && addr < SRAM_BASE  + SRAM_SIZE)  ||
+           (addr >= FLASH_BASE && addr < FLASH_BASE + FLASH_SIZE) ||
+           (addr >= PSRAM_BASE && addr < PSRAM_BASE + PSRAM_SIZE) ||
+           (addr >= SDRAM_BASE && addr < SDRAM_BASE + SDRAM_SIZE);
+}
 #endif
 
 static uint64_t g_exec_cycles = 0;
@@ -36,15 +43,16 @@ void soc_ipc_display(void) {
 
 void soc_tick(VysyxSoCFull *top) {
     bool was_running = SoC_state.state == SoC_RUNNING;
-    bool retiring_now = was_running &&
-                        (CPU(inst_valid) == 1) &&
-                        (CPU(lsu_stall) == 0);
+    bool retiring = was_running &&
+                    (CPU(inst_valid) == 1) &&
+                    (CPU(lsu_stall) == 0);
+    uint32_t retiring_pc = CPU(pc);
 
     top->clock = 1; top->eval();
     top->clock = 0; top->eval();
 
     if (was_running) g_exec_cycles++;
-    if (retiring_now) g_inst++;
+    if (retiring) g_inst++;
     g_cycle++;
 
 #ifdef CONFIG_SOC_NVBOARD
@@ -53,6 +61,7 @@ void soc_tick(VysyxSoCFull *top) {
 
 #ifdef CONFIG_SOC_DIFFTEST
     if (retiring && SoC_state.state == SoC_RUNNING) {
+        commit_pc = retiring_pc;
         if (dev_access) difftest_skip_ref();
         difftest();
         dev_access = false;
@@ -62,8 +71,6 @@ void soc_tick(VysyxSoCFull *top) {
     if (SoC_state.state != SoC_RUNNING) return;
 
 #ifdef CONFIG_SOC_DIFFTEST
-    retiring = (CPU(inst_valid) == 1 && CPU(lsu_stall) == 0);
-    commit_pc = CPU(pc);
     // CLINT 在 CPU 内部，不经过下面观察的 SoC 外部 AXI 接口。
     if (CPU(inst_valid) && (CPU(mem_ren) || CPU(mem_wen)) &&
         CPU(alu_result) >= 0x02000000u && CPU(alu_result) < 0x02010000u) {
@@ -73,11 +80,7 @@ void soc_tick(VysyxSoCFull *top) {
     bool hit = false;
     if (CPU(io_master_arvalid) && CPU(io_master_arready)) { addr = CPU(io_master_araddr); hit = true; }
     if (CPU(io_master_awvalid) && CPU(io_master_awready)) { addr = CPU(io_master_awaddr); hit = true; }
-    if (hit &&
-        !((addr >= MROM_BASE  && addr < MROM_BASE  + 0x1000) ||
-          (addr >= FLASH_BASE && addr < FLASH_BASE + FLASH_SIZE) ||
-          (addr >= SRAM_BASE  && addr < SRAM_BASE  + 0x2000) ||
-          (addr >= PSRAM_BASE && addr < PSRAM_BASE + PSRAM_SIZE))) {
+    if (hit && !difftest_memory_addr(addr)) {
         dev_access = true;
     }
 #endif
