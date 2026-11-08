@@ -1,11 +1,5 @@
 #include "npc.h"
 
-#define ANSI_FG_BLUE   "\033[1;34m"
-#define ANSI_FG_CYAN   "\033[1;36m"
-#define ANSI_FG_YELLOW "\033[1;33m"
-#define ANSI_FG_GREEN  "\033[1;32m"
-#define ANSI_NONE      "\033[0m"
-
 uint32_t commit_pc = 0;
 
 #ifdef CONFIG_DIFFTEST
@@ -19,28 +13,12 @@ static inline bool difftest_memory_addr(uint32_t addr) {
 #endif
 
 uint64_t total_exec_cycles = 0;
-uint64_t total_insts = 0;
-
-void ipc_display() {
-    if (total_exec_cycles == 0) return;
-
-    double ipc = total_exec_cycles == 0
-               ? 0.0
-               : (double)total_insts / (double)total_exec_cycles;
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
-           " total guest instructions = " ANSI_FG_CYAN "%llu" ANSI_NONE "\n",
-           (unsigned long long)total_insts);
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
-           " total execution cycles = " ANSI_FG_YELLOW "%llu" ANSI_NONE "\n",
-           (unsigned long long)total_exec_cycles);
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
-           " IPC = " ANSI_FG_GREEN "%.6f" ANSI_NONE "\n", ipc);
-}
 
 void execute_once(Vysyx_25110284* top) {
-    bool retiring = top->inst_valid &&
+    bool committing = top->inst_valid &&
                     !top->rootp->ysyx_25110284__DOT__lsu_stall;
-    uint32_t retiring_pc = top->pc;
+    uint32_t commit_pc_current = top->pc;
+    statistics_sample(top);
 #ifdef CONFIG_ITRACE
     itrace(top); 
 #endif
@@ -68,14 +46,13 @@ void execute_once(Vysyx_25110284* top) {
 #endif
 
     total_exec_cycles++;
-    if (retiring) total_insts++;
 
     notify_illegal_inst(top);
     if (npc_state.state != NPC_RUNNING) return;
 
 #ifdef CONFIG_DIFFTEST
-    if (retiring && ref_difftest_exec != NULL) {
-        commit_pc = retiring_pc;
+    if (committing && ref_difftest_exec != NULL) {
+        commit_pc = commit_pc_current;
         if (dev_access) difftest_skip_ref();
         difftest();
         dev_access = false;

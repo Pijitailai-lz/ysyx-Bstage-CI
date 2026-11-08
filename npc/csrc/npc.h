@@ -48,6 +48,22 @@ typedef struct {
   uint32_t halt_ret;
 } NPCState;
 
+typedef struct {
+    uint64_t ifu_fetch;
+    uint64_t committed;
+    uint64_t lsu_load_data;
+    uint64_t lsu_store_done;
+    uint64_t exu_complete;
+    uint64_t compute;
+    uint64_t load;
+    uint64_t store;
+    uint64_t branch;
+    uint64_t jump;
+    uint64_t csr;
+    uint64_t system;
+    uint64_t illegal;
+} StatisticsData;
+
 void key_enqueue();
 void device_update();
 void sdl_clear_event_queue();
@@ -69,8 +85,10 @@ extern uint32_t i8042_data_port_base;
 extern NPCState npc_state;
 extern bool is_skip_difftest;
 extern uint64_t boot_time_us;
+extern uint64_t total_exec_cycles;
 extern vector<uint32_t> pmem;
 extern Vysyx_25110284* g_top;
+extern StatisticsData statistics_data;
 #ifdef CONFIG_FST_WAVE
 extern VerilatedFstC* tfp;
 extern uint64_t sim_time;
@@ -106,7 +124,8 @@ uint64_t get_time_us();
 long load_binary(const char *filename);
 void execute_once(Vysyx_25110284* top);
 void execute_n_times(Vysyx_25110284* top, uint64_t n);
-void ipc_display();
+void statistics_sample(Vysyx_25110284* top);
+void statistics();
 void sdb_mainloop();
 
 #endif // __NPC_H__
