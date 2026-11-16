@@ -113,7 +113,11 @@ int main(int argc, char **argv) {
     }
 #endif
 
+#ifdef CONFIG_SOC_BATCH
+    soc_execute(top);
+#else
     sdb_mainloop();
+#endif
 
 #ifdef CONFIG_SOC_STATISTICS
     statistics();

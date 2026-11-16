@@ -93,6 +93,13 @@ if TARGET_SOC
 
 menu "ysyxSoC"
 
+config SOC_BATCH
+    bool "Batch execution mode"
+    default y
+    help
+      Run the loaded program automatically until it halts.
+      Disable this option to use the interactive SoC SDB.
+
 config SOC_DIFFTEST
     bool "Enable diff testing (NEMU)"
     default y
