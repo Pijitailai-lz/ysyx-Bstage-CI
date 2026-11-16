@@ -4,6 +4,5 @@
  * NPC Configuration Menu
  *
  */
-#define CONFIG_STATISTICS 1
-#define CONFIG_BATCH 1
-#define CONFIG_TARGET_NPC 1
+#define CONFIG_SOC_STATISTICS 1
+#define CONFIG_TARGET_SOC 1

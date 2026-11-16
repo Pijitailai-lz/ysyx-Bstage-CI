@@ -55,12 +55,14 @@ extern VysyxSoCFull *g_top;
 extern std::vector<uint8_t> mrom;   // 保留的 MROM 后端，不再加载启动镜像
 extern std::vector<uint8_t> flash;   // flash 的内容(原始字节)
 extern uint64_t g_cycle;             // 已仿真的时钟周期数
+extern uint64_t g_exec_cycles;
 
 void soc_reset(VysyxSoCFull *top);
 void soc_tick(VysyxSoCFull *top);
 void soc_execute(VysyxSoCFull *top);
 #ifdef CONFIG_SOC_STATISTICS
-void soc_ipc_display(void);
+void statistics_sample(VysyxSoCFull *top);
+void statistics(void);
 #endif
 
 void sdb_mainloop(void);

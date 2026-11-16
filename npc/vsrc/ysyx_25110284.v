@@ -98,6 +98,8 @@ module ysyx_25110284 (
   wire [31:0] mem_wdata;
   wire  [3:0] mem_wmask;
   wire        inst_valid, illegal_inst;
+  wire        ifu_r_fire, ifu_ar_fire, ifu_ar_wait, ifu_r_wait;
+  wire        lsu_r_fire, lsu_b_fire;
 `endif
 
   wire [4:0]  rd , rs1, rs2;
@@ -139,6 +141,16 @@ module ysyx_25110284 (
   assign ifu_r_wait = ifu_m2s.rready & ~ifu_s2m.rvalid;
   assign lsu_r_fire = lsu_m2s.rready & lsu_s2m.rvalid;
   assign lsu_b_fire = lsu_m2s.bready & lsu_s2m.bvalid;
+`endif
+
+`ifdef SOC_TARGET
+  // Simulation-only events consumed by the SoC performance counters.
+  assign ifu_r_fire  = ifu_m2s.rready & ifu_s2m.rvalid;
+  assign ifu_ar_fire = ifu_m2s.arvalid & ifu_s2m.arready;
+  assign ifu_ar_wait = ifu_m2s.arvalid & ~ifu_s2m.arready;
+  assign ifu_r_wait  = ifu_m2s.rready & ~ifu_s2m.rvalid;
+  assign lsu_r_fire  = lsu_m2s.rready & lsu_s2m.rvalid;
+  assign lsu_b_fire  = lsu_m2s.bready & lsu_s2m.bvalid;
 `endif
 
   // Flatten the SoC-facing AXI bundle at the CPU top-level.

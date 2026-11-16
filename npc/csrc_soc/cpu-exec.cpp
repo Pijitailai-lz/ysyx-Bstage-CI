@@ -22,24 +22,7 @@ static inline bool difftest_memory_addr(uint32_t addr) {
 }
 #endif
 
-static uint64_t g_exec_cycles = 0;
-static uint64_t g_committed = 0;
-
-void soc_ipc_display(void) {
-    if (g_exec_cycles == 0) return;
-
-    double ipc = g_exec_cycles == 0
-               ? 0.0
-               : (double)g_committed / (double)g_exec_cycles;
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
-           " 客户机提交指令总数 = " ANSI_FG_CYAN "%llu" ANSI_NONE "\n",
-           (unsigned long long)g_committed);
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
-           " 执行周期总数 = " ANSI_FG_YELLOW "%llu" ANSI_NONE "\n",
-           (unsigned long long)g_exec_cycles);
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE
-           " IPC = " ANSI_FG_GREEN "%.6f" ANSI_NONE "\n", ipc);
-}
+uint64_t g_exec_cycles = 0;
 
 void soc_tick(VysyxSoCFull *top) {
     bool was_running = SoC_state.state == SoC_RUNNING;
@@ -48,11 +31,14 @@ void soc_tick(VysyxSoCFull *top) {
                       (CPU(lsu_stall) == 0);
     uint32_t commit_pc_current = CPU(pc);
 
+#ifdef CONFIG_SOC_STATISTICS
+    if (was_running) statistics_sample(top);
+#endif
+
     top->clock = 1; top->eval();
     top->clock = 0; top->eval();
 
     if (was_running) g_exec_cycles++;
-    if (committing) g_committed++;
     g_cycle++;
 
 #ifdef CONFIG_SOC_NVBOARD

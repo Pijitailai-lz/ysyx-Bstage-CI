@@ -116,7 +116,7 @@ int main(int argc, char **argv) {
     sdb_mainloop();
 
 #ifdef CONFIG_SOC_STATISTICS
-    soc_ipc_display();
+    statistics();
 #endif
     int ret = (SoC_state.state == SoC_END && SoC_state.halt_ret == 0) ? 0 : 1;
 
