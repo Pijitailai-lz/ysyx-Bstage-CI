@@ -47,7 +47,7 @@ RTT_DIR         := $(YSYX_HOME)/rt-thread-am/bsp/abstract-machine
 PERF_MAINARGS   ?= train
 PERF_STA_FREQ   ?= 1000
 PERF_DIR        := $(abspath ./build/perf)
-PERF_LOG        := $(PERF_DIR)/microbench-$(PERF_MAINARGS).log
+PERF_RAW        := $(PERF_DIR)/.microbench-$(PERF_MAINARGS).tmp
 PERF_SUMMARY    := $(PERF_DIR)/microbench-$(PERF_MAINARGS)-summary.txt
 PERF_STA_DIR    := $(PERF_DIR)/sta/ysyx_25110284-$(PERF_STA_FREQ)MHz
 PERF_STA_RPT    := $(PERF_STA_DIR)/ysyx_25110284.rpt
@@ -193,13 +193,15 @@ perf: $(BIN)
 	    echo "bench   = microbench"; \
 	    echo "mainargs= $(PERF_MAINARGS)"; \
 	    echo; \
-	} > $(PERF_LOG)
-	@$(BIN) $(MICROBENCH_DIR)/build/microbench-$(AM_ARCH).bin \
+	} > $(PERF_RAW)
+	@echo "running microbench $(PERF_MAINARGS)..."
+	$(BIN) $(MICROBENCH_DIR)/build/microbench-$(AM_ARCH).bin \
 	    $(MICROBENCH_DIR)/build/microbench-$(AM_ARCH).elf \
 	    --diff $(NEMU_HOME)/build/riscv32-nemu-interpreter-so \
-	    >> $(PERF_LOG) 2>&1
-	@cat $(PERF_LOG)
-	@echo "performance log: $(PERF_LOG)"
+	    2>&1 | tee -a $(PERF_RAW)
+	@grep -q "HIT GOOD TRAP" $(PERF_RAW) || \
+	    (echo "simulation did not reach HIT GOOD TRAP"; exit 1)
+	@echo "simulation finished"
 	@mkdir -p $(PERF_DIR)/sta
 	VERILOG_DEFINES="$(YOSYS_DEFINES)" \
 	$(MAKE) -C $(YOSYS_STA) sta \
@@ -210,11 +212,11 @@ perf: $(BIN)
 	    CLK_PORT_NAME=clock \
 	    O=$(PERF_DIR)/sta
 	@echo "STA reports: $(PERF_DIR)/sta/ysyx_25110284-$(PERF_STA_FREQ)MHz"
-	@test -s $(PERF_LOG) || \
-	    (echo "missing performance log: $(PERF_LOG)"; exit 1)
+	@test -s $(PERF_RAW) || \
+	    (echo "missing simulation output: $(PERF_RAW)"; exit 1)
 	@test -s $(PERF_STA_RPT) || \
 	    (echo "missing STA report: $(PERF_STA_RPT)"; exit 1)
-	@sed -n '/总体统计/,$$p' $(PERF_LOG) | \
+	@sed -n '/总体统计/,$$p' $(PERF_RAW) | \
 	    sed -E 's/\x1B\[[0-9;]*[mK]//g; s/^\[statistics\][[:space:]]*//' \
 	    > $(PERF_SUMMARY)
 	@{ \
@@ -239,6 +241,7 @@ perf: $(BIN)
 	} >> $(PERF_SUMMARY)
 	@cat $(PERF_SUMMARY)
 	@echo "performance summary: $(PERF_SUMMARY)"
+	@rm -f $(PERF_RAW)
 
 sim: run
 	$(call git_commit, "sim RTL")
