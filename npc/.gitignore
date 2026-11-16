@@ -10,4 +10,5 @@
 !.gitignore
 !README.md
 !Kconfig
+!perf/*.md
 build/

@@ -44,6 +44,15 @@ COREMARK_DIR    := $(YSYX_HOME)/am-kernels/benchmarks/coremark
 MICROBENCH_DIR  := $(YSYX_HOME)/am-kernels/benchmarks/microbench
 TYPING_GAME_DIR := $(YSYX_HOME)/am-kernels/kernels/typing-game
 RTT_DIR         := $(YSYX_HOME)/rt-thread-am/bsp/abstract-machine
+PERF_MAINARGS   ?= train
+PERF_STA_FREQ   ?= 1000
+PERF_DIR        := $(abspath ./build/perf)
+PERF_LOG        := $(PERF_DIR)/microbench-$(PERF_MAINARGS).log
+PERF_SUMMARY    := $(PERF_DIR)/microbench-$(PERF_MAINARGS)-summary.txt
+PERF_STA_DIR    := $(PERF_DIR)/sta/ysyx_25110284-$(PERF_STA_FREQ)MHz
+PERF_STA_RPT    := $(PERF_STA_DIR)/ysyx_25110284.rpt
+PERF_SYNTH_STAT := $(PERF_STA_DIR)/synth_stat.txt
+PERF_SYNTH_CHECK := $(PERF_STA_DIR)/synth_check.txt
 
 # ------------------------------------------------- 按 Kconfig 切换目标 ---
 # CPU 自身的 RTL (两个目标都要)
@@ -165,6 +174,72 @@ typing-game:
 RTT:
 	@$(MAKE) -C $(RTT_DIR) ARCH=$(AM_ARCH) run
 
+perf: $(BIN)
+	@test "$(CONFIG_TARGET_SOC)" = "y" || \
+	    (echo "make perf requires CONFIG_TARGET_SOC=y"; exit 1)
+	@test "$(CONFIG_SOC_BATCH)" = "y" || \
+	    (echo "make perf requires CONFIG_SOC_BATCH=y"; exit 1)
+	@test "$(CONFIG_SOC_STATISTICS)" = "y" || \
+	    (echo "make perf requires CONFIG_SOC_STATISTICS=y"; exit 1)
+	@mkdir -p $(PERF_DIR)
+	@$(MAKE) -C $(MICROBENCH_DIR) ARCH=$(AM_ARCH) \
+	    mainargs=$(PERF_MAINARGS) insert-arg
+	@{ \
+	    echo "commit  = $$(git -C $(YSYX_HOME) rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"; \
+	    echo "tree    = $$(git -C $(YSYX_HOME) status --porcelain --untracked-files=normal -- npc ysyxSoC abstract-machine am-kernels | sed -n '1p' | grep -q . && echo dirty || echo clean)"; \
+	    echo "target  = $(TOPNAME)"; \
+	    echo "config  = SOC_BATCH=$(CONFIG_SOC_BATCH) SOC_STATISTICS=$(CONFIG_SOC_STATISTICS)"; \
+	    echo "apb     = $$(sed -n '2,4p' $(YSYXSOC_PERIP)/amba/apb_delayer.v | tr -s ' ' | tr '\n' ' ')"; \
+	    echo "bench   = microbench"; \
+	    echo "mainargs= $(PERF_MAINARGS)"; \
+	    echo; \
+	} > $(PERF_LOG)
+	@$(BIN) $(MICROBENCH_DIR)/build/microbench-$(AM_ARCH).bin \
+	    $(MICROBENCH_DIR)/build/microbench-$(AM_ARCH).elf \
+	    --diff $(NEMU_HOME)/build/riscv32-nemu-interpreter-so \
+	    >> $(PERF_LOG) 2>&1
+	@cat $(PERF_LOG)
+	@echo "performance log: $(PERF_LOG)"
+	@mkdir -p $(PERF_DIR)/sta
+	VERILOG_DEFINES="$(YOSYS_DEFINES)" \
+	$(MAKE) -C $(YOSYS_STA) sta \
+	    DESIGN=ysyx_25110284 \
+	    RTL_FILES="$(NPC_VSRCS)" \
+	    SDC_FILE=$(YOSYS_STA)/scripts/default.sdc \
+	    CLK_FREQ_MHZ=$(PERF_STA_FREQ) \
+	    CLK_PORT_NAME=clock \
+	    O=$(PERF_DIR)/sta
+	@echo "STA reports: $(PERF_DIR)/sta/ysyx_25110284-$(PERF_STA_FREQ)MHz"
+	@test -s $(PERF_LOG) || \
+	    (echo "missing performance log: $(PERF_LOG)"; exit 1)
+	@test -s $(PERF_STA_RPT) || \
+	    (echo "missing STA report: $(PERF_STA_RPT)"; exit 1)
+	@sed -n '/总体统计/,$$p' $(PERF_LOG) | \
+	    sed -E 's/\x1B\[[0-9;]*[mK]//g; s/^\[statistics\][[:space:]]*//' \
+	    > $(PERF_SUMMARY)
+	@{ \
+	    fmax=$$(awk -F'|' \
+	      '/core_clock/ && $$4 ~ /(max|min)/ && $$9 ~ /[0-9]/ { \
+	         v=$$9; gsub(/[[:space:]]/, "", v); \
+	         if (v + 0 > 0 && (min == 0 || v + 0 < min)) min=v + 0; \
+	       } \
+	       END { printf "%.3f", min }' $(PERF_STA_RPT)); \
+	    area=$$(awk '/Chip area for module/ { area=$$NF } \
+	      END { printf "%.3f", area }' $(PERF_SYNTH_STAT)); \
+	    latches=$$(grep -c 'DLATCH' $(PERF_SYNTH_CHECK) || true); \
+	    printf '\n综合与主频统计\n'; \
+	    printf '+--------------+------------+-----------+\n'; \
+	    printf '| 指标         | 数值       | 单位      |\n'; \
+	    printf '+--------------+------------+-----------+\n'; \
+	    printf '| 综合目标频率 | %-10s | MHz       |\n' "$(PERF_STA_FREQ)"; \
+	    printf '| 端点频率     | %-10s | MHz       |\n' "$$fmax"; \
+	    printf '| 综合面积     | %-10s | cell area |\n' "$$area"; \
+	    printf '| 未映射锁存器 | %-10s | 个        |\n' "$$latches"; \
+	    printf '+--------------+------------+-----------+\n'; \
+	} >> $(PERF_SUMMARY)
+	@cat $(PERF_SUMMARY)
+	@echo "performance summary: $(PERF_SUMMARY)"
+
 sim: run
 	$(call git_commit, "sim RTL")
 	@echo "LiZhe zui suai!"
@@ -195,4 +270,4 @@ clean:
 	rm -rf $(BUILD_DIR)
 	rm -rf $(abspath ./include/generated)
 
-.PHONY: default run sim clean menuconfig hello coremark microbench typing-game RTT syn sta
+.PHONY: default run sim clean menuconfig hello coremark microbench typing-game RTT syn sta perf
