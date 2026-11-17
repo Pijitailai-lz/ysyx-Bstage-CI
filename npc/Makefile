@@ -52,7 +52,6 @@ PERF_SUMMARY    := $(PERF_DIR)/microbench-$(PERF_MAINARGS)-summary.txt
 PERF_STA_DIR    := $(PERF_DIR)/sta/ysyx_25110284-$(PERF_STA_FREQ)MHz
 PERF_STA_RPT    := $(PERF_STA_DIR)/ysyx_25110284.rpt
 PERF_SYNTH_STAT := $(PERF_STA_DIR)/synth_stat.txt
-PERF_SYNTH_CHECK := $(PERF_STA_DIR)/synth_check.txt
 
 # ------------------------------------------------- 按 Kconfig 切换目标 ---
 # CPU 自身的 RTL (两个目标都要)
@@ -228,7 +227,6 @@ perf: $(BIN)
 	       END { printf "%.3f", min }' $(PERF_STA_RPT)); \
 	    area=$$(awk '/Chip area for module/ { area=$$NF } \
 	      END { printf "%.3f", area }' $(PERF_SYNTH_STAT)); \
-	    latches=$$(grep -c 'DLATCH' $(PERF_SYNTH_CHECK) || true); \
 	    printf '\n综合与主频统计\n'; \
 	    printf '+--------------+------------+-----------+\n'; \
 	    printf '| 指标         | 数值       | 单位      |\n'; \
@@ -236,7 +234,6 @@ perf: $(BIN)
 	    printf '| 综合目标频率 | %-10s | MHz       |\n' "$(PERF_STA_FREQ)"; \
 	    printf '| 端点频率     | %-10s | MHz       |\n' "$$fmax"; \
 	    printf '| 综合面积     | %-10s | cell area |\n' "$$area"; \
-	    printf '| 未映射锁存器 | %-10s | 个        |\n' "$$latches"; \
 	    printf '+--------------+------------+-----------+\n'; \
 	} >> $(PERF_SUMMARY)
 	@cat $(PERF_SUMMARY)

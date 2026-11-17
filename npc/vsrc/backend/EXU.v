@@ -13,6 +13,9 @@ module ysyx_25110284_EXU (
 );
 
   always @(*) begin
+  alu_result = 32'h0;
+  CSR_alu_result = 32'h0;
+
   case (1'b1)
     (idu_bundle.is_add || idu_bundle.is_sub):
     alu_result = idu_bundle.is_add ? (rs1_data + rs2_data) : (rs1_data - rs2_data);
