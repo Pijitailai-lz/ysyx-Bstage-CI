@@ -18,6 +18,11 @@ void execute_once(Vysyx_25110284* top) {
     bool committing = top->inst_valid &&
                     !top->rootp->ysyx_25110284__DOT__lsu_stall;
     uint32_t commit_pc_current = top->pc;
+#ifdef CONFIG_PC_TRACE
+    if (top->ifu_icache_lookup) {
+        pctrace_record(top->pc);
+    }
+#endif
 #ifdef CONFIG_STATISTICS
     statistics_sample(top);
 #endif

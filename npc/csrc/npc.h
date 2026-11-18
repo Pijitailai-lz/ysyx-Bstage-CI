@@ -97,6 +97,11 @@ void difftest_skip_ref();
 void itrace(Vysyx_25110284* top);
 void init_disasm();
 void disassemble(char *str, int size, uint64_t pc, uint8_t *code, int nbyte) ;
+#ifdef CONFIG_PC_TRACE
+void pctrace_init();
+void pctrace_record(uint32_t pc);
+void pctrace_close();
+#endif
 
 void mtrace(Vysyx_25110284* top);
 

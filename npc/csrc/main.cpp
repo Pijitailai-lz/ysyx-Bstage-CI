@@ -53,6 +53,9 @@ int main(int argc, char** argv) {
         printf("Error: bin file is required!\n");
         return -1;
     }
+#ifdef CONFIG_PC_TRACE
+    pctrace_init();
+#endif
 
 #ifdef CONFIG_FST_WAVE
     Verilated::traceEverOn(true);
@@ -108,5 +111,8 @@ int main(int argc, char** argv) {
     delete tfp;
 #endif
     delete top;
+#ifdef CONFIG_PC_TRACE
+    pctrace_close();
+#endif
     return ret;
 }
