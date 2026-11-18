@@ -122,6 +122,7 @@ module ysyx_25110284 (
   // IFU/LSU 各使用一组主机输出捆和一组从机返回捆。
   axi_m2s_bundle_t ifu_m2s;
   axi_s2m_bundle_t ifu_s2m;
+  wire ifu_fetch_event;
 
   axi_m2s_bundle_t lsu_m2s;
   axi_s2m_bundle_t lsu_s2m;
@@ -135,7 +136,7 @@ module ysyx_25110284 (
   assign lsu_axi_araddr  = lsu_m2s.araddr;
 
   // Simulation-only statistics events exported to the C++ testbench.
-  assign ifu_r_fire = ifu_m2s.rready & ifu_s2m.rvalid;
+  assign ifu_r_fire = ifu_fetch_event;
   assign ifu_ar_fire = ifu_m2s.arvalid & ifu_s2m.arready;
   assign ifu_ar_wait = ifu_m2s.arvalid & ~ifu_s2m.arready;
   assign ifu_r_wait = ifu_m2s.rready & ~ifu_s2m.rvalid;
@@ -145,7 +146,7 @@ module ysyx_25110284 (
 
 `ifdef SOC_TARGET
   // Simulation-only events consumed by the SoC performance counters.
-  assign ifu_r_fire  = ifu_m2s.rready & ifu_s2m.rvalid;
+  assign ifu_r_fire  = ifu_fetch_event;
   assign ifu_ar_fire = ifu_m2s.arvalid & ifu_s2m.arready;
   assign ifu_ar_wait = ifu_m2s.arvalid & ~ifu_s2m.arready;
   assign ifu_r_wait  = ifu_m2s.rready & ~ifu_s2m.rvalid;
@@ -245,7 +246,8 @@ module ysyx_25110284 (
     // 取指结果
     .inst(inst),
     .pc(pc),
-    .inst_valid(inst_valid)
+    .inst_valid(inst_valid),
+    .fetch_event(ifu_fetch_event)
   );
 
   ysyx_25110284_IDU idu_inst (.inst(inst), .idu_bundle(idu_bundle));

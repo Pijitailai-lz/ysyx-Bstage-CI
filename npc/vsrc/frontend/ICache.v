@@ -1,0 +1,126 @@
+`include "NPC_defines.v"
+
+module ysyx_25110284_ICache (
+  input clk, input rst,
+
+  input        req_valid,
+  output       req_ready,
+  input [31:0] req_addr,
+
+  output       resp_valid,
+  input        resp_ready,
+  output [31:0] resp_inst,
+
+  output axi_m2s_bundle_t axi_m2s,
+  input  axi_s2m_bundle_t axi_s2m
+);
+
+  localparam INDEX_BITS = 4;
+  localparam TAG_BITS   = 26;
+  localparam BLOCKS     = 1 << INDEX_BITS;
+
+  localparam IDLE     = 3'd0;
+  localparam HIT_RESP = 3'd1;
+  localparam MISS_AR  = 3'd2;
+  localparam MISS_R   = 3'd3;
+  localparam FILL_RESP = 3'd4;
+
+  reg [2:0] state;
+  reg [31:0] request_addr;
+  reg [TAG_BITS-1:0] request_tag;
+  reg [3:0] request_index;
+
+  reg [31:0] response_inst;
+  reg response_valid;
+
+//cache
+  reg [31:0] cache_data [0:BLOCKS-1];
+  reg [TAG_BITS-1:0] cache_tag [0:BLOCKS-1];
+  reg cache_valid [0:BLOCKS-1];
+
+  wire [3:0] lookup_index = req_addr[5:2];
+  wire [TAG_BITS-1:0] lookup_tag = req_addr[31:6];
+  
+//hit
+  wire lookup_hit = cache_valid[lookup_index] &&
+                    (cache_tag[lookup_index] == lookup_tag);
+
+  assign req_ready = (state == IDLE);
+  assign resp_valid = response_valid;
+  assign resp_inst = response_inst;
+
+  always @(*) begin
+    axi_m2s = '0;
+    axi_m2s.arvalid = (state == MISS_AR);
+    axi_m2s.araddr  = request_addr;
+    axi_m2s.arsize  = 3'b010;
+    axi_m2s.arburst = 2'b01;
+    axi_m2s.rready  = (state == MISS_R);
+  end
+
+  integer i;
+  always @(posedge clk or posedge rst) begin
+    if (rst) begin
+      state <= IDLE;
+      request_addr <= 32'b0;
+      request_tag <= {TAG_BITS{1'b0}};
+      request_index <= 4'b0;
+      response_inst <= 32'b0;
+      response_valid <= 1'b0;
+      for (i = 0; i < BLOCKS; i = i + 1) begin
+        cache_valid[i] <= 1'b0;
+      end
+    end else begin
+      case (state)
+        IDLE: begin
+          if (req_valid && req_ready) begin
+            request_addr <= req_addr;
+            request_tag <= lookup_tag;
+            request_index <= lookup_index;
+            if (lookup_hit) begin
+              response_inst <= cache_data[lookup_index];
+              response_valid <= 1'b1;
+              state <= HIT_RESP;
+            end else begin
+              response_valid <= 1'b0;
+              state <= MISS_AR;
+            end
+          end
+        end
+
+        HIT_RESP: begin
+          if (resp_ready) begin
+            response_valid <= 1'b0;
+            state <= IDLE;
+          end
+        end
+
+        MISS_AR: begin
+          if (axi_s2m.arready)
+            state <= MISS_R;
+        end
+
+        MISS_R: begin
+          if (axi_s2m.rvalid) begin
+            cache_data[request_index] <= axi_s2m.rdata;
+            cache_tag[request_index] <= request_tag;
+            cache_valid[request_index] <= 1'b1;
+            response_inst <= axi_s2m.rdata;
+            response_valid <= 1'b1;
+            state <= FILL_RESP;
+          end
+        end
+
+        FILL_RESP: begin
+          if (resp_ready) begin
+            response_valid <= 1'b0;
+            state <= IDLE;
+          end
+        end
+
+        default: state <= IDLE;
+      endcase
+    end
+  end
+
+endmodule
