@@ -309,13 +309,28 @@ void statistics(void) {
                             ? 0.0
                             : 100.0 * statistics_data.icache_miss /
                               icache_requests;
-    static const int icache_widths[] = {10, 10, 10};
+    double icache_cacheable_hit_rate =
+        icache_cacheable_requests == 0
+        ? 0.0
+        : (double)statistics_data.icache_hit /
+          icache_cacheable_requests;
+    double icache_average_miss_penalty =
+        statistics_data.icache_miss == 0
+        ? 0.0
+        : (double)statistics_data.icache_miss_wait_cycles /
+          statistics_data.icache_miss;
+    double icache_amat =
+        1.0 + (1.0 - icache_cacheable_hit_rate) *
+              icache_average_miss_penalty;
+
+    static const int icache_widths[] = {16, 10, 10};
     static const bool icache_right[] = {false, true, true};
-    const char *icache_headers[] = {"结果", "次数", "占比"};
+    const char *icache_headers[] = {"指标", "数值", "占比"};
     print_table_header("ICache 统计", icache_headers, icache_widths, 3,
                        ANSI_FG_CYAN);
     char icache_count_text[32];
     char icache_ratio_text[32];
+    char icache_value_text[32];
     const char *hit_row[] = {
         "命中",
         (snprintf(icache_count_text, sizeof(icache_count_text), "%llu",
@@ -355,52 +370,34 @@ void statistics(void) {
         "100.00%"
     };
     print_table_row(request_row, icache_widths, icache_right, 3);
-    print_table_rule(icache_widths, 3);
-
-    double icache_cacheable_hit_rate =
-        icache_cacheable_requests == 0
-        ? 0.0
-        : (double)statistics_data.icache_hit /
-          icache_cacheable_requests;
-    double icache_average_miss_penalty =
-        statistics_data.icache_miss == 0
-        ? 0.0
-        : (double)statistics_data.icache_miss_wait_cycles /
-          statistics_data.icache_miss;
-    double icache_amat =
-        1.0 + (1.0 - icache_cacheable_hit_rate) *
-              icache_average_miss_penalty;
-
-    static const int amat_widths[] = {16, 12};
-    static const bool amat_right[] = {false, true};
-    const char *amat_headers[] = {"指标", "数值"};
-    print_table_header("ICache AMAT", amat_headers, amat_widths, 2,
-                       ANSI_FG_MAGENTA);
-    char amat_text[32];
-    const char *amat_hit_rate_row[] = {
+    const char *cacheable_hit_rate_row[] = {
         "可缓存请求命中率",
-        (snprintf(amat_text, sizeof(amat_text), "%.2f%%",
-                  100.0 * icache_cacheable_hit_rate), amat_text)
+        (snprintf(icache_value_text, sizeof(icache_value_text), "%.2f%%",
+                  100.0 * icache_cacheable_hit_rate), icache_value_text),
+        "-"
     };
-    print_table_row(amat_hit_rate_row, amat_widths, amat_right, 2);
-    const char *amat_access_row[] = {
+    print_table_row(cacheable_hit_rate_row, icache_widths, icache_right, 3);
+    const char *access_time_row[] = {
         "访问时间",
-        "1.00 周期"
+        "1.00 周期",
+        "-"
     };
-    print_table_row(amat_access_row, amat_widths, amat_right, 2);
-    const char *amat_miss_row[] = {
+    print_table_row(access_time_row, icache_widths, icache_right, 3);
+    const char *miss_penalty_row[] = {
         "平均缺失代价",
-        (snprintf(amat_text, sizeof(amat_text), "%.2f 周期",
-                  icache_average_miss_penalty), amat_text)
+        (snprintf(icache_value_text, sizeof(icache_value_text), "%.2f 周期",
+                  icache_average_miss_penalty), icache_value_text),
+        "-"
     };
-    print_table_row(amat_miss_row, amat_widths, amat_right, 2);
+    print_table_row(miss_penalty_row, icache_widths, icache_right, 3);
     const char *amat_row[] = {
         "AMAT",
-        (snprintf(amat_text, sizeof(amat_text), "%.2f 周期",
-                  icache_amat), amat_text)
+        (snprintf(icache_value_text, sizeof(icache_value_text), "%.2f 周期",
+                  icache_amat), icache_value_text),
+        "-"
     };
-    print_table_row(amat_row, amat_widths, amat_right, 2);
-    print_table_rule(amat_widths, 2);
+    print_table_row(amat_row, icache_widths, icache_right, 3);
+    print_table_rule(icache_widths, 3);
 
     const char *ifu_headers[] = {"原因", "周期数", "占未取指周期"};
     print_table_header("IFU 未取指原因", ifu_headers, ifu_widths, 3,
