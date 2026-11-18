@@ -16,6 +16,7 @@ typedef struct {
     const char *trace_path;
     size_t blocks;
     size_t block_size;
+    size_t bus_width;
     size_t ways;
     double miss_penalty;
 } Config;
@@ -32,9 +33,10 @@ static void usage(const char *program) {
     printf("用法: %s [选项]\n", program);
     printf("  --trace 文件          PC 序列文件\n");
     printf("  --blocks N            Cache Line 总数（默认: 16）\n");
-    printf("  --block-size N        块大小，单位为字节（默认: 4）\n");
+    printf("  --block-size N        块大小，单位为字节（默认: 16）\n");
+    printf("  --bus-width N         总线数据宽度，单位为字节（默认: 4）\n");
     printf("  --ways N              关联度（默认: 1）\n");
-    printf("  --miss-penalty N      平均缺失代价，单位为周期（默认: 33.47）\n");
+    printf("  --miss-penalty N      单次总线事务代价，单位为周期（默认: 33.47）\n");
 }
 
 static bool is_power_of_two(size_t value) {
@@ -79,7 +81,8 @@ static bool parse_args(int argc, char **argv, Config *cfg,
     *cfg = (Config){
         .trace_path = NULL,
         .blocks = 16,
-        .block_size = 4,
+        .block_size = 16,
+        .bus_width = 4,
         .ways = 1,
         .miss_penalty = 33.47,
     };
@@ -103,6 +106,8 @@ static bool parse_args(int argc, char **argv, Config *cfg,
             if (!parse_size(value, &cfg->blocks)) return false;
         } else if (strcmp(arg, "--block-size") == 0) {
             if (!parse_size(value, &cfg->block_size)) return false;
+        } else if (strcmp(arg, "--bus-width") == 0) {
+            if (!parse_size(value, &cfg->bus_width)) return false;
         } else if (strcmp(arg, "--ways") == 0) {
             if (!parse_size(value, &cfg->ways)) return false;
         } else if (strcmp(arg, "--miss-penalty") == 0) {
@@ -123,12 +128,15 @@ static bool parse_args(int argc, char **argv, Config *cfg,
 
     if (!is_power_of_two(cfg->blocks) ||
         !is_power_of_two(cfg->block_size) ||
+        !is_power_of_two(cfg->bus_width) ||
+        cfg->block_size < cfg->bus_width ||
+        cfg->block_size % cfg->bus_width != 0 ||
         !is_power_of_two(cfg->ways) ||
         cfg->ways > cfg->blocks ||
         cfg->blocks % cfg->ways != 0 ||
         !is_power_of_two(cfg->blocks / cfg->ways)) {
         fprintf(stderr,
-                "块数、块大小、关联度和组数必须是 2 的幂，"
+                "块数、块大小、总线宽度、关联度和组数必须是 2 的幂，"
                 "并且关联度必须能整除块数\n");
         return false;
     }
@@ -242,7 +250,11 @@ int main(int argc, char **argv) {
     double hit_rate = result.cacheable == 0
                     ? 0.0
                     : 100.0 * result.hits / result.cacheable;
-    double tmt = result.misses * cfg.miss_penalty;
+    double transactions_per_miss =
+        (double)cfg.block_size / cfg.bus_width;
+    double effective_miss_penalty =
+        cfg.miss_penalty * transactions_per_miss;
+    double tmt = result.misses * effective_miss_penalty;
     double amat = 1.0 +
                   (result.cacheable == 0 ? 0.0 :
                    tmt / result.cacheable);
@@ -250,13 +262,16 @@ int main(int argc, char **argv) {
     printf("PC 序列文件: %s\n", cfg.trace_path);
     printf("Cache 配置: 块数=%zu 块大小=%zu 关联度=%zu 组数=%zu\n",
            cfg.blocks, cfg.block_size, cfg.ways, cfg.blocks / cfg.ways);
+    printf("总线数据位宽: %zu 字节\n", cfg.bus_width);
+    printf("每次缺失总线事务数: %.0f\n", transactions_per_miss);
     printf("访问总次数: %" PRIu64 "\n", result.accesses);
     printf("可缓存访问次数: %" PRIu64 "\n", result.cacheable);
     printf("绕过次数: %" PRIu64 "\n", result.bypass);
     printf("命中次数: %" PRIu64 "\n", result.hits);
     printf("未命中次数: %" PRIu64 "\n", result.misses);
     printf("命中率: %.4f%%\n", hit_rate);
-    printf("平均缺失代价: %.2f 周期\n", cfg.miss_penalty);
+    printf("单次事务缺失代价: %.2f 周期\n", cfg.miss_penalty);
+    printf("平均缺失代价: %.2f 周期\n", effective_miss_penalty);
     printf("总缺失时间（TMT）: %.2f 周期\n", tmt);
     printf("平均访存时间（AMAT）: %.2f 周期\n", amat);
     return 0;
