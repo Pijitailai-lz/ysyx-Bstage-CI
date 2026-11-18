@@ -8,7 +8,9 @@ module ysyx_25110284_IFU (
   input  axi_s2m_bundle_t axi_s2m,
   
   output [31:0] inst, output [31:0] pc, output reg inst_valid,
-  output fetch_event
+  output fetch_event, output icache_hit, output icache_miss,
+  output icache_bypass, output icache_lookup, output icache_hit_resp,
+  output icache_fill_resp, output icache_bypass_resp
 );
 
   reg [31:0] pc_r;
@@ -32,6 +34,13 @@ module ysyx_25110284_IFU (
     .resp_valid(cache_resp_valid),
     .resp_ready(!inst_valid),
     .resp_inst(cache_resp_inst),
+    .hit_event(icache_hit),
+    .miss_event(icache_miss),
+    .bypass_event(icache_bypass),
+    .lookup_phase(icache_lookup),
+    .hit_resp_phase(icache_hit_resp),
+    .fill_resp_phase(icache_fill_resp),
+    .bypass_resp_phase(icache_bypass_resp),
     .axi_m2s(axi_m2s),
     .axi_s2m(axi_s2m)
   );

@@ -10,6 +10,13 @@ module ysyx_25110284_ICache (
   output       resp_valid,
   input        resp_ready,
   output [31:0] resp_inst,
+  output       hit_event,
+  output       miss_event,
+  output       bypass_event,
+  output       lookup_phase,
+  output       hit_resp_phase,
+  output       fill_resp_phase,
+  output       bypass_resp_phase,
 
   output axi_m2s_bundle_t axi_m2s,
   input  axi_s2m_bundle_t axi_s2m
@@ -29,6 +36,7 @@ module ysyx_25110284_ICache (
   reg [31:0] request_addr;
   reg [TAG_BITS-1:0] request_tag;
   reg [3:0] request_index;
+  reg request_cacheable;
 
   reg [31:0] response_inst;
   reg response_valid;
@@ -40,14 +48,46 @@ module ysyx_25110284_ICache (
 
   wire [3:0] lookup_index = req_addr[5:2];
   wire [TAG_BITS-1:0] lookup_tag = req_addr[31:6];
+
+  function automatic is_cacheable;
+    input [31:0] addr;
+    begin
+`ifdef NPC_TARGET
+      is_cacheable = (addr >= 32'h8000_0000) &&
+                     (addr <  32'ha000_0000);
+`elsif SOC_TARGET
+      is_cacheable =
+          ((addr >= 32'h2000_0000) && (addr < 32'h2000_1000)) ||
+          ((addr >= 32'h3000_0000) && (addr < 32'h4000_0000)) ||
+          ((addr >= 32'h8000_0000) && (addr < 32'h8040_0000)) ||
+          ((addr >= 32'ha000_0000) && (addr < 32'ha800_0000)) ||
+           (addr >= 32'hc000_0000);
+`else
+      is_cacheable = 1'b0;
+`endif
+    end
+  endfunction
   
 //hit
-  wire lookup_hit = cache_valid[lookup_index] &&
+  wire lookup_cacheable = is_cacheable(req_addr);
+  wire lookup_hit = lookup_cacheable &&
+                    cache_valid[lookup_index] &&
                     (cache_tag[lookup_index] == lookup_tag);
+  wire request_accept = req_valid && req_ready;
 
   assign req_ready = (state == IDLE);
   assign resp_valid = response_valid;
   assign resp_inst = response_inst;
+  assign hit_event = request_accept && lookup_hit;
+  assign miss_event = request_accept &&
+                      lookup_cacheable && !lookup_hit;
+  assign bypass_event = request_accept && !lookup_cacheable;
+  assign lookup_phase = request_accept;
+  assign hit_resp_phase = (state == HIT_RESP);
+  assign fill_resp_phase = (state == FILL_RESP) &&
+                           request_cacheable;
+  assign bypass_resp_phase = (state == FILL_RESP) &&
+                             !request_cacheable;
 
   always @(*) begin
     axi_m2s = '0;
@@ -65,6 +105,7 @@ module ysyx_25110284_ICache (
       request_addr <= 32'b0;
       request_tag <= {TAG_BITS{1'b0}};
       request_index <= 4'b0;
+      request_cacheable <= 1'b0;
       response_inst <= 32'b0;
       response_valid <= 1'b0;
       for (i = 0; i < BLOCKS; i = i + 1) begin
@@ -77,6 +118,7 @@ module ysyx_25110284_ICache (
             request_addr <= req_addr;
             request_tag <= lookup_tag;
             request_index <= lookup_index;
+            request_cacheable <= lookup_cacheable;
             if (lookup_hit) begin
               response_inst <= cache_data[lookup_index];
               response_valid <= 1'b1;
@@ -102,9 +144,11 @@ module ysyx_25110284_ICache (
 
         MISS_R: begin
           if (axi_s2m.rvalid) begin
-            cache_data[request_index] <= axi_s2m.rdata;
-            cache_tag[request_index] <= request_tag;
-            cache_valid[request_index] <= 1'b1;
+            if (request_cacheable) begin
+              cache_data[request_index] <= axi_s2m.rdata;
+              cache_tag[request_index] <= request_tag;
+              cache_valid[request_index] <= 1'b1;
+            end
             response_inst <= axi_s2m.rdata;
             response_valid <= 1'b1;
             state <= FILL_RESP;

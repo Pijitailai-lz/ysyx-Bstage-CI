@@ -26,18 +26,23 @@ enum InstClass {
 struct StatisticsData {
     uint64_t ifu_fetch = 0;
     uint64_t ifu_no_fetch = 0;
+    uint64_t icache_hit = 0;
+    uint64_t icache_miss = 0;
+    uint64_t icache_bypass = 0;
     uint64_t ifu_ar_wait_cycles = 0;
     uint64_t ifu_r_wait_cycles = 0;
     uint64_t ifu_ar_fire_cycles = 0;
     uint64_t ifu_lsu_block_cycles = 0;
-    uint64_t ifu_busy_cycles = 0;
+    uint64_t icache_lookup_cycles = 0;
+    uint64_t icache_hit_resp_cycles = 0;
+    uint64_t icache_fill_resp_cycles = 0;
+    uint64_t icache_bypass_resp_cycles = 0;
     uint64_t ifu_other_cycles = 0;
     uint64_t committed = 0;
     uint64_t lsu_load_data = 0;
     uint64_t lsu_store_done = 0;
     uint64_t lsu_load_latency = 0;
     uint64_t lsu_store_latency = 0;
-    uint64_t exu_complete = 0;
     uint64_t compute = 0;
     uint64_t load = 0;
     uint64_t store = 0;
@@ -96,12 +101,12 @@ static void increment_class_count(InstClass cls) {
     }
 }
 
-static bool class_uses_exu(InstClass cls) {
-    return cls <= CLASS_CSR;
-}
-
 void statistics_sample(VysyxSoCFull *top) {
     uint64_t current_cycle = g_exec_cycles + 1;
+
+    if (CPU(ifu_icache_hit)) statistics_data.icache_hit++;
+    if (CPU(ifu_icache_miss)) statistics_data.icache_miss++;
+    if (CPU(ifu_icache_bypass)) statistics_data.icache_bypass++;
 
     if (CPU(ifu_r_fire)) {
         statistics_data.ifu_fetch++;
@@ -115,8 +120,14 @@ void statistics_sample(VysyxSoCFull *top) {
             statistics_data.ifu_r_wait_cycles++;
         } else if (CPU(ifu_ar_fire)) {
             statistics_data.ifu_ar_fire_cycles++;
-        } else if (CPU(inst_valid)) {
-            statistics_data.ifu_busy_cycles++;
+        } else if (CPU(ifu_icache_lookup)) {
+            statistics_data.icache_lookup_cycles++;
+        } else if (CPU(ifu_icache_hit_resp)) {
+            statistics_data.icache_hit_resp_cycles++;
+        } else if (CPU(ifu_icache_fill_resp)) {
+            statistics_data.icache_fill_resp_cycles++;
+        } else if (CPU(ifu_icache_bypass_resp)) {
+            statistics_data.icache_bypass_resp_cycles++;
         } else {
             statistics_data.ifu_other_cycles++;
         }
@@ -140,9 +151,6 @@ void statistics_sample(VysyxSoCFull *top) {
             increment_class_count(current_class);
             statistics_data.category_cycles[current_class] +=
                 current_instruction_cycles;
-            if (class_uses_exu(current_class)) {
-                statistics_data.exu_complete++;
-            }
             instruction_tracking = false;
         }
     } else {
@@ -279,12 +287,10 @@ void statistics(void) {
     static const int ifu_widths[] = {14, 8, 12};
     static const int lsu_widths[] = {6, 8, 8};
     static const int category_widths[] = {10, 8, 8, 8};
-    static const int summary_widths[] = {16, 8};
     static const bool overview_right[] = {false, true};
     static const bool ifu_right[] = {false, true, true};
     static const bool lsu_right[] = {false, true, true};
     static const bool category_right[] = {false, true, true, true};
-    static const bool summary_right[] = {false, true};
     char buffer[32];
 
     const char *overview_headers[] = {"指标", "数值"};
@@ -309,6 +315,64 @@ void statistics(void) {
     print_table_row(ipc_row, overview_widths, overview_right, 2);
     print_table_rule(overview_widths, 2);
 
+    uint64_t icache_requests =
+        statistics_data.icache_hit + statistics_data.icache_miss +
+        statistics_data.icache_bypass;
+    double icache_hit_rate = icache_requests == 0
+                           ? 0.0
+                           : 100.0 * statistics_data.icache_hit /
+                             icache_requests;
+    double icache_miss_rate = icache_requests == 0
+                            ? 0.0
+                            : 100.0 * statistics_data.icache_miss /
+                              icache_requests;
+    static const int icache_widths[] = {10, 10, 10};
+    static const bool icache_right[] = {false, true, true};
+    const char *icache_headers[] = {"结果", "次数", "占比"};
+    print_table_header("ICache 统计", icache_headers, icache_widths, 3);
+    char icache_count_text[32];
+    char icache_ratio_text[32];
+    const char *hit_row[] = {
+        "命中",
+        (snprintf(icache_count_text, sizeof(icache_count_text), "%llu",
+                  (unsigned long long)statistics_data.icache_hit),
+         icache_count_text),
+        (snprintf(icache_ratio_text, sizeof(icache_ratio_text), "%.2f%%",
+                  icache_hit_rate),
+         icache_ratio_text)
+    };
+    print_table_row(hit_row, icache_widths, icache_right, 3);
+    const char *miss_row[] = {
+        "未命中",
+        (snprintf(icache_count_text, sizeof(icache_count_text), "%llu",
+                  (unsigned long long)statistics_data.icache_miss),
+         icache_count_text),
+        (snprintf(icache_ratio_text, sizeof(icache_ratio_text), "%.2f%%",
+                  icache_miss_rate),
+         icache_ratio_text)
+    };
+    print_table_row(miss_row, icache_widths, icache_right, 3);
+    const char *bypass_row[] = {
+        "绕过",
+        (snprintf(icache_count_text, sizeof(icache_count_text), "%llu",
+                  (unsigned long long)statistics_data.icache_bypass),
+         icache_count_text),
+        (snprintf(icache_ratio_text, sizeof(icache_ratio_text), "%.2f%%",
+                  icache_requests == 0 ? 0.0 :
+                  100.0 * statistics_data.icache_bypass / icache_requests),
+         icache_ratio_text)
+    };
+    print_table_row(bypass_row, icache_widths, icache_right, 3);
+    const char *request_row[] = {
+        "合计",
+        (snprintf(icache_count_text, sizeof(icache_count_text), "%llu",
+                  (unsigned long long)icache_requests),
+         icache_count_text),
+        "100.00%"
+    };
+    print_table_row(request_row, icache_widths, icache_right, 3);
+    print_table_rule(icache_widths, 3);
+
     const char *ifu_headers[] = {"原因", "周期数", "占未取指周期"};
     print_table_header("IFU 未取指原因", ifu_headers, ifu_widths, 3);
     const char *fetch_row[] = {
@@ -329,7 +393,11 @@ void statistics(void) {
     print_ifu_reason("等待读数据", statistics_data.ifu_r_wait_cycles);
     print_ifu_reason("读地址握手", statistics_data.ifu_ar_fire_cycles);
     print_ifu_reason("访存阻塞", statistics_data.ifu_lsu_block_cycles);
-    print_ifu_reason("指令提交切换", statistics_data.ifu_busy_cycles);
+    print_ifu_reason("ICache 查询", statistics_data.icache_lookup_cycles);
+    print_ifu_reason("ICache 命中返回", statistics_data.icache_hit_resp_cycles);
+    print_ifu_reason("ICache 填块返回", statistics_data.icache_fill_resp_cycles);
+    print_ifu_reason("ICache 绕过返回",
+                     statistics_data.icache_bypass_resp_cycles);
     print_ifu_reason("其他未取指周期", statistics_data.ifu_other_cycles);
     print_table_rule(ifu_widths, 3);
 
@@ -407,26 +475,7 @@ void statistics(void) {
                    statistics_data.category_cycles[CLASS_CSR]);
     print_category("系统指令", statistics_data.system,
                    statistics_data.category_cycles[CLASS_SYSTEM]);
-    print_category("非法指令", statistics_data.illegal,
-                   statistics_data.category_cycles[CLASS_ILLEGAL]);
     print_table_rule(category_widths, 4);
-
-    const char *summary_headers[] = {"指标", "数值"};
-    print_table_header("汇总校验", summary_headers,
-                       summary_widths, 2);
-    const char *exu_row[] = {
-        "执行单元完成次数",
-        (snprintf(buffer, sizeof(buffer), "%llu",
-                  (unsigned long long)statistics_data.exu_complete), buffer)
-    };
-    print_table_row(exu_row, summary_widths, summary_right, 2);
-    const char *decoded_row[] = {
-        "分类指令总数",
-        (snprintf(buffer, sizeof(buffer), "%llu",
-                  (unsigned long long)decoded), buffer)
-    };
-    print_table_row(decoded_row, summary_widths, summary_right, 2);
-    print_table_rule(summary_widths, 2);
 
     if (decoded != statistics_data.committed) {
         printf("\033[1;31m[statistics] 一致性检查失败："

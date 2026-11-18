@@ -1,7 +1,8 @@
 #include <am.h>
 #include "../riscv.h"
 
-#define NPC_CLINT_FREQ_HZ 3000000ull
+// ysyxSoC 实测仿真吞吐约 370441 个 CPU 周期/秒
+#define NPC_CLINT_FREQ_HZ 370441ull
 
 void __am_timer_init() {
 }
