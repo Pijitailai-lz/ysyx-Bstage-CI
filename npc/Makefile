@@ -44,6 +44,8 @@ COREMARK_DIR    := $(YSYX_HOME)/am-kernels/benchmarks/coremark
 MICROBENCH_DIR  := $(YSYX_HOME)/am-kernels/benchmarks/microbench
 TYPING_GAME_DIR := $(YSYX_HOME)/am-kernels/kernels/typing-game
 RTT_DIR         := $(YSYX_HOME)/rt-thread-am/bsp/abstract-machine
+CACHESIM_DIR    := ./sim/cachesim
+CACHESIM_ARGS   ?=
 PERF_MAINARGS   ?= train
 PERF_STA_FREQ   ?= 1000
 PERF_DIR        := $(abspath ./build/perf)
@@ -170,6 +172,10 @@ microbench:
 typing-game:
 	@$(MAKE) -C $(TYPING_GAME_DIR) ARCH=$(AM_ARCH) run
 
+cachesim:
+	@$(MAKE) -C $(CACHESIM_DIR)
+	@$(CACHESIM_DIR)/cachesim $(CACHESIM_ARGS)
+
 RTT:
 	@$(MAKE) -C $(RTT_DIR) ARCH=$(AM_ARCH) run
 
@@ -270,4 +276,4 @@ clean:
 	rm -rf $(BUILD_DIR)
 	rm -rf $(abspath ./include/generated)
 
-.PHONY: default run sim clean menuconfig hello coremark microbench typing-game RTT syn sta perf
+.PHONY: default run sim clean menuconfig hello coremark microbench typing-game cachesim RTT syn sta perf
