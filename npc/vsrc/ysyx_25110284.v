@@ -1,6 +1,9 @@
 `include "NPC_defines.v"
 
-module ysyx_25110284 (
+module ysyx_25110284 #(
+  parameter integer ICACHE_INDEX_BITS = 4,
+  parameter integer ICACHE_BLOCK_BYTES = 16
+) (
   input  clock,
   input  reset,
   input  io_interrupt,
@@ -246,7 +249,10 @@ module ysyx_25110284 (
     .addr(CSR_addr), .wdata(CSR_wdata), .rdata(CSR_rdata)
   );
 
-  ysyx_25110284_IFU ifu_inst (
+  ysyx_25110284_IFU #(
+    .ICACHE_INDEX_BITS(ICACHE_INDEX_BITS),
+    .ICACHE_BLOCK_BYTES(ICACHE_BLOCK_BYTES)
+  ) ifu_inst (
     .clk(clock),
     .rst(reset),
     .lsu_stall(lsu_stall),

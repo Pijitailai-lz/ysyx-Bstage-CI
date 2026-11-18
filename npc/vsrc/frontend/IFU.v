@@ -1,6 +1,9 @@
 `include "NPC_defines.v"
 
-module ysyx_25110284_IFU (
+module ysyx_25110284_IFU #(
+  parameter integer ICACHE_INDEX_BITS = 4,
+  parameter integer ICACHE_BLOCK_BYTES = 16
+) (
   input clk, input rst,
   input [31:0] next_pc,
   input lsu_stall,
@@ -26,7 +29,10 @@ module ysyx_25110284_IFU (
 
   assign inst = latch_data;
 
-  ysyx_25110284_ICache cache (
+  ysyx_25110284_ICache #(
+    .INDEX_BITS(ICACHE_INDEX_BITS),
+    .BLOCK_BYTES(ICACHE_BLOCK_BYTES)
+  ) cache (
     .clk(clk),
     .rst(rst),
     .req_valid(!inst_valid),

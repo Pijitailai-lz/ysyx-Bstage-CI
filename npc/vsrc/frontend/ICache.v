@@ -1,6 +1,9 @@
 `include "NPC_defines.v"
 
-module ysyx_25110284_ICache (
+module ysyx_25110284_ICache #(
+  parameter integer INDEX_BITS = 4,
+  parameter integer BLOCK_BYTES = 16
+) (
   input clk, input rst,
 
   input        req_valid,
@@ -23,9 +26,13 @@ module ysyx_25110284_ICache (
   input  axi_s2m_bundle_t axi_s2m
 );
 
-  localparam INDEX_BITS = 4;
-  localparam TAG_BITS   = 26;
-  localparam BLOCKS     = 1 << INDEX_BITS;
+  localparam OFFSET_BITS       = $clog2(BLOCK_BYTES);
+  localparam WORDS_PER_BLOCK   = BLOCK_BYTES / 4;
+  localparam WORD_INDEX_BITS   = (WORDS_PER_BLOCK > 1)
+                               ? $clog2(WORDS_PER_BLOCK) : 1;
+  localparam TAG_BITS          = 32 - OFFSET_BITS - INDEX_BITS;
+  localparam BLOCKS            = 1 << INDEX_BITS;
+  localparam [31:0] BLOCK_MASK = ~((32'd1 << OFFSET_BITS) - 1);
 
   localparam IDLE     = 3'd0;
   localparam HIT_RESP = 3'd1;
@@ -36,19 +43,26 @@ module ysyx_25110284_ICache (
   reg [2:0] state;
   reg [31:0] request_addr;
   reg [TAG_BITS-1:0] request_tag;
-  reg [3:0] request_index;
+  reg [INDEX_BITS-1:0] request_index;
+  reg [WORD_INDEX_BITS-1:0] filling_word_index;
   reg request_cacheable;
 
   reg [31:0] response_inst;
   reg response_valid;
 
 //cache
-  reg [31:0] cache_data [0:BLOCKS-1];
+  reg [31:0] cache_data [0:BLOCKS-1][0:WORDS_PER_BLOCK-1];
   reg [TAG_BITS-1:0] cache_tag [0:BLOCKS-1];
   reg cache_valid [0:BLOCKS-1];
 
-  wire [3:0] lookup_index = req_addr[5:2];
-  wire [TAG_BITS-1:0] lookup_tag = req_addr[31:6];
+  wire [INDEX_BITS-1:0] lookup_index =
+      req_addr[OFFSET_BITS+INDEX_BITS-1:OFFSET_BITS];
+  wire [TAG_BITS-1:0] lookup_tag =
+      req_addr[31:OFFSET_BITS+INDEX_BITS];
+  wire [31:0] lookup_word_index_full =
+      (req_addr >> 2) & (WORDS_PER_BLOCK - 1);
+  wire [WORD_INDEX_BITS-1:0] lookup_word_index =
+      lookup_word_index_full[WORD_INDEX_BITS-1:0];
 
   function automatic is_cacheable;
     input [31:0] addr;
@@ -71,6 +85,17 @@ module ysyx_25110284_ICache (
   
 //hit
   wire lookup_cacheable = is_cacheable(req_addr);
+  wire [31:0] request_block_base = request_addr & BLOCK_MASK;
+  wire [31:0] request_word_base = request_addr & 32'hffff_fffc;
+  wire [31:0] request_fill_base = request_cacheable
+                                ? request_block_base
+                                : request_word_base;
+  wire [31:0] request_word_index_full =
+      (request_addr >> 2) & (WORDS_PER_BLOCK - 1);
+  wire [WORD_INDEX_BITS-1:0] request_word_index =
+      request_word_index_full[WORD_INDEX_BITS-1:0];
+  wire fill_last_word =
+      (WORDS_PER_BLOCK == 1) || (&filling_word_index);
   wire lookup_hit = lookup_cacheable &&
                     cache_valid[lookup_index] &&
                     (cache_tag[lookup_index] == lookup_tag);
@@ -95,7 +120,8 @@ module ysyx_25110284_ICache (
   always @(*) begin
     axi_m2s = '0;
     axi_m2s.arvalid = (state == MISS_AR);
-    axi_m2s.araddr  = request_addr;
+    axi_m2s.araddr  = request_fill_base +
+                      (32'd4 * filling_word_index);
     axi_m2s.arsize  = 3'b010;
     axi_m2s.arburst = 2'b01;
     axi_m2s.rready  = (state == MISS_R);
@@ -107,7 +133,8 @@ module ysyx_25110284_ICache (
       state <= IDLE;
       request_addr <= 32'b0;
       request_tag <= {TAG_BITS{1'b0}};
-      request_index <= 4'b0;
+      request_index <= {INDEX_BITS{1'b0}};
+      filling_word_index <= {WORD_INDEX_BITS{1'b0}};
       request_cacheable <= 1'b0;
       response_inst <= 32'b0;
       response_valid <= 1'b0;
@@ -122,8 +149,11 @@ module ysyx_25110284_ICache (
             request_tag <= lookup_tag;
             request_index <= lookup_index;
             request_cacheable <= lookup_cacheable;
+            filling_word_index <= {WORD_INDEX_BITS{1'b0}};
+            response_inst <= 32'b0;
             if (lookup_hit) begin
-              response_inst <= cache_data[lookup_index];
+              response_inst <=
+                  cache_data[lookup_index][lookup_word_index];
               response_valid <= 1'b1;
               state <= HIT_RESP;
             end else begin
@@ -148,13 +178,27 @@ module ysyx_25110284_ICache (
         MISS_R: begin
           if (axi_s2m.rvalid) begin
             if (request_cacheable) begin
-              cache_data[request_index] <= axi_s2m.rdata;
-              cache_tag[request_index] <= request_tag;
-              cache_valid[request_index] <= 1'b1;
+              cache_data[request_index][filling_word_index] <=
+                  axi_s2m.rdata;
             end
-            response_inst <= axi_s2m.rdata;
-            response_valid <= 1'b1;
-            state <= FILL_RESP;
+
+            if (!request_cacheable ||
+                filling_word_index == request_word_index) begin
+              response_inst <= axi_s2m.rdata;
+            end
+
+            if (!request_cacheable || fill_last_word) begin
+              if (request_cacheable) begin
+                cache_tag[request_index] <= request_tag;
+                cache_valid[request_index] <= 1'b1;
+              end
+              response_valid <= 1'b1;
+              state <= FILL_RESP;
+            end else begin
+              filling_word_index <= filling_word_index + 1'b1;
+              state <= MISS_AR;
+            end
+            
           end
         end
 
