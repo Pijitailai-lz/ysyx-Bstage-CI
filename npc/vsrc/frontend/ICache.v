@@ -17,6 +17,7 @@ module ysyx_25110284_ICache (
   output       hit_resp_phase,
   output       fill_resp_phase,
   output       bypass_resp_phase,
+  output       miss_wait_phase,
 
   output axi_m2s_bundle_t axi_m2s,
   input  axi_s2m_bundle_t axi_s2m
@@ -88,6 +89,8 @@ module ysyx_25110284_ICache (
                            request_cacheable;
   assign bypass_resp_phase = (state == FILL_RESP) &&
                              !request_cacheable;
+  assign miss_wait_phase = request_cacheable &&
+                           ((state == MISS_AR) || (state == MISS_R));
 
   always @(*) begin
     axi_m2s = '0;

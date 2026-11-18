@@ -91,6 +91,7 @@ module ysyx_25110284 (
   output        ifu_icache_hit_resp,
   output        ifu_icache_fill_resp,
   output        ifu_icache_bypass_resp,
+  output        ifu_icache_miss_wait,
   output        lsu_r_fire,
   output        lsu_b_fire,
   output        illegal_inst
@@ -109,6 +110,7 @@ module ysyx_25110284 (
   wire        ifu_icache_hit, ifu_icache_miss, ifu_icache_bypass;
   wire        ifu_icache_lookup, ifu_icache_hit_resp;
   wire        ifu_icache_fill_resp, ifu_icache_bypass_resp;
+  wire        ifu_icache_miss_wait;
   wire        lsu_r_fire, lsu_b_fire;
 `endif
 
@@ -264,7 +266,8 @@ module ysyx_25110284 (
     .icache_lookup(ifu_icache_lookup),
     .icache_hit_resp(ifu_icache_hit_resp),
     .icache_fill_resp(ifu_icache_fill_resp),
-    .icache_bypass_resp(ifu_icache_bypass_resp)
+    .icache_bypass_resp(ifu_icache_bypass_resp),
+    .icache_miss_wait(ifu_icache_miss_wait)
   );
 
   ysyx_25110284_IDU idu_inst (.inst(inst), .idu_bundle(idu_bundle));

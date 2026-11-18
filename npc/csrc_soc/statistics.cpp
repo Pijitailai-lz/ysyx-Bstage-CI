@@ -6,6 +6,8 @@
 #define ANSI_FG_CYAN   "\033[1;36m"
 #define ANSI_FG_YELLOW "\033[1;33m"
 #define ANSI_FG_GREEN  "\033[1;32m"
+#define ANSI_FG_MAGENTA "\033[1;35m"
+#define ANSI_FG_WHITE  "\033[1;37m"
 #define ANSI_NONE      "\033[0m"
 
 #define CPU(name) \
@@ -23,37 +25,6 @@ enum InstClass {
     CLASS_COUNT,
 };
 
-struct StatisticsData {
-    uint64_t ifu_fetch = 0;
-    uint64_t ifu_no_fetch = 0;
-    uint64_t icache_hit = 0;
-    uint64_t icache_miss = 0;
-    uint64_t icache_bypass = 0;
-    uint64_t ifu_ar_wait_cycles = 0;
-    uint64_t ifu_r_wait_cycles = 0;
-    uint64_t ifu_ar_fire_cycles = 0;
-    uint64_t ifu_lsu_block_cycles = 0;
-    uint64_t icache_lookup_cycles = 0;
-    uint64_t icache_hit_resp_cycles = 0;
-    uint64_t icache_fill_resp_cycles = 0;
-    uint64_t icache_bypass_resp_cycles = 0;
-    uint64_t ifu_other_cycles = 0;
-    uint64_t committed = 0;
-    uint64_t lsu_load_data = 0;
-    uint64_t lsu_store_done = 0;
-    uint64_t lsu_load_latency = 0;
-    uint64_t lsu_store_latency = 0;
-    uint64_t compute = 0;
-    uint64_t load = 0;
-    uint64_t store = 0;
-    uint64_t branch = 0;
-    uint64_t jump = 0;
-    uint64_t csr = 0;
-    uint64_t system = 0;
-    uint64_t illegal = 0;
-    uint64_t category_cycles[CLASS_COUNT] = {};
-};
-
 static StatisticsData statistics_data;
 static bool instruction_tracking = false;
 static InstClass current_class = CLASS_ILLEGAL;
@@ -61,6 +32,7 @@ static uint64_t current_instruction_cycles = 0;
 static bool lsu_tracking = false;
 static bool lsu_tracking_store = false;
 static uint64_t lsu_start_cycle = 0;
+static const char *table_color = ANSI_NONE;
 
 static bool is_compute_inst(uint32_t inst) {
     uint32_t opcode = inst & 0x7f;
@@ -107,6 +79,7 @@ void statistics_sample(VysyxSoCFull *top) {
     if (CPU(ifu_icache_hit)) statistics_data.icache_hit++;
     if (CPU(ifu_icache_miss)) statistics_data.icache_miss++;
     if (CPU(ifu_icache_bypass)) statistics_data.icache_bypass++;
+    if (CPU(ifu_icache_miss_wait)) statistics_data.icache_miss_wait_cycles++;
 
     if (CPU(ifu_r_fire)) {
         statistics_data.ifu_fetch++;
@@ -211,28 +184,36 @@ static void print_field(const char *text, int width, bool right_align) {
 }
 
 static void print_table_rule(const int *widths, int columns) {
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE " +");
+    printf("%s+", table_color);
     for (int col = 0; col < columns; col++) {
         for (int i = 0; i < widths[col] + 2; i++) putchar('-');
         putchar('+');
     }
-    putchar('\n');
+    printf(ANSI_NONE "\n");
 }
 
 static void print_table_row(const char **cells, const int *widths,
                             const bool *right_align, int columns) {
-    printf(ANSI_FG_BLUE "[statistics]" ANSI_NONE " |");
+    printf("%s|", table_color);
     for (int col = 0; col < columns; col++) {
         putchar(' ');
         print_field(cells[col], widths[col], right_align[col]);
         printf(" |");
     }
-    putchar('\n');
+    printf(ANSI_NONE "\n");
 }
 
 static void print_table_header(const char *title, const char **headers,
-                               const int *widths, int columns) {
-    printf(ANSI_FG_BLUE "[statistics] %s\n" ANSI_NONE, title);
+                               const int *widths, int columns,
+                               const char *color) {
+    table_color = color;
+    static bool prefix_printed = false;
+    if (!prefix_printed) {
+        printf("%s[statistics] %s\n" ANSI_NONE, color, title);
+        prefix_printed = true;
+    } else {
+        printf("%s%s\n" ANSI_NONE, color, title);
+    }
     print_table_rule(widths, columns);
     bool right_align[4] = {};
     print_table_row(headers, widths, right_align, columns);
@@ -240,7 +221,7 @@ static void print_table_header(const char *title, const char **headers,
 }
 
 static void print_ifu_reason(const char *label, uint64_t value) {
-    static const int widths[] = {14, 8, 12};
+    static const int widths[] = {15, 10, 12};
     static const bool right_align[] = {false, true, true};
     char value_text[32];
     char ratio_text[32];
@@ -256,7 +237,7 @@ static void print_ifu_reason(const char *label, uint64_t value) {
 
 static void print_category(const char *label, uint64_t count,
                            uint64_t cycles) {
-    static const int widths[] = {10, 8, 8, 8};
+    static const int widths[] = {10, 10, 8, 8};
     static const bool right_align[] = {false, true, true, true};
     char count_text[32];
     char ratio_text[32];
@@ -283,10 +264,10 @@ void statistics(void) {
                ? 0.0
                : (double)statistics_data.committed / (double)g_exec_cycles;
 
-    static const int overview_widths[] = {12, 8};
-    static const int ifu_widths[] = {14, 8, 12};
+    static const int overview_widths[] = {12, 12};
+    static const int ifu_widths[] = {15, 10, 12};
     static const int lsu_widths[] = {6, 8, 8};
-    static const int category_widths[] = {10, 8, 8, 8};
+    static const int category_widths[] = {10, 10, 8, 8};
     static const bool overview_right[] = {false, true};
     static const bool ifu_right[] = {false, true, true};
     static const bool lsu_right[] = {false, true, true};
@@ -295,7 +276,7 @@ void statistics(void) {
 
     const char *overview_headers[] = {"指标", "数值"};
     print_table_header("总体统计", overview_headers,
-                       overview_widths, 2);
+                       overview_widths, 2, ANSI_FG_YELLOW);
     const char *committed_row[] = {
         "提交指令总数",
         (snprintf(buffer, sizeof(buffer), "%llu",
@@ -318,6 +299,8 @@ void statistics(void) {
     uint64_t icache_requests =
         statistics_data.icache_hit + statistics_data.icache_miss +
         statistics_data.icache_bypass;
+    uint64_t icache_cacheable_requests =
+        statistics_data.icache_hit + statistics_data.icache_miss;
     double icache_hit_rate = icache_requests == 0
                            ? 0.0
                            : 100.0 * statistics_data.icache_hit /
@@ -329,7 +312,8 @@ void statistics(void) {
     static const int icache_widths[] = {10, 10, 10};
     static const bool icache_right[] = {false, true, true};
     const char *icache_headers[] = {"结果", "次数", "占比"};
-    print_table_header("ICache 统计", icache_headers, icache_widths, 3);
+    print_table_header("ICache 统计", icache_headers, icache_widths, 3,
+                       ANSI_FG_CYAN);
     char icache_count_text[32];
     char icache_ratio_text[32];
     const char *hit_row[] = {
@@ -373,8 +357,54 @@ void statistics(void) {
     print_table_row(request_row, icache_widths, icache_right, 3);
     print_table_rule(icache_widths, 3);
 
+    double icache_cacheable_hit_rate =
+        icache_cacheable_requests == 0
+        ? 0.0
+        : (double)statistics_data.icache_hit /
+          icache_cacheable_requests;
+    double icache_average_miss_penalty =
+        statistics_data.icache_miss == 0
+        ? 0.0
+        : (double)statistics_data.icache_miss_wait_cycles /
+          statistics_data.icache_miss;
+    double icache_amat =
+        1.0 + (1.0 - icache_cacheable_hit_rate) *
+              icache_average_miss_penalty;
+
+    static const int amat_widths[] = {16, 12};
+    static const bool amat_right[] = {false, true};
+    const char *amat_headers[] = {"指标", "数值"};
+    print_table_header("ICache AMAT", amat_headers, amat_widths, 2,
+                       ANSI_FG_MAGENTA);
+    char amat_text[32];
+    const char *amat_hit_rate_row[] = {
+        "可缓存请求命中率",
+        (snprintf(amat_text, sizeof(amat_text), "%.2f%%",
+                  100.0 * icache_cacheable_hit_rate), amat_text)
+    };
+    print_table_row(amat_hit_rate_row, amat_widths, amat_right, 2);
+    const char *amat_access_row[] = {
+        "访问时间",
+        "1.00 周期"
+    };
+    print_table_row(amat_access_row, amat_widths, amat_right, 2);
+    const char *amat_miss_row[] = {
+        "平均缺失代价",
+        (snprintf(amat_text, sizeof(amat_text), "%.2f 周期",
+                  icache_average_miss_penalty), amat_text)
+    };
+    print_table_row(amat_miss_row, amat_widths, amat_right, 2);
+    const char *amat_row[] = {
+        "AMAT",
+        (snprintf(amat_text, sizeof(amat_text), "%.2f 周期",
+                  icache_amat), amat_text)
+    };
+    print_table_row(amat_row, amat_widths, amat_right, 2);
+    print_table_rule(amat_widths, 2);
+
     const char *ifu_headers[] = {"原因", "周期数", "占未取指周期"};
-    print_table_header("IFU 未取指原因", ifu_headers, ifu_widths, 3);
+    print_table_header("IFU 未取指原因", ifu_headers, ifu_widths, 3,
+                       ANSI_FG_BLUE);
     const char *fetch_row[] = {
         "成功取指",
         (snprintf(buffer, sizeof(buffer), "%llu",
@@ -417,7 +447,8 @@ void statistics(void) {
                          memory_insts;
 
     const char *lsu_headers[] = {"类型", "完成次数", "平均延迟"};
-    print_table_header("LSU 访存统计", lsu_headers, lsu_widths, 3);
+    print_table_header("LSU 访存统计", lsu_headers, lsu_widths, 3,
+                       ANSI_FG_GREEN);
     char load_count_text[32];
     char load_average_text[32];
     snprintf(load_count_text, sizeof(load_count_text), "%llu",
@@ -460,7 +491,7 @@ void statistics(void) {
         "类别", "指令数", "占比", "平均周期"
     };
     print_table_header("指令类别统计", category_headers,
-                       category_widths, 4);
+                       category_widths, 4, ANSI_FG_WHITE);
     print_category("计算类指令", statistics_data.compute,
                    statistics_data.category_cycles[CLASS_COMPUTE]);
     print_category("载入指令", statistics_data.load,
@@ -478,7 +509,7 @@ void statistics(void) {
     print_table_rule(category_widths, 4);
 
     if (decoded != statistics_data.committed) {
-        printf("\033[1;31m[statistics] 一致性检查失败："
+        printf("\033[1;31m一致性检查失败："
                "分类总数=%llu，提交总数=%llu\033[0m\n",
                (unsigned long long)decoded,
                (unsigned long long)statistics_data.committed);

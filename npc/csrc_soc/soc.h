@@ -19,6 +19,7 @@
 
 #include "VysyxSoCFull.h"
 #include "verilated.h"
+#include "../include/statistics_types.h"
 
 // 地址映射  ysyxSoC/src/SoC.scala
 #define UART_BASE   0x10000000

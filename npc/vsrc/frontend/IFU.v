@@ -10,7 +10,8 @@ module ysyx_25110284_IFU (
   output [31:0] inst, output [31:0] pc, output reg inst_valid,
   output fetch_event, output icache_hit, output icache_miss,
   output icache_bypass, output icache_lookup, output icache_hit_resp,
-  output icache_fill_resp, output icache_bypass_resp
+  output icache_fill_resp, output icache_bypass_resp,
+  output icache_miss_wait
 );
 
   reg [31:0] pc_r;
@@ -41,6 +42,7 @@ module ysyx_25110284_IFU (
     .hit_resp_phase(icache_hit_resp),
     .fill_resp_phase(icache_fill_resp),
     .bypass_resp_phase(icache_bypass_resp),
+    .miss_wait_phase(icache_miss_wait),
     .axi_m2s(axi_m2s),
     .axi_s2m(axi_s2m)
   );
