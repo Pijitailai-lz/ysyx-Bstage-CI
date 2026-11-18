@@ -33,6 +33,8 @@ module ysyx_25110284_ICache #(
   localparam TAG_BITS          = 32 - OFFSET_BITS - INDEX_BITS;
   localparam BLOCKS            = 1 << INDEX_BITS;
   localparam [31:0] BLOCK_MASK = ~((32'd1 << OFFSET_BITS) - 1);
+  localparam [7:0] BURST_LEN   =
+      (8'd1 << (OFFSET_BITS - 2)) - 8'd1;
 
   localparam IDLE     = 3'd0;
   localparam HIT_RESP = 3'd1;
@@ -46,6 +48,7 @@ module ysyx_25110284_ICache #(
   reg [INDEX_BITS-1:0] request_index;
   reg [WORD_INDEX_BITS-1:0] filling_word_index;
   reg request_cacheable;
+  reg request_burst;
 
   reg [31:0] response_inst;
   reg response_valid;
@@ -82,9 +85,27 @@ module ysyx_25110284_ICache #(
 `endif
     end
   endfunction
+
+  function automatic is_burst_addr;
+    input [31:0] addr;
+    begin
+      // SoC 的 Flash/PSRAM 经 AXI4ToAPB 访问，该桥只支持单拍传输。
+      // 因此只有本地 NPC 存储器或 SoC SDRAM 使用突发填块。
+`ifdef NPC_TARGET
+      is_burst_addr = (addr >= 32'h8000_0000) &&
+                      (addr <  32'ha000_0000);
+`elsif SOC_TARGET
+      is_burst_addr = (addr >= 32'ha000_0000) &&
+                      (addr <  32'ha800_0000);
+`else
+      is_burst_addr = 1'b0;
+`endif
+    end
+  endfunction
   
 //hit
   wire lookup_cacheable = is_cacheable(req_addr);
+  wire lookup_burst = lookup_cacheable && is_burst_addr(req_addr);
   wire [31:0] request_block_base = request_addr & BLOCK_MASK;
   wire [31:0] request_word_base = request_addr & 32'hffff_fffc;
   wire [31:0] request_fill_base = request_cacheable
@@ -100,6 +121,7 @@ module ysyx_25110284_ICache #(
                     cache_valid[lookup_index] &&
                     (cache_tag[lookup_index] == lookup_tag);
   wire request_accept = req_valid && req_ready;
+  wire r_fire = axi_s2m.rvalid && axi_m2s.rready;
 
   assign req_ready = (state == IDLE);
   assign resp_valid = response_valid;
@@ -122,6 +144,7 @@ module ysyx_25110284_ICache #(
     axi_m2s.arvalid = (state == MISS_AR);
     axi_m2s.araddr  = request_fill_base +
                       (32'd4 * filling_word_index);
+    axi_m2s.arlen   = request_burst ? BURST_LEN : 8'd0;
     axi_m2s.arsize  = 3'b010;
     axi_m2s.arburst = 2'b01;
     axi_m2s.rready  = (state == MISS_R);
@@ -136,6 +159,7 @@ module ysyx_25110284_ICache #(
       request_index <= {INDEX_BITS{1'b0}};
       filling_word_index <= {WORD_INDEX_BITS{1'b0}};
       request_cacheable <= 1'b0;
+      request_burst <= 1'b0;
       response_inst <= 32'b0;
       response_valid <= 1'b0;
       for (i = 0; i < BLOCKS; i = i + 1) begin
@@ -149,6 +173,7 @@ module ysyx_25110284_ICache #(
             request_tag <= lookup_tag;
             request_index <= lookup_index;
             request_cacheable <= lookup_cacheable;
+            request_burst <= lookup_burst;
             filling_word_index <= {WORD_INDEX_BITS{1'b0}};
             response_inst <= 32'b0;
             if (lookup_hit) begin
@@ -176,18 +201,22 @@ module ysyx_25110284_ICache #(
         end
 
         MISS_R: begin
-          if (axi_s2m.rvalid) begin
+          if (r_fire) begin
+            //是否写入 cache
             if (request_cacheable) begin
               cache_data[request_index][filling_word_index] <=
                   axi_s2m.rdata;
             end
 
+            //是否为这次请求真正需要的指令
             if (!request_cacheable ||
                 filling_word_index == request_word_index) begin
               response_inst <= axi_s2m.rdata;
             end
-
-            if (!request_cacheable || fill_last_word) begin
+            
+            //整个事务是否结束
+            if (!request_cacheable ||
+                (request_burst ? axi_s2m.rlast : fill_last_word)) begin
               if (request_cacheable) begin
                 cache_tag[request_index] <= request_tag;
                 cache_valid[request_index] <= 1'b1;
@@ -196,7 +225,8 @@ module ysyx_25110284_ICache #(
               state <= FILL_RESP;
             end else begin
               filling_word_index <= filling_word_index + 1'b1;
-              state <= MISS_AR;
+              if (!request_burst)
+                state <= MISS_AR;
             end
             
           end

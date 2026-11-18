@@ -1,6 +1,5 @@
 `include "NPC_defines.v"
 
-// AXI4 memory slave. Only single-beat transactions are implemented.
 module ysyx_25110284_Memory #(DATA_WIDTH = 32) (
   input  clk, input  rst,
   input  axi_m2s_bundle_t axi_m2s,
@@ -14,6 +13,9 @@ module ysyx_25110284_Memory #(DATA_WIDTH = 32) (
 
   reg [DATA_WIDTH-1:0] rdata_r;
   reg        rvalid_r;
+  reg        rlast_r;
+  reg [7:0]  r_beats_left;
+  reg [31:0] r_addr_q;
   reg        bvalid_r;
   reg [31:0] awaddr_r;
   reg [DATA_WIDTH-1:0] wdata_r;
@@ -26,7 +28,7 @@ module ysyx_25110284_Memory #(DATA_WIDTH = 32) (
     axi_s2m.arready = !rvalid_r;
     axi_s2m.rvalid  = rvalid_r;
     axi_s2m.rdata   = rdata_r;
-    axi_s2m.rlast   = 1'b1;
+    axi_s2m.rlast   = rlast_r;
     axi_s2m.awready = !aw_pending & !bvalid_r;
     axi_s2m.wready  = !w_pending & !bvalid_r;
     axi_s2m.bvalid  = bvalid_r;
@@ -42,6 +44,9 @@ module ysyx_25110284_Memory #(DATA_WIDTH = 32) (
   always @(posedge clk or posedge rst) begin
     if (rst) begin
       rvalid_r <= 1'b0; 
+      rlast_r <= 1'b0;
+      r_beats_left <= 8'b0;
+      r_addr_q <= 32'b0;
       rdata_r <= 32'b0; 
       bvalid_r <= 1'b0;
       awaddr_r <= 32'b0;
@@ -54,9 +59,21 @@ module ysyx_25110284_Memory #(DATA_WIDTH = 32) (
 `ifndef  YOSYS
         rdata_r  <= pmem_read_dpi(axi_m2s.araddr);
 `endif
+        r_addr_q <= axi_m2s.araddr;
+        r_beats_left <= axi_m2s.arlen;
+        rlast_r <= (axi_m2s.arlen == 8'd0);
         rvalid_r <= 1'b1;
       end else if (rvalid_r & axi_m2s.rready) begin
-        rvalid_r <= 1'b0;
+        if (rlast_r) begin
+          rvalid_r <= 1'b0;
+        end else begin
+`ifndef  YOSYS
+          rdata_r <= pmem_read_dpi(r_addr_q + 32'd4);
+`endif
+          r_addr_q <= r_addr_q + 32'd4;
+          r_beats_left <= r_beats_left - 8'd1;
+          rlast_r <= (r_beats_left == 8'd1);
+        end
       end
 
       if (aw_fire) begin

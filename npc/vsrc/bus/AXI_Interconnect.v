@@ -132,8 +132,10 @@ module ysyx_25110284_AXI_Interconnect (
           // 只接收当前 owner 对应的 RREADY，防止响应送到错误主机。
           if (((owner == OWNER_IFU) ? ifu_s2m.rvalid : lsu_s2m.rvalid) &
               ((owner == OWNER_IFU) ? ifu_m2s.rready : lsu_m2s.rready)) begin
-            last_grant <= owner;
-            state <= S_IDLE;
+            if ((owner == OWNER_IFU) ? ifu_s2m.rlast : lsu_s2m.rlast) begin
+              last_grant <= owner;
+              state <= S_IDLE;
+            end
           end
         end
         S_WRITE_REQ: begin
