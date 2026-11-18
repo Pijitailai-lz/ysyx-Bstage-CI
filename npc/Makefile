@@ -176,6 +176,9 @@ cachesim:
 	@$(MAKE) -C $(CACHESIM_DIR)
 	@$(CACHESIM_DIR)/cachesim $(CACHESIM_ARGS)
 
+cachesim-dse:
+	@$(MAKE) -C $(CACHESIM_DIR) dse
+
 RTT:
 	@$(MAKE) -C $(RTT_DIR) ARCH=$(AM_ARCH) run
 
@@ -276,4 +279,4 @@ clean:
 	rm -rf $(BUILD_DIR)
 	rm -rf $(abspath ./include/generated)
 
-.PHONY: default run sim clean menuconfig hello coremark microbench typing-game cachesim RTT syn sta perf
+.PHONY: default run sim clean menuconfig hello coremark microbench typing-game cachesim cachesim-dse RTT syn sta perf
