@@ -1,5 +1,5 @@
 module ysyx_25110284_RegisterFile #(
-    parameter ADDR_WIDTH = 5,
+    parameter ADDR_WIDTH = 4,
     parameter DATA_WIDTH = 32
 )(
     input                   clk,
@@ -13,7 +13,7 @@ module ysyx_25110284_RegisterFile #(
     output [DATA_WIDTH-1:0] rdata10
 );
 
-  (* public *) reg [DATA_WIDTH-1:0] rf [0 : 31];
+  (* public *) reg [DATA_WIDTH-1:0] rf [0 : 15];
 
   always @(posedge clk) begin
     if (wen && waddr != 0) begin
@@ -21,7 +21,7 @@ module ysyx_25110284_RegisterFile #(
     end
   end
 
-  assign rdata1 = rf[raddr1];
-  assign rdata2 = rf[raddr2];
+  assign rdata1 = (raddr1 == 0) ? {DATA_WIDTH{1'b0}} : rf[raddr1];
+  assign rdata2 = (raddr2 == 0) ? {DATA_WIDTH{1'b0}} : rf[raddr2];
   assign rdata10 = rf[10]; //a0
 endmodule

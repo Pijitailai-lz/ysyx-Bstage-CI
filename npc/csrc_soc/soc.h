@@ -35,7 +35,7 @@
 #define SDRAM_SIZE  0x08000000  // 128 MiB
 
 typedef struct {
-    uint32_t gpr[32]; 
+    uint32_t gpr[16];
     uint32_t pc;
     uint32_t mstatus;
     uint32_t mtvec;

@@ -34,7 +34,7 @@ using namespace std;
 #define KEYDOWN_MASK 0x8000
 #define MAP(c, f) c(f)
 typedef struct {
-    uint32_t gpr[32]; 
+    uint32_t gpr[16];
     uint32_t pc;
     uint32_t mstatus;
     uint32_t mtvec;

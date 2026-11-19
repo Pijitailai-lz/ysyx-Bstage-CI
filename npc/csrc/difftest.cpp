@@ -15,7 +15,7 @@ void (*ref_difftest_init)(int port) = NULL;
 
 void npc_to_nemu_state(CPU_state *s) {
     s->pc = g_top->pc; 
-    for (int i = 0; i < 32; i++) {
+    for (int i = 0; i < 16; i++) {
         s->gpr[i] = g_top->rootp->ysyx_25110284__DOT__regfile_inst__DOT__rf[i];
     }
      s -> mstatus = g_top->rootp->ysyx_25110284__DOT__csr_inst__DOT__mstatus;

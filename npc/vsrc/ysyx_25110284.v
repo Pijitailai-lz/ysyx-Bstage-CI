@@ -229,13 +229,13 @@ module ysyx_25110284 #(
       .soc_s2m(soc_s2m)
   );
 
-  ysyx_25110284_RegisterFile #(.ADDR_WIDTH(5), .DATA_WIDTH(32)) regfile_inst (
+  ysyx_25110284_RegisterFile #(.ADDR_WIDTH(4), .DATA_WIDTH(32)) regfile_inst (
       .clk(clock),
       .wen(write_en & inst_valid & ~lsu_stall),
-      .waddr(rd),
+      .waddr(rd[3:0]),
       .wdata(write_data),
-      .raddr1(rs1),
-      .raddr2(rs2),
+      .raddr1(rs1[3:0]),
+      .raddr2(rs2[3:0]),
       .rdata1(rs1_data),
       .rdata2(rs2_data),
       .rdata10(ebreak_code)
@@ -243,6 +243,7 @@ module ysyx_25110284 #(
 
   ysyx_25110284_CSR csr_inst (
     .clk(clock), .rst(reset), .pc(pc),
+    .valid(inst_valid),
     .idu_bundle(idu_bundle),
     .mtvec_data(mtvec_data), .mepc_data(mepc_data),
     .en(CSR_en & inst_valid),

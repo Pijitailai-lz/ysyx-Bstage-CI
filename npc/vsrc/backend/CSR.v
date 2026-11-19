@@ -4,6 +4,7 @@ module ysyx_25110284_CSR (
     input clk,
     input rst,
     input [31:0] pc,
+    input valid,
     input [11:0] addr,
     input        en,
     input [31:0] wdata,
@@ -39,7 +40,7 @@ module ysyx_25110284_CSR (
             mepc    <= 32'h0;
             mcause  <= 32'h0;
         end else begin
-            if (idu_bundle.is_ecall) begin
+            if (valid && idu_bundle.is_ecall) begin
                 mepc   <= pc;
                 mcause <= 32'd11;
             end

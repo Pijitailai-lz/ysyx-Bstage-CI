@@ -12,7 +12,7 @@ void (*ref_difftest_init)(int port) = NULL;
 
 void soc_to_nemu_state(CPU_state *s) {
     s->pc = g_top->rootp->ysyxSoCFull__DOT__asic__DOT__cpu__DOT__cpu__DOT__pc; 
-    for (int i = 0; i < 32; i++) {
+    for (int i = 0; i < 16; i++) {
         s->gpr[i] = g_top->rootp->ysyxSoCFull__DOT__asic__DOT__cpu__DOT__cpu__DOT__regfile_inst__DOT__rf[i];
     }
      s -> mstatus = g_top->rootp->ysyxSoCFull__DOT__asic__DOT__cpu__DOT__cpu__DOT__csr_inst__DOT__mstatus;
