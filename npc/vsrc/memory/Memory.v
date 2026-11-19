@@ -9,7 +9,6 @@ module ysyx_25110284_Memory #(DATA_WIDTH = 32) (
 `ifndef  YOSYS
   import "DPI-C" function int  pmem_read_dpi (input int raddr);
   import "DPI-C" function void pmem_write_dpi(input int waddr, input int wdata, input byte wmask);
-`endif
 
   reg [DATA_WIDTH-1:0] rdata_r;
   reg        rvalid_r;
@@ -56,9 +55,7 @@ module ysyx_25110284_Memory #(DATA_WIDTH = 32) (
       w_pending <= 1'b0;
     end else begin
       if (axi_m2s.arvalid & axi_s2m.arready) begin
-`ifndef  YOSYS
         rdata_r  <= pmem_read_dpi(axi_m2s.araddr);
-`endif
         r_addr_q <= axi_m2s.araddr;
         r_beats_left <= axi_m2s.arlen;
         rlast_r <= (axi_m2s.arlen == 8'd0);
@@ -67,9 +64,7 @@ module ysyx_25110284_Memory #(DATA_WIDTH = 32) (
         if (rlast_r) begin
           rvalid_r <= 1'b0;
         end else begin
-`ifndef  YOSYS
           rdata_r <= pmem_read_dpi(r_addr_q + 32'd4);
-`endif
           r_addr_q <= r_addr_q + 32'd4;
           r_beats_left <= r_beats_left - 8'd1;
           rlast_r <= (r_beats_left == 8'd1);
@@ -86,9 +81,7 @@ module ysyx_25110284_Memory #(DATA_WIDTH = 32) (
         w_pending <= 1'b1;
       end
       if (write_ready) begin
-`ifndef  YOSYS
         pmem_write_dpi(write_addr, write_data, {4'b0, write_strb});
-`endif
         bvalid_r <= 1'b1;
         aw_pending <= 1'b0;
         w_pending <= 1'b0;
@@ -97,5 +90,7 @@ module ysyx_25110284_Memory #(DATA_WIDTH = 32) (
       end
     end
   end
-
+`else
+  assign axi_s2m = '0;
+`endif
 endmodule

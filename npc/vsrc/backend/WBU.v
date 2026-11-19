@@ -12,7 +12,9 @@ module ysyx_25110284_WBU (
   input [31:0] alu_result,
   input [31:0] load_data,
   input [31:0] current_pc,
+`ifndef YOSYS
   input [31:0] ebreak_code,
+`endif
 
   output reg [31:0] next_pc,
   output reg [31:0] write_data,

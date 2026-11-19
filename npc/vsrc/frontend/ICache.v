@@ -13,6 +13,7 @@ module ysyx_25110284_ICache #(
   output       resp_valid,
   input        resp_ready,
   output [31:0] resp_inst,
+`ifndef YOSYS
   output       hit_event,
   output       miss_event,
   output       bypass_event,
@@ -21,6 +22,7 @@ module ysyx_25110284_ICache #(
   output       fill_resp_phase,
   output       bypass_resp_phase,
   output       miss_wait_phase,
+`endif
 
   output axi_m2s_bundle_t axi_m2s,
   input  axi_s2m_bundle_t axi_s2m
@@ -120,12 +122,13 @@ module ysyx_25110284_ICache #(
   wire lookup_hit = lookup_cacheable &&
                     cache_valid[lookup_index] &&
                     (cache_tag[lookup_index] == lookup_tag);
-  wire request_accept = req_valid && req_ready;
   wire r_fire = axi_s2m.rvalid && axi_m2s.rready;
 
   assign req_ready = (state == IDLE);
   assign resp_valid = response_valid;
   assign resp_inst = response_inst;
+`ifndef YOSYS
+  wire request_accept = req_valid && req_ready;
   assign hit_event = request_accept && lookup_hit;
   assign miss_event = request_accept &&
                       lookup_cacheable && !lookup_hit;
@@ -138,6 +141,7 @@ module ysyx_25110284_ICache #(
                              !request_cacheable;
   assign miss_wait_phase = request_cacheable &&
                            ((state == MISS_AR) || (state == MISS_R));
+`endif
 
   always @(*) begin
     axi_m2s = '0;

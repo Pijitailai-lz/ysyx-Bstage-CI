@@ -30,7 +30,7 @@ YSYXSOC_PERIP := $(YSYX_HOME)/ysyxSoC/perip
 YSYXSOC_FULL  := $(YSYX_HOME)/ysyxSoC/build/ysyxSoCFull.v
 YOSYS_STA     := $(YSYX_HOME)/yosys-sta
 CLK_FREQ_MHZ  ?= 100
-YOSYS_DEFINES ?= NPC_TARGET YOSYS
+YOSYS_DEFINES ?= SOC_TARGET YOSYS
 
 VERILATOR     = verilator
 GEN_INC_PATH  = $(abspath ./include/generated)    # autoconf.h 在这儿
@@ -254,12 +254,14 @@ sim: run
 	@echo "LiZhe zui suai!"
 
 # ------------------------------------------------------------- 综合目标 ---
-SYN_VSRCS := $(VSRCS)
+# 面积和时序评估对象固定为 CPU 核，不随 Kconfig 的仿真目标切换。
+SYN_VSRCS  := $(NPC_VSRCS)
+SYN_TOPNAME := ysyx_25110284
 
 syn:
 	VERILOG_DEFINES="$(YOSYS_DEFINES)" \
 	$(MAKE) -C $(YOSYS_STA) syn \
-	    DESIGN=$(TOPNAME) RTL_FILES="$(SYN_VSRCS)" \
+	    DESIGN=$(SYN_TOPNAME) RTL_FILES="$(SYN_VSRCS)" \
 	    SDC_FILE=$(YOSYS_STA)/scripts/default.sdc \
 	    CLK_FREQ_MHZ=$(CLK_FREQ_MHZ) \
 	    CLK_PORT_NAME=clock \
@@ -268,7 +270,7 @@ syn:
 sta:
 	VERILOG_DEFINES="$(YOSYS_DEFINES)" \
 	$(MAKE) -C $(YOSYS_STA) sta \
-	    DESIGN=$(TOPNAME) RTL_FILES="$(SYN_VSRCS)" \
+	    DESIGN=$(SYN_TOPNAME) RTL_FILES="$(SYN_VSRCS)" \
 	    SDC_FILE=$(YOSYS_STA)/scripts/default.sdc \
 	    CLK_FREQ_MHZ=$(CLK_FREQ_MHZ) \
 	    CLK_PORT_NAME=clock \

@@ -7,14 +7,15 @@ module ysyx_25110284_IFU #(
   input clk, input rst,
   input [31:0] next_pc,
   input lsu_stall,
-  output axi_m2s_bundle_t axi_m2s,
-  input  axi_s2m_bundle_t axi_s2m,
-  
   output [31:0] inst, output [31:0] pc, output reg inst_valid,
+`ifndef YOSYS
   output fetch_event, output icache_hit, output icache_miss,
   output icache_bypass, output icache_lookup, output icache_hit_resp,
   output icache_fill_resp, output icache_bypass_resp,
-  output icache_miss_wait
+  output icache_miss_wait,
+`endif
+  output axi_m2s_bundle_t axi_m2s,
+  input  axi_s2m_bundle_t axi_s2m
 );
 
   reg [31:0] pc_r;
@@ -25,7 +26,9 @@ module ysyx_25110284_IFU #(
   wire [31:0] cache_resp_inst;
 
   assign pc = pc_r;
+`ifndef YOSYS
   assign fetch_event = inst_valid & ~lsu_stall;
+`endif
 
   assign inst = latch_data;
 
@@ -41,6 +44,7 @@ module ysyx_25110284_IFU #(
     .resp_valid(cache_resp_valid),
     .resp_ready(!inst_valid),
     .resp_inst(cache_resp_inst),
+`ifndef YOSYS
     .hit_event(icache_hit),
     .miss_event(icache_miss),
     .bypass_event(icache_bypass),
@@ -49,6 +53,7 @@ module ysyx_25110284_IFU #(
     .fill_resp_phase(icache_fill_resp),
     .bypass_resp_phase(icache_bypass_resp),
     .miss_wait_phase(icache_miss_wait),
+`endif
     .axi_m2s(axi_m2s),
     .axi_s2m(axi_s2m)
   );

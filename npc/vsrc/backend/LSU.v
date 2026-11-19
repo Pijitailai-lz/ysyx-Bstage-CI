@@ -2,16 +2,18 @@
 
 module ysyx_25110284_LSU (
   input clk, input rst,
-  input [31:0] pc,                  // 出错时报给仿真环境用
   input inst_decode_bundle_t idu_bundle,
   input inst_valid,
   input [31:0] alu_result,
   input [31:0] rs2_data,
+`ifndef YOSYS
+  input [31:0] pc,                  // 出错时报给仿真环境用
+  output [31:0] mem_wdata,
+  output mem_ren, output mem_wen, output [3:0] mem_wmask,
+`endif
   output axi_m2s_bundle_t axi_m2s,
   input  axi_s2m_bundle_t axi_s2m,
 
-  output [31:0] mem_wdata,
-  output mem_ren, output mem_wen, output [3:0] mem_wmask,
   output reg [31:0] load_data,
   output lsu_stall
 );
@@ -26,10 +28,12 @@ module ysyx_25110284_LSU (
   wire [31:0] addr;
 
   assign addr = alu_result;
+`ifndef YOSYS
   assign mem_ren = idu_bundle.is_load;
   assign mem_wen = idu_bundle.is_store;
   assign mem_wmask = wmask;
   assign mem_wdata = wdata;
+`endif
 
   // Load 数据格式化：总线总是返回一个 32 位字，
   // LSU 根据地址低两位选择 byte/halfword，再进行符号或零扩展。
@@ -136,9 +140,11 @@ module ysyx_25110284_LSU (
   wire lsu_w_fire  = axi_m2s.wvalid  & axi_s2m.wready;
   wire lsu_r_fire  = axi_s2m.rvalid & axi_m2s.rready;
   wire lsu_b_fire  = axi_s2m.bvalid & axi_m2s.bready;
+`ifndef YOSYS
   // 响应里的 bit1: 0 = OKAY/EXOKAY, 1 = SLVERR/DECERR
   wire load_bad    = lsu_r_fire & axi_s2m.rresp[1];
   wire store_bad   = lsu_b_fire & axi_s2m.bresp[1];
+`endif
   wire aw_done_next = aw_done | lsu_aw_fire;
   wire w_done_next  = w_done  | lsu_w_fire;
   // 写地址和写数据都握手后，才可以进入等待写响应状态。

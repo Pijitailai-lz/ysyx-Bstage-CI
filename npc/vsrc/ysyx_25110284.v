@@ -70,6 +70,7 @@ module ysyx_25110284 #(
   output        io_slave_rlast,
   output  [3:0] io_slave_rid
 
+`ifndef YOSYS
 `ifdef NPC_TARGET
   // Standalone NPC monitor ports; omitted from the SoC CPU interface.
   ,
@@ -98,10 +99,11 @@ module ysyx_25110284 #(
   output        lsu_r_fire,
   output        lsu_b_fire,
   output        illegal_inst
-`else
+`endif
 `endif
 );
 
+`ifndef YOSYS
 `ifdef SOC_TARGET
   // Internal pipeline observation signals when embedded in ysyxSoC.
   wire [31:0] pc, inst, next_pc;
@@ -116,6 +118,12 @@ module ysyx_25110284 #(
   wire        ifu_icache_miss_wait;
   wire        lsu_r_fire, lsu_b_fire;
 `endif
+`endif
+
+`ifdef YOSYS
+  wire [31:0] pc, inst, next_pc;
+  wire        inst_valid;
+`endif
 
   wire [4:0]  rd , rs1, rs2;
   wire [31:0] rs1_data, rs2_data;
@@ -126,7 +134,9 @@ module ysyx_25110284 #(
   wire [31:0] alu_result, load_data, write_data;
   wire        write_en;
   wire        lsu_stall;
+`ifndef YOSYS
   wire [31:0] ebreak_code;
+`endif
   inst_decode_bundle_t idu_bundle;
 
   assign rs1 = inst[19:15];
@@ -137,7 +147,9 @@ module ysyx_25110284 #(
   // IFU/LSU 各使用一组主机输出捆和一组从机返回捆。
   axi_m2s_bundle_t ifu_m2s;
   axi_s2m_bundle_t ifu_s2m;
+`ifndef YOSYS
   wire ifu_fetch_event;
+`endif
 
   axi_m2s_bundle_t lsu_m2s;
   axi_s2m_bundle_t lsu_s2m;
@@ -145,6 +157,7 @@ module ysyx_25110284 #(
   axi_m2s_bundle_t soc_m2s;
   axi_s2m_bundle_t soc_s2m;
 
+`ifndef YOSYS
 `ifdef NPC_TARGET
   // mtrace uses the real AXI byte addresses instead of the old aligned mem_addr.
   assign lsu_axi_awaddr  = lsu_m2s.awaddr;
@@ -158,7 +171,9 @@ module ysyx_25110284 #(
   assign lsu_r_fire = lsu_m2s.rready & lsu_s2m.rvalid;
   assign lsu_b_fire = lsu_m2s.bready & lsu_s2m.bvalid;
 `endif
+`endif
 
+`ifndef YOSYS
 `ifdef SOC_TARGET
   // Simulation-only events consumed by the SoC performance counters.
   assign ifu_r_fire  = ifu_fetch_event;
@@ -167,6 +182,7 @@ module ysyx_25110284 #(
   assign ifu_r_wait  = ifu_m2s.rready & ~ifu_s2m.rvalid;
   assign lsu_r_fire  = lsu_m2s.rready & lsu_s2m.rvalid;
   assign lsu_b_fire  = lsu_m2s.bready & lsu_s2m.bvalid;
+`endif
 `endif
 
   // Flatten the SoC-facing AXI bundle at the CPU top-level.
@@ -237,8 +253,10 @@ module ysyx_25110284 #(
       .raddr1(rs1[3:0]),
       .raddr2(rs2[3:0]),
       .rdata1(rs1_data),
-      .rdata2(rs2_data),
-      .rdata10(ebreak_code)
+      .rdata2(rs2_data)
+`ifndef YOSYS
+      , .rdata10(ebreak_code)
+`endif
   );
 
   ysyx_25110284_CSR csr_inst (
@@ -265,7 +283,9 @@ module ysyx_25110284 #(
     // 取指结果
     .inst(inst),
     .pc(pc),
-    .inst_valid(inst_valid),
+    .inst_valid(inst_valid)
+`ifndef YOSYS
+    , 
     .fetch_event(ifu_fetch_event),
     .icache_hit(ifu_icache_hit),
     .icache_miss(ifu_icache_miss),
@@ -275,6 +295,7 @@ module ysyx_25110284 #(
     .icache_fill_resp(ifu_icache_fill_resp),
     .icache_bypass_resp(ifu_icache_bypass_resp),
     .icache_miss_wait(ifu_icache_miss_wait)
+`endif
   );
 
   ysyx_25110284_IDU idu_inst (.inst(inst), .idu_bundle(idu_bundle));
@@ -287,9 +308,12 @@ module ysyx_25110284 #(
 
   ysyx_25110284_LSU lsu_inst (
     .clk(clock),
-    .rst(reset),
-    .pc(pc),
-    .idu_bundle(idu_bundle),
+    .rst(reset)
+`ifndef YOSYS
+    , 
+    .pc(pc)
+`endif
+    , .idu_bundle(idu_bundle),
     .inst_valid(inst_valid),
     .alu_result(alu_result),
     .rs2_data(rs2_data),
@@ -297,11 +321,15 @@ module ysyx_25110284 #(
     .axi_m2s(lsu_m2s),
     .axi_s2m(lsu_s2m),
 
-    .load_data(load_data),
+    .load_data(load_data)
+`ifndef YOSYS
+    , 
     .mem_ren(mem_ren),
     .mem_wen(mem_wen),
     .mem_wdata(mem_wdata),
-    .mem_wmask(mem_wmask),
+    .mem_wmask(mem_wmask)
+`endif
+    , 
     .lsu_stall(lsu_stall)
   );
 
@@ -309,12 +337,17 @@ module ysyx_25110284 #(
     .clk(clock), .rst(reset), .rd(rd),
     .idu_bundle(idu_bundle), .alu_result(alu_result),
     .load_data(load_data), .current_pc(pc),
-    .ebreak_code(ebreak_code), .CSR_alu_result(CSR_alu_result),
+`ifndef YOSYS
+    .ebreak_code(ebreak_code),
+`endif
+    .CSR_alu_result(CSR_alu_result),
     .CSR_en(CSR_en), .CSR_wdata(CSR_wdata),
     .mtvec_data(mtvec_data), .mepc_data(mepc_data),
     .next_pc(next_pc), .write_data(write_data), .write_en(write_en)
   );
 
+`ifndef YOSYS
   assign illegal_inst = idu_bundle.illegal_inst;
+`endif
 
 endmodule
