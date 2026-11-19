@@ -319,11 +319,16 @@ void statistics(void) {
         ? 0.0
         : (double)statistics_data.icache_miss_wait_cycles /
           statistics_data.icache_miss;
+    double icache_tmt_ratio =
+        g_exec_cycles == 0
+        ? 0.0
+        : 100.0 * statistics_data.icache_miss_wait_cycles /
+          g_exec_cycles;
     double icache_amat =
         1.0 + (1.0 - icache_cacheable_hit_rate) *
               icache_average_miss_penalty;
 
-    static const int icache_widths[] = {16, 10, 10};
+    static const int icache_widths[] = {17, 10, 10};
     static const bool icache_right[] = {false, true, true};
     const char *icache_headers[] = {"指标", "数值", "占比"};
     print_table_header("ICache 统计", icache_headers, icache_widths, 3,
@@ -383,6 +388,15 @@ void statistics(void) {
         "-"
     };
     print_table_row(access_time_row, icache_widths, icache_right, 3);
+    const char *miss_time_row[] = {
+        "总缺失时间（TMT）",
+        (snprintf(icache_value_text, sizeof(icache_value_text), "%llu 周期",
+                  (unsigned long long)statistics_data.icache_miss_wait_cycles),
+         icache_value_text),
+        (snprintf(icache_ratio_text, sizeof(icache_ratio_text), "%.2f%%",
+                  icache_tmt_ratio), icache_ratio_text)
+    };
+    print_table_row(miss_time_row, icache_widths, icache_right, 3);
     const char *miss_penalty_row[] = {
         "平均缺失代价",
         (snprintf(icache_value_text, sizeof(icache_value_text), "%.2f 周期",
