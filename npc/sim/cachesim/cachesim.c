@@ -19,6 +19,8 @@ typedef struct {
     size_t bus_width;
     size_t ways;
     double miss_penalty;
+    double beat_penalty;
+    bool burst;
 } Config;
 
 typedef struct {
@@ -36,7 +38,10 @@ static void usage(const char *program) {
     printf("  --block-size N        块大小，单位为字节（默认: 16）\n");
     printf("  --bus-width N         总线数据宽度，单位为字节（默认: 4）\n");
     printf("  --ways N              关联度（默认: 1）\n");
-    printf("  --miss-penalty N      单次总线事务代价，单位为周期（默认: 33.47）\n");
+    printf("  --mode MODE           传输模式: burst 或 independent（默认: burst）\n");
+    printf("  --miss-penalty N      burst 模式为首拍代价，\n");
+    printf("                        independent 模式为单次事务代价（默认: 33.19）\n");
+    printf("  --beat-penalty N      burst 每增加一拍的数据代价（默认: 9.3267）\n");
 }
 
 static bool is_power_of_two(size_t value) {
@@ -84,7 +89,9 @@ static bool parse_args(int argc, char **argv, Config *cfg,
         .block_size = 16,
         .bus_width = 4,
         .ways = 1,
-        .miss_penalty = 33.47,
+        .miss_penalty = 33.19,
+        .beat_penalty = 9.3267,
+        .burst = true,
     };
 
     for (int i = 1; i < argc; i++) {
@@ -110,8 +117,19 @@ static bool parse_args(int argc, char **argv, Config *cfg,
             if (!parse_size(value, &cfg->bus_width)) return false;
         } else if (strcmp(arg, "--ways") == 0) {
             if (!parse_size(value, &cfg->ways)) return false;
+        } else if (strcmp(arg, "--mode") == 0) {
+            if (strcmp(value, "burst") == 0) {
+                cfg->burst = true;
+            } else if (strcmp(value, "independent") == 0) {
+                cfg->burst = false;
+            } else {
+                fprintf(stderr, "未知传输模式: %s\n", value);
+                return false;
+            }
         } else if (strcmp(arg, "--miss-penalty") == 0) {
             if (!parse_double(value, &cfg->miss_penalty)) return false;
+        } else if (strcmp(arg, "--beat-penalty") == 0) {
+            if (!parse_double(value, &cfg->beat_penalty)) return false;
         } else {
             fprintf(stderr, "未知选项: %s\n", arg);
             return false;
@@ -250,10 +268,13 @@ int main(int argc, char **argv) {
     double hit_rate = result.cacheable == 0
                     ? 0.0
                     : 100.0 * result.hits / result.cacheable;
+    double beats_per_miss = (double)cfg.block_size / cfg.bus_width;
     double transactions_per_miss =
-        (double)cfg.block_size / cfg.bus_width;
+        cfg.burst ? 1.0 : beats_per_miss;
     double effective_miss_penalty =
-        cfg.miss_penalty * transactions_per_miss;
+        cfg.burst
+        ? cfg.miss_penalty + (beats_per_miss - 1.0) * cfg.beat_penalty
+        : cfg.miss_penalty * transactions_per_miss;
     double tmt = result.misses * effective_miss_penalty;
     double amat = 1.0 +
                   (result.cacheable == 0 ? 0.0 :
@@ -263,6 +284,8 @@ int main(int argc, char **argv) {
     printf("Cache 配置: 块数=%zu 块大小=%zu 关联度=%zu 组数=%zu\n",
            cfg.blocks, cfg.block_size, cfg.ways, cfg.blocks / cfg.ways);
     printf("总线数据位宽: %zu 字节\n", cfg.bus_width);
+    printf("传输模式: %s\n", cfg.burst ? "AXI 突发" : "独立事务");
+    printf("每次缺失数据拍数: %.0f\n", beats_per_miss);
     printf("每次缺失总线事务数: %.0f\n", transactions_per_miss);
     printf("访问总次数: %" PRIu64 "\n", result.accesses);
     printf("可缓存访问次数: %" PRIu64 "\n", result.cacheable);
@@ -270,7 +293,9 @@ int main(int argc, char **argv) {
     printf("命中次数: %" PRIu64 "\n", result.hits);
     printf("未命中次数: %" PRIu64 "\n", result.misses);
     printf("命中率: %.4f%%\n", hit_rate);
-    printf("单次事务缺失代价: %.2f 周期\n", cfg.miss_penalty);
+    printf("首拍缺失代价: %.2f 周期\n", cfg.miss_penalty);
+    if (cfg.burst)
+        printf("后续每拍代价: %.4f 周期\n", cfg.beat_penalty);
     printf("平均缺失代价: %.2f 周期\n", effective_miss_penalty);
     printf("总缺失时间（TMT）: %.2f 周期\n", tmt);
     printf("平均访存时间（AMAT）: %.2f 周期\n", amat);
