@@ -34,14 +34,14 @@ typedef struct {
 static void usage(const char *program) {
     printf("用法: %s [选项]\n", program);
     printf("  --trace 文件          PC 序列文件\n");
-    printf("  --blocks N            Cache Line 总数（默认: 16）\n");
+    printf("  --blocks N            Cache Line 总数（默认: 4）\n");
     printf("  --block-size N        块大小，单位为字节（默认: 16）\n");
     printf("  --bus-width N         总线数据宽度，单位为字节（默认: 4）\n");
     printf("  --ways N              关联度（默认: 1）\n");
     printf("  --mode MODE           传输模式: burst 或 independent（默认: burst）\n");
     printf("  --miss-penalty N      burst 模式为首拍代价，\n");
-    printf("                        independent 模式为单次事务代价（默认: 33.19）\n");
-    printf("  --beat-penalty N      burst 每增加一拍的数据代价（默认: 9.3267）\n");
+    printf("                        independent 模式为单次事务代价（默认: 42.0333）\n");
+    printf("  --beat-penalty N      burst 每增加一拍的数据代价（默认: 11.6584）\n");
 }
 
 static bool is_power_of_two(size_t value) {
@@ -85,12 +85,12 @@ static bool parse_args(int argc, char **argv, Config *cfg,
                        char *default_trace, size_t default_trace_size) {
     *cfg = (Config){
         .trace_path = NULL,
-        .blocks = 16,
+        .blocks = 4,
         .block_size = 16,
         .bus_width = 4,
         .ways = 1,
-        .miss_penalty = 33.19,
-        .beat_penalty = 9.3267,
+        .miss_penalty = 42.03325,
+        .beat_penalty = 11.658375,
         .burst = true,
     };
 

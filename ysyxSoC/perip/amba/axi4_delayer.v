@@ -1,5 +1,5 @@
 module axi4_delayer #(
-  parameter integer CPU_FREQ_MHZ    = 400,
+  parameter integer CPU_FREQ_MHZ    = 500,
   parameter integer DEVICE_FREQ_MHZ = 100,
   parameter integer SCALE_SHIFT     = 8
 ) (

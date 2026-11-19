@@ -2,7 +2,7 @@ mainmenu "NPC Configuration Menu"
 
 choice
     prompt "Simulation target"
-    default TARGET_NPC
+    default TARGET_SOC
     help
       Select which design to simulate.
 
