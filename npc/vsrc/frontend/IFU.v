@@ -1,7 +1,7 @@
 `include "NPC_defines.v"
 
 module ysyx_25110284_IFU #(
-  parameter integer ICACHE_INDEX_BITS = 2,
+  parameter integer ICACHE_INDEX_BITS = 4,
   parameter integer ICACHE_BLOCK_BYTES = 16
 ) (
   input clk, input rst,
