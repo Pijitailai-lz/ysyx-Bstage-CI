@@ -135,11 +135,11 @@ void itrace(Vysyx_25110284* top) {
 
 void mtrace(Vysyx_25110284* top) {
     if (!top->reset) {
-        if (top->mem_ren) {
+        if (top->lsu_r_fire) {
             printf("\033[1;36m[mtrace]\033[0m read  at 0x%08x\n",
                    (uint32_t)top->lsu_axi_araddr);
         }
-        if (top->mem_wen) {
+        if (top->lsu_b_fire) {
             printf("\033[1;35m[mtrace]\033[0m write at 0x%08x, data: 0x%08x, mask: 0x%02x\n",
                    (uint32_t)top->lsu_axi_awaddr, (uint32_t)top->mem_wdata,
                    (uint8_t)top->mem_wmask);
