@@ -92,6 +92,9 @@ void bootloader(void) {
   end = (volatile uint32_t *)&_bss_end;
   while (dst < end) *dst++ = 0;
 
+  // 目标程序代码已经复制到 SDRAM，后续取指必须看到这些 store 的结果。
+  asm volatile("fence.i");
+
   //初始化 UART
     // 1. 打开 DLAB，允许访问除数寄存器
   *(volatile uint8_t *)(UART_BASE + UART_LCR) = 0x80;
