@@ -7,6 +7,7 @@ module ysyx_25110284_IFU #(
   input clk, input rst,
   input [31:0] next_pc,
   input lsu_stall,
+  input icache_flush,
   output [31:0] inst, output [31:0] pc, output reg inst_valid,
 `ifndef YOSYS
   output fetch_event, output icache_hit, output icache_miss,
@@ -38,6 +39,7 @@ module ysyx_25110284_IFU #(
   ) cache (
     .clk(clk),
     .rst(rst),
+    .flush(icache_flush),
     .req_valid(!inst_valid),
     .req_ready(cache_req_ready),
     .req_addr(pc_r),

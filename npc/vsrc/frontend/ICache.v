@@ -5,6 +5,7 @@ module ysyx_25110284_ICache #(
   parameter integer BLOCK_BYTES = 16
 ) (
   input clk, input rst,
+  input        flush,
 
   input        req_valid,
   output       req_ready,
@@ -165,6 +166,12 @@ module ysyx_25110284_ICache #(
       request_cacheable <= 1'b0;
       request_burst <= 1'b0;
       response_inst <= 32'b0;
+      response_valid <= 1'b0;
+      for (i = 0; i < BLOCKS; i = i + 1) begin
+        cache_valid[i] <= 1'b0;
+      end
+    end else if (flush) begin
+      state <= IDLE;
       response_valid <= 1'b0;
       for (i = 0; i < BLOCKS; i = i + 1) begin
         cache_valid[i] <= 1'b0;

@@ -138,6 +138,7 @@ module ysyx_25110284 #(
   wire [31:0] ebreak_code;
 `endif
   inst_decode_bundle_t idu_bundle;
+  wire        icache_flush = inst_valid && idu_bundle.is_fence_i;
 
   assign rs1 = inst[19:15];
   assign rs2 = inst[24:20];
@@ -276,6 +277,7 @@ module ysyx_25110284 #(
     .rst(reset),
     .lsu_stall(lsu_stall),
     .next_pc(next_pc),
+    .icache_flush(icache_flush),
 
     .axi_m2s(ifu_m2s),
     .axi_s2m(ifu_s2m),

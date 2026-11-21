@@ -121,6 +121,7 @@ typedef struct packed {
     logic is_csrrw;
     logic is_ecall;
     logic is_mret;
+    logic is_fence_i;
 
     // System
     logic is_ebreak;

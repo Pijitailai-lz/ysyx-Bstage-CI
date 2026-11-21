@@ -86,8 +86,9 @@ module ysyx_25110284_IDU (
   wire is_ecall = (inst == 32'h00000073);
   wire is_csrrw = (opcode == 7'b1110011) && (funct3 == 3'b001);
   wire is_mret  = (inst == 32'h30200073);
+  wire is_fence_i = (inst == 32'h0000100f);
 
-  wire illegal_inst = ~(is_add || is_addi || is_lui || is_jalr || is_ebreak || is_lbu || is_lw || is_sw || is_sb || is_auipc || is_jal|| is_sub||is_sltiu || is_beq || is_bne || is_sltu || is_xor || is_or || is_srai || is_andi || is_sll || is_and|| is_xori|| is_srli || is_bgeu || is_slli||is_blt||is_bltu||is_bge||is_slt||is_sra||is_srl||is_lh||is_lhu||is_sh||is_ori||is_lb||is_slti||is_csrrs || is_ecall || is_csrrw || is_mret);
+  wire illegal_inst = ~(is_add || is_addi || is_lui || is_jalr || is_ebreak || is_lbu || is_lw || is_sw || is_sb || is_auipc || is_jal|| is_sub||is_sltiu || is_beq || is_bne || is_sltu || is_xor || is_or || is_srai || is_andi || is_sll || is_and|| is_xori|| is_srli || is_bgeu || is_slli||is_blt||is_bltu||is_bge||is_slt||is_sra||is_srl||is_lh||is_lhu||is_sh||is_ori||is_lb||is_slti||is_csrrs || is_ecall || is_csrrw || is_mret || is_fence_i);
 
   assign idu_bundle.imm          = imm;
   assign idu_bundle.is_load      = is_load;
@@ -134,6 +135,7 @@ module ysyx_25110284_IDU (
   assign idu_bundle.is_ecall     = is_ecall;
   assign idu_bundle.is_csrrw     = is_csrrw;
   assign idu_bundle.is_mret      = is_mret;
+  assign idu_bundle.is_fence_i   = is_fence_i;
   assign idu_bundle.illegal_inst = illegal_inst;
 
 endmodule

@@ -55,6 +55,7 @@ static InstClass classify_inst(Vysyx_25110284 *top) {
     if (opcode == 0x67 || opcode == 0x6f) return CLASS_JUMP;
     if (opcode == 0x73 && (funct3 == 1 || funct3 == 2)) return CLASS_CSR;
     if (opcode == 0x73 && funct3 == 0) return CLASS_SYSTEM;
+    if (opcode == 0x0f && funct3 == 1) return CLASS_SYSTEM;
     return CLASS_ILLEGAL;
 }
 
