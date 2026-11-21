@@ -130,4 +130,44 @@ typedef struct packed {
     logic illegal_inst;
 } inst_decode_bundle_t;
 
+// IF -> ID: 取指级送给译码级的一条指令。
+typedef struct packed {
+    logic [31:0] pc;
+    logic [31:0] inst;
+} if_to_id_bundle_t;
+
+// ID -> EX: 译码结果和从寄存器堆读出的操作数。
+typedef struct packed {
+    logic [31:0] pc;
+    logic [31:0] inst;
+    inst_decode_bundle_t idu_bundle;
+    logic  [4:0] rd;
+    logic  [4:0] rs1;
+    logic  [4:0] rs2;
+    logic [31:0] rs1_data;
+    logic [31:0] rs2_data;
+} id_to_ex_bundle_t;
+
+// EX -> MEM: 运算结果、store 数据和后续写回需要的控制信息。
+typedef struct packed {
+    logic [31:0] pc;
+    logic [31:0] inst;
+    inst_decode_bundle_t idu_bundle;
+    logic  [4:0] rd;
+    logic [31:0] alu_result;
+    logic [31:0] store_data;
+    logic [31:0] CSR_alu_result;
+} ex_to_mem_bundle_t;
+
+// MEM -> WB: 原始的 ALU 结果和 load 返回的数据都保留，供 WB 选择。
+typedef struct packed {
+    logic [31:0] pc;
+    logic [31:0] inst;
+    inst_decode_bundle_t idu_bundle;
+    logic  [4:0] rd;
+    logic [31:0] alu_result;
+    logic [31:0] load_data;
+    logic [31:0] CSR_alu_result;
+} mem_to_wb_bundle_t;
+
 `endif
