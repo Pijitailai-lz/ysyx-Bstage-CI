@@ -15,11 +15,7 @@ module ysyx_25110284_RegisterFile #(
 `endif
 );
 
-`ifndef YOSYS
-  (* public *) reg [DATA_WIDTH-1:0] rf [0 : 15];
-`else
   reg [DATA_WIDTH-1:0] rf [0 : 15];
-`endif
 
   always @(posedge clk) begin
     if (wen && waddr != 0) begin
