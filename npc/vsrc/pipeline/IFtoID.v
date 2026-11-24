@@ -1,6 +1,5 @@
 `include "NPC_defines.v"
 
-// IF/ID 流水寄存器。up 是上游 IF，down 是下游 ID。
 module ysyx_25110284_IFtoID (
   input clk,
   input rst,
@@ -15,12 +14,7 @@ module ysyx_25110284_IFtoID (
   output if_to_id_bundle_t     down_bits
 );
 
-
-  wire up_fire   = up_valid && up_ready;
-  wire down_fire = down_valid && down_ready;
-
-
-  assign up_ready = !down_valid || down_fire;
+  assign up_ready  = !down_valid || (down_valid && down_ready);
 
   always @(posedge clk or posedge rst) begin
     if (rst) begin
@@ -30,7 +24,7 @@ module ysyx_25110284_IFtoID (
       down_valid <= 1'b0;
     end else if (up_ready) begin
       down_valid <= up_valid;
-      if (up_fire)
+      if (up_valid)
         down_bits <= up_bits;
     end
   end

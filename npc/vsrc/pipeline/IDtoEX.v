@@ -1,6 +1,5 @@
 `include "NPC_defines.v"
 
-// ID/EX 流水寄存器。up 是上游 ID，down 是下游 EX。
 module ysyx_25110284_IDtoEX (
   input clk,
   input rst,
@@ -15,12 +14,7 @@ module ysyx_25110284_IDtoEX (
   output id_to_ex_bundle_t     down_bits
 );
 
-
-  wire up_fire   = up_valid && up_ready;
-  wire down_fire = down_valid && down_ready;
-
-
-  assign up_ready = !down_valid || down_fire;
+  assign up_ready  = !down_valid || (down_valid && down_ready);
 
   always @(posedge clk or posedge rst) begin
     if (rst) begin
@@ -30,7 +24,7 @@ module ysyx_25110284_IDtoEX (
       down_valid <= 1'b0;
     end else if (up_ready) begin
       down_valid <= up_valid;
-      if (up_fire)
+      if (up_valid)
         down_bits <= up_bits;
     end
   end

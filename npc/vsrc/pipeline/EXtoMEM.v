@@ -1,6 +1,5 @@
 `include "NPC_defines.v"
 
-// EX/MEM 流水寄存器。up 是上游 EX，down 是下游 MEM。
 module ysyx_25110284_EXtoMEM (
   input clk,
   input rst,
@@ -15,12 +14,7 @@ module ysyx_25110284_EXtoMEM (
   output ex_to_mem_bundle_t    down_bits
 );
 
-
-  wire up_fire   = up_valid && up_ready;
-  wire down_fire = down_valid && down_ready;
-
-
-  assign up_ready = !down_valid || down_fire;
+  assign up_ready  = !down_valid || (down_valid && down_ready);
 
   always @(posedge clk or posedge rst) begin
     if (rst) begin
@@ -30,7 +24,7 @@ module ysyx_25110284_EXtoMEM (
       down_valid <= 1'b0;
     end else if (up_ready) begin
       down_valid <= up_valid;
-      if (up_fire)
+      if (up_valid)
         down_bits <= up_bits;
     end
   end
