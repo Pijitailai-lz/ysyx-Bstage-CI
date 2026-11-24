@@ -2,20 +2,19 @@
 
 module ysyx_25110284_LSU (
   input clk, input rst,
-  input inst_decode_bundle_t idu_bundle,
-  input inst_valid,
-  input [31:0] alu_result,
-  input [31:0] rs2_data,
+  input mem_valid,
+  output mem_ready,
+  input ex_to_mem_bundle_t mem_bits,
+  input wb_ready,
+  output wb_valid,
+  output mem_to_wb_bundle_t wb_bits,
 `ifndef YOSYS
   input [31:0] pc,                  // 出错时报给仿真环境用
   output [31:0] mem_wdata,
   output mem_ren, output mem_wen, output [3:0] mem_wmask,
 `endif
   output axi_m2s_bundle_t axi_m2s,
-  input  axi_s2m_bundle_t axi_s2m,
-
-  output reg [31:0] load_data,
-  output lsu_stall
+  input  axi_s2m_bundle_t axi_s2m
 );
 
 `ifndef YOSYS
@@ -25,7 +24,14 @@ module ysyx_25110284_LSU (
 
   // addr 是软件请求的实际字节地址。
   reg [3:0] wmask; reg [31:0] wdata;
+  reg [31:0] load_data;
   wire [31:0] addr;
+  wire inst_valid = mem_valid;
+  wire inst_decode_bundle_t idu_bundle = mem_bits.idu_bundle;
+  wire [31:0] alu_result = mem_bits.alu_result;
+  wire [31:0] rs2_data = mem_bits.store_data;
+  wire mem_wb_up_ready;
+  mem_to_wb_bundle_t mem_wb_payload;
 
   assign addr = alu_result;
 `ifndef YOSYS
@@ -203,9 +209,43 @@ module ysyx_25110284_LSU (
     end
   end
 
-  // 访存未完成时阻塞流水线；R/B 握手成立的当前周期提前释放，
-  // 让 IFU 在这个时钟沿更新 PC，LSU 随后回到 IDLE。
-  assign lsu_stall = ((lsu_state == LSU_IDLE) & (idu_bundle.is_load | idu_bundle.is_store) & inst_valid)
-                    | ((lsu_state == LSU_WAIT_R) & !lsu_r_fire)
-                    | ((lsu_state == LSU_WAIT_B) & !lsu_b_fire);
+  // MEM 级只能在本条指令完成时被下一条指令替换。
+  wire lsu_busy;
+  assign lsu_busy =
+      ((lsu_state == LSU_IDLE) &
+       (idu_bundle.is_load | idu_bundle.is_store) & inst_valid) |
+      ((lsu_state == LSU_WAIT_R) & !lsu_r_fire) |
+      ((lsu_state == LSU_WAIT_B) & !lsu_b_fire);
+
+  wire mem_done = !lsu_busy;
+
+  always @(*) begin
+    mem_wb_payload = {
+      mem_bits.pc,
+      mem_bits.inst,
+      mem_bits.idu_bundle,
+      mem_bits.rd,
+      mem_bits.alu_result,
+      load_data,
+      mem_bits.CSR_alu_result,
+      mem_bits.next_pc
+`ifndef YOSYS
+      , mem_bits.fetch_cycle
+`endif
+    };
+  end
+
+  ysyx_25110284_MEMtoWB mem_wb_reg (
+    .clk(clk),
+    .rst(rst),
+    .flush(1'b0),
+    .up_valid(mem_valid && mem_done),
+    .up_ready(mem_wb_up_ready),
+    .up_bits(mem_wb_payload),
+    .down_valid(wb_valid),
+    .down_ready(wb_ready),
+    .down_bits(wb_bits)
+  );
+
+  assign mem_ready = mem_done && mem_wb_up_ready;
 endmodule

@@ -134,6 +134,9 @@ typedef struct packed {
 typedef struct packed {
     logic [31:0] pc;
     logic [31:0] inst;
+`ifndef YOSYS
+    logic [63:0] fetch_cycle;
+`endif
 } if_to_id_bundle_t;
 
 // ID -> EX: 译码结果和从寄存器堆读出的操作数。
@@ -146,6 +149,9 @@ typedef struct packed {
     logic  [4:0] rs2;
     logic [31:0] rs1_data;
     logic [31:0] rs2_data;
+`ifndef YOSYS
+    logic [63:0] fetch_cycle;
+`endif
 } id_to_ex_bundle_t;
 
 // EX -> MEM: 运算结果、store 数据和后续写回需要的控制信息。
@@ -157,6 +163,10 @@ typedef struct packed {
     logic [31:0] alu_result;
     logic [31:0] store_data;
     logic [31:0] CSR_alu_result;
+    logic [31:0] next_pc;
+`ifndef YOSYS
+    logic [63:0] fetch_cycle;
+`endif
 } ex_to_mem_bundle_t;
 
 // MEM -> WB: 原始的 ALU 结果和 load 返回的数据都保留，供 WB 选择。
@@ -168,6 +178,47 @@ typedef struct packed {
     logic [31:0] alu_result;
     logic [31:0] load_data;
     logic [31:0] CSR_alu_result;
+    logic [31:0] next_pc;
+`ifndef YOSYS
+    logic [63:0] fetch_cycle;
+`endif
 } mem_to_wb_bundle_t;
+
+function automatic logic ysyx_inst_writes_rd(input inst_decode_bundle_t d);
+    ysyx_inst_writes_rd =
+        d.is_add || d.is_addi || d.is_lui || d.is_load ||
+        d.is_jalr || d.is_auipc || d.is_jal || d.is_sub ||
+        d.is_sltiu || d.is_sltu || d.is_xor || d.is_or ||
+        d.is_srai || d.is_andi || d.is_sll || d.is_and ||
+        d.is_xori || d.is_srli || d.is_slli || d.is_slt ||
+        d.is_sra || d.is_srl || d.is_ori || d.is_slti ||
+        d.is_csrrs || d.is_csrrw;
+endfunction
+
+function automatic logic ysyx_inst_uses_rs1(input inst_decode_bundle_t d);
+    ysyx_inst_uses_rs1 =
+        d.is_load || d.is_store || d.is_jalr ||
+        d.is_add || d.is_sub || d.is_sll || d.is_slt ||
+        d.is_sltu || d.is_xor || d.is_srl || d.is_sra ||
+        d.is_or || d.is_and || d.is_addi || d.is_slli ||
+        d.is_slti || d.is_sltiu || d.is_xori || d.is_srli ||
+        d.is_srai || d.is_ori || d.is_andi ||
+        d.is_beq || d.is_bne || d.is_blt || d.is_bge ||
+        d.is_bltu || d.is_bgeu || d.is_csrrs || d.is_csrrw;
+endfunction
+
+function automatic logic ysyx_inst_uses_rs2(input inst_decode_bundle_t d);
+    ysyx_inst_uses_rs2 =
+        d.is_store ||
+        d.is_add || d.is_sub || d.is_sll || d.is_slt ||
+        d.is_sltu || d.is_xor || d.is_srl || d.is_sra ||
+        d.is_or || d.is_and ||
+        d.is_beq || d.is_bne || d.is_blt || d.is_bge ||
+        d.is_bltu || d.is_bgeu;
+endfunction
+
+function automatic logic ysyx_inst_is_csr(input inst_decode_bundle_t d);
+    ysyx_inst_is_csr = d.is_csrrs || d.is_csrrw;
+endfunction
 
 `endif

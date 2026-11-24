@@ -8,7 +8,7 @@ module ysyx_25110284 #(
   input  reset,
   input  io_interrupt,
 
-  // AXI4 master: NPC -> ysyxSoC
+  // AXI4 master
   input         io_master_awready,
   output        io_master_awvalid,
   output [31:0] io_master_awaddr,
@@ -39,7 +39,7 @@ module ysyx_25110284 #(
   input         io_master_rlast,
   input   [3:0] io_master_rid,
 
-  // AXI4 slave: currently unused by this CPU; outputs are tied to zero.
+  // AXI4 slave: unused
   output        io_slave_awready,
   input         io_slave_awvalid,
   input  [31:0] io_slave_awaddr,
@@ -72,11 +72,13 @@ module ysyx_25110284 #(
 
 `ifndef YOSYS
 `ifdef NPC_TARGET
-  // Standalone NPC monitor ports; omitted from the SoC CPU interface.
   ,
+  // 提交级观察接口
   output [31:0] pc,
   output [31:0] inst,
   output [31:0] next_pc,
+  output [31:0] fetch_pc,
+  output [63:0] commit_fetch_cycle,
   output        mem_ren,
   output        mem_wen,
   output [31:0] mem_wdata,
@@ -105,8 +107,8 @@ module ysyx_25110284 #(
 
 `ifndef YOSYS
 `ifdef SOC_TARGET
-  // Internal pipeline observation signals when embedded in ysyxSoC.
-  wire [31:0] pc, inst, next_pc;
+  wire [31:0] pc, inst, next_pc, fetch_pc;
+  wire [63:0] commit_fetch_cycle;
   wire        mem_ren, mem_wen;
   wire [31:0] mem_wdata;
   wire  [3:0] mem_wmask;
@@ -121,62 +123,88 @@ module ysyx_25110284 #(
 `endif
 
 `ifdef YOSYS
-  wire [31:0] pc, inst, next_pc;
+  wire [31:0] pc, inst, next_pc, fetch_pc;
   wire        inst_valid;
 `endif
 
-  wire [4:0]  rd , rs1, rs2;
-  wire [31:0] rs1_data, rs2_data;
-  wire [11:0] CSR_addr;
-  wire [31:0] CSR_alu_result ;
-  wire [31:0] CSR_rdata, CSR_wdata, mtvec_data, mepc_data;
-  wire        CSR_en;
-  wire [31:0] alu_result, load_data, write_data;
-  wire        write_en;
-  wire        lsu_stall;
+  // ---------------------------------------------------------------- IF ---
+  wire id_valid;
+  wire id_ready;
+  if_to_id_bundle_t id_bits;
+
+  // ---------------------------------------------------------------- ID ---
+  inst_decode_bundle_t idu_bundle;
+  wire [31:0] id_rs1_data;
+  wire [31:0] id_rs2_data;
+  wire        id_stall;
+
+  wire                ex_valid;
+  wire                ex_ready;
+  id_to_ex_bundle_t   ex_bits;
+
+  // ---------------------------------------------------------------- EX ---
+  wire redirect_valid;
+  wire [31:0] redirect_target;
+  wire icache_flush;
+
+  wire                ex_mem_valid;
+  wire                mem_ready;
+  ex_to_mem_bundle_t  ex_mem_bits;
+
+  // --------------------------------------------------------------- MEM ---
+  wire                wb_valid;
+  mem_to_wb_bundle_t  wb_bits;
+
+  // ---------------------------------------------------------------- WB ---
+  wire [31:0] wb_write_data;
+  wire        wb_write_en;
+  wire [31:0] wb_CSR_wdata;
+  wire        wb_CSR_en;
+
+  // --------------------------------------------------------------- CSR ---
+  wire [31:0] CSR_rdata;
+  wire [31:0] mtvec_data;
+  wire [31:0] mepc_data;
+
+  wire [31:0] alu_result;
+
 `ifndef YOSYS
   wire [31:0] ebreak_code;
+  wire        ifu_fetch_event;
+  wire        ifu_fetch_stalled;
+  wire        lsu_mem_ren, lsu_mem_wen;
+  wire [31:0] lsu_mem_wdata;
+  wire  [3:0] lsu_mem_wmask;
 `endif
-  inst_decode_bundle_t idu_bundle;
-  wire        icache_flush = inst_valid && idu_bundle.is_fence_i;
 
-  assign rs1 = inst[19:15];
-  assign rs2 = inst[24:20];
-  assign rd = inst[11:7];
-  assign CSR_addr = inst[31:20];
-
-  // IFU/LSU 各使用一组主机输出捆和一组从机返回捆。
   axi_m2s_bundle_t ifu_m2s;
   axi_s2m_bundle_t ifu_s2m;
-`ifndef YOSYS
-  wire ifu_fetch_event;
-`endif
-
   axi_m2s_bundle_t lsu_m2s;
   axi_s2m_bundle_t lsu_s2m;
-
   axi_m2s_bundle_t soc_m2s;
   axi_s2m_bundle_t soc_s2m;
 
+  // ========================================================= Output probes =
+  assign inst_valid = wb_valid;
+  assign pc         = wb_bits.pc;
+  assign inst       = wb_bits.inst;
+  assign next_pc    = wb_bits.next_pc;
+  assign alu_result = wb_bits.alu_result;
+
+`ifndef YOSYS
+  assign commit_fetch_cycle = wb_bits.fetch_cycle;
+  assign illegal_inst = wb_bits.idu_bundle.illegal_inst;
+  assign mem_ren      = wb_bits.idu_bundle.is_load;
+  assign mem_wen      = wb_bits.idu_bundle.is_store;
+  assign mem_wdata    = lsu_mem_wdata;
+  assign mem_wmask    = lsu_mem_wmask;
+`endif
+
 `ifndef YOSYS
 `ifdef NPC_TARGET
-  // mtrace uses the real AXI byte addresses instead of the old aligned mem_addr.
-  assign lsu_axi_awaddr  = lsu_m2s.awaddr;
-  assign lsu_axi_araddr  = lsu_m2s.araddr;
+  assign lsu_axi_awaddr = lsu_m2s.awaddr;
+  assign lsu_axi_araddr = lsu_m2s.araddr;
 
-  // Simulation-only statistics events exported to the C++ testbench.
-  assign ifu_r_fire = ifu_fetch_event;
-  assign ifu_ar_fire = ifu_m2s.arvalid & ifu_s2m.arready;
-  assign ifu_ar_wait = ifu_m2s.arvalid & ~ifu_s2m.arready;
-  assign ifu_r_wait = ifu_m2s.rready & ~ifu_s2m.rvalid;
-  assign lsu_r_fire = lsu_m2s.rready & lsu_s2m.rvalid;
-  assign lsu_b_fire = lsu_m2s.bready & lsu_s2m.bvalid;
-`endif
-`endif
-
-`ifndef YOSYS
-`ifdef SOC_TARGET
-  // Simulation-only events consumed by the SoC performance counters.
   assign ifu_r_fire  = ifu_fetch_event;
   assign ifu_ar_fire = ifu_m2s.arvalid & ifu_s2m.arready;
   assign ifu_ar_wait = ifu_m2s.arvalid & ~ifu_s2m.arready;
@@ -186,7 +214,18 @@ module ysyx_25110284 #(
 `endif
 `endif
 
-  // Flatten the SoC-facing AXI bundle at the CPU top-level.
+`ifndef YOSYS
+`ifdef SOC_TARGET
+  assign ifu_r_fire  = ifu_fetch_event;
+  assign ifu_ar_fire = ifu_m2s.arvalid & ifu_s2m.arready;
+  assign ifu_ar_wait = ifu_m2s.arvalid & ~ifu_s2m.arready;
+  assign ifu_r_wait  = ifu_m2s.rready & ~ifu_s2m.rvalid;
+  assign lsu_r_fire  = lsu_m2s.rready & lsu_s2m.rvalid;
+  assign lsu_b_fire  = lsu_m2s.bready & lsu_s2m.bvalid;
+`endif
+`endif
+
+  // ============================================================ AXI4 bus ==
   assign io_master_awvalid = soc_m2s.awvalid;
   assign io_master_awaddr  = soc_m2s.awaddr;
   assign io_master_awid    = soc_m2s.awid;
@@ -221,7 +260,6 @@ module ysyx_25110284 #(
     soc_s2m.rid     = io_master_rid;
   end
 
-  // The CPU does not expose a slave service in this stage.
   assign io_slave_awready = 1'b0;
   assign io_slave_wready  = 1'b0;
   assign io_slave_bvalid  = 1'b0;
@@ -235,60 +273,36 @@ module ysyx_25110284 #(
   assign io_slave_rid     = 4'b0;
 
   ysyx_25110284_AXI_Interconnect axi_ic (
-      .clk(clock),
-      .rst(reset),
-
-      .ifu_m2s(ifu_m2s),
-      .ifu_s2m(ifu_s2m),
-      .lsu_m2s(lsu_m2s),
-      .lsu_s2m(lsu_s2m),
-      .soc_m2s(soc_m2s),
-      .soc_s2m(soc_s2m)
+    .clk(clock),
+    .rst(reset),
+    .ifu_m2s(ifu_m2s),
+    .ifu_s2m(ifu_s2m),
+    .lsu_m2s(lsu_m2s),
+    .lsu_s2m(lsu_s2m),
+    .soc_m2s(soc_m2s),
+    .soc_s2m(soc_s2m)
   );
 
-  ysyx_25110284_RegisterFile #(.ADDR_WIDTH(4), .DATA_WIDTH(32)) regfile_inst (
-      .clk(clock),
-      .wen(write_en & inst_valid & ~lsu_stall),
-      .waddr(rd[3:0]),
-      .wdata(write_data),
-      .raddr1(rs1[3:0]),
-      .raddr2(rs2[3:0]),
-      .rdata1(rs1_data),
-      .rdata2(rs2_data)
-`ifndef YOSYS
-      , .rdata10(ebreak_code)
-`endif
-  );
-
-  ysyx_25110284_CSR csr_inst (
-    .clk(clock), .rst(reset), .pc(pc),
-    .valid(inst_valid),
-    .idu_bundle(idu_bundle),
-    .mtvec_data(mtvec_data), .mepc_data(mepc_data),
-    .en(CSR_en & inst_valid),
-    .addr(CSR_addr), .wdata(CSR_wdata), .rdata(CSR_rdata)
-  );
-
+  // ================================================================ IF ===
   ysyx_25110284_IFU #(
     .ICACHE_INDEX_BITS(ICACHE_INDEX_BITS),
     .ICACHE_BLOCK_BYTES(ICACHE_BLOCK_BYTES)
   ) ifu_inst (
     .clk(clock),
     .rst(reset),
-    .lsu_stall(lsu_stall),
-    .next_pc(next_pc),
+    .redirect_valid(redirect_valid),
+    .redirect_target(redirect_target),
     .icache_flush(icache_flush),
-
+    .id_ready(id_ready),
+    .id_valid(id_valid),
+    .id_bits(id_bits),
+    .fetch_pc(fetch_pc),
     .axi_m2s(ifu_m2s),
-    .axi_s2m(ifu_s2m),
-
-    // 取指结果
-    .inst(inst),
-    .pc(pc),
-    .inst_valid(inst_valid)
+    .axi_s2m(ifu_s2m)
 `ifndef YOSYS
-    , 
+    ,
     .fetch_event(ifu_fetch_event),
+    .fetch_stalled(ifu_fetch_stalled),
     .icache_hit(ifu_icache_hit),
     .icache_miss(ifu_icache_miss),
     .icache_bypass(ifu_icache_bypass),
@@ -300,56 +314,147 @@ module ysyx_25110284 #(
 `endif
   );
 
-  ysyx_25110284_IDU idu_inst (.inst(inst), .idu_bundle(idu_bundle));
-
-  ysyx_25110284_EXU exu_inst (
-    .pc(pc), .idu_bundle(idu_bundle),
-    .rs1_data(rs1_data), .rs2_data(rs2_data), .CSR_rdata(CSR_rdata),
-    .CSR_alu_result(CSR_alu_result), .alu_result(alu_result)
+  // ================================================================ ID ===
+  ysyx_25110284_RegisterFile #(
+    .ADDR_WIDTH(4),
+    .DATA_WIDTH(32)
+  ) regfile_inst (
+    .clk(clock),
+    .wen(wb_valid && wb_write_en),
+    .waddr(wb_bits.rd[3:0]),
+    .wdata(wb_write_data),
+    .raddr1(id_bits.inst[18:15]),
+    .raddr2(id_bits.inst[23:20]),
+    .rdata1(id_rs1_data),
+    .rdata2(id_rs2_data)
+`ifndef YOSYS
+    , .rdata10(ebreak_code)
+`endif
   );
 
+  // 当前不做数据前递，依赖在途写寄存器时冻结 ID。
+  wire [3:0] id_rs1_idx = id_bits.inst[18:15];
+  wire [3:0] id_rs2_idx = id_bits.inst[23:20];
+  wire id_uses_rs1 = ysyx_inst_uses_rs1(idu_bundle);
+  wire id_uses_rs2 = ysyx_inst_uses_rs2(idu_bundle);
+
+  wire ex_writes_rd =
+      ex_valid && ysyx_inst_writes_rd(ex_bits.idu_bundle) &&
+      (ex_bits.rd[3:0] != 4'd0);
+  wire mem_writes_rd =
+      ex_mem_valid && ysyx_inst_writes_rd(ex_mem_bits.idu_bundle) &&
+      (ex_mem_bits.rd[3:0] != 4'd0);
+  wire wb_writes_rd =
+      wb_valid && ysyx_inst_writes_rd(wb_bits.idu_bundle) &&
+      (wb_bits.rd[3:0] != 4'd0);
+
+  wire data_hazard =
+      id_valid &&
+      ((id_uses_rs1 && (id_rs1_idx != 4'd0) &&
+        ((ex_writes_rd  && (ex_bits.rd[3:0]     == id_rs1_idx)) ||
+         (mem_writes_rd && (ex_mem_bits.rd[3:0] == id_rs1_idx)) ||
+         (wb_writes_rd  && (wb_bits.rd[3:0]     == id_rs1_idx)))) ||
+       (id_uses_rs2 && (id_rs2_idx != 4'd0) &&
+        ((ex_writes_rd  && (ex_bits.rd[3:0]     == id_rs2_idx)) ||
+         (mem_writes_rd && (ex_mem_bits.rd[3:0] == id_rs2_idx)) ||
+         (wb_writes_rd  && (wb_bits.rd[3:0]     == id_rs2_idx)))));
+
+  wire csr_hazard =
+      id_valid && ysyx_inst_is_csr(idu_bundle) &&
+      ((ex_valid     && ysyx_inst_is_csr(ex_bits.idu_bundle)) ||
+       (ex_mem_valid && ysyx_inst_is_csr(ex_mem_bits.idu_bundle)) ||
+       (wb_valid     && ysyx_inst_is_csr(wb_bits.idu_bundle)));
+
+  assign id_stall = data_hazard || csr_hazard;
+
+  ysyx_25110284_IDU idu_inst (
+    .clk(clock),
+    .rst(reset),
+    .id_valid(id_valid),
+    .id_ready(id_ready),
+    .id_bits(id_bits),
+    .rs1_data(id_rs1_data),
+    .rs2_data(id_rs2_data),
+    .id_stall(id_stall),
+    .flush(redirect_valid),
+    .ex_ready(ex_ready),
+    .ex_valid(ex_valid),
+    .ex_bits(ex_bits),
+    .idu_bundle(idu_bundle)
+  );
+
+  // ================================================================ EX ===
+  ysyx_25110284_EXU exu_inst (
+    .clk(clock),
+    .rst(reset),
+    .ex_valid(ex_valid),
+    .ex_ready(ex_ready),
+    .ex_bits(ex_bits),
+    .mem_ready(mem_ready),
+    .mem_valid(ex_mem_valid),
+    .mem_bits(ex_mem_bits),
+    .CSR_rdata(CSR_rdata),
+    .mtvec_data(mtvec_data),
+    .mepc_data(mepc_data),
+    .redirect_valid(redirect_valid),
+    .redirect_target(redirect_target),
+    .icache_flush(icache_flush)
+  );
+
+  // =============================================================== MEM ===
   ysyx_25110284_LSU lsu_inst (
     .clk(clock),
-    .rst(reset)
+    .rst(reset),
+    .mem_valid(ex_mem_valid),
+    .mem_ready(mem_ready),
+    .mem_bits(ex_mem_bits),
+    .wb_ready(1'b1),
+    .wb_valid(wb_valid),
+    .wb_bits(wb_bits)
 `ifndef YOSYS
-    , 
-    .pc(pc)
+    ,
+    .pc(ex_mem_bits.pc),
+    .mem_ren(lsu_mem_ren),
+    .mem_wen(lsu_mem_wen),
+    .mem_wdata(lsu_mem_wdata),
+    .mem_wmask(lsu_mem_wmask)
 `endif
-    , .idu_bundle(idu_bundle),
-    .inst_valid(inst_valid),
-    .alu_result(alu_result),
-    .rs2_data(rs2_data),
-
+    ,
     .axi_m2s(lsu_m2s),
-    .axi_s2m(lsu_s2m),
-
-    .load_data(load_data)
-`ifndef YOSYS
-    , 
-    .mem_ren(mem_ren),
-    .mem_wen(mem_wen),
-    .mem_wdata(mem_wdata),
-    .mem_wmask(mem_wmask)
-`endif
-    , 
-    .lsu_stall(lsu_stall)
+    .axi_s2m(lsu_s2m)
   );
 
+  // ================================================================ WB ===
   ysyx_25110284_WBU wbu_inst (
-    .clk(clock), .rst(reset), .rd(rd),
-    .idu_bundle(idu_bundle), .alu_result(alu_result),
-    .load_data(load_data), .current_pc(pc),
+    .clk(clock),
+    .rst(reset),
+    .wb_valid(wb_valid),
+    .wb_bits(wb_bits)
 `ifndef YOSYS
-    .ebreak_code(ebreak_code),
+    , .ebreak_code(ebreak_code)
 `endif
-    .CSR_alu_result(CSR_alu_result),
-    .CSR_en(CSR_en), .CSR_wdata(CSR_wdata),
-    .mtvec_data(mtvec_data), .mepc_data(mepc_data),
-    .next_pc(next_pc), .write_data(write_data), .write_en(write_en)
+    ,
+    .write_data(wb_write_data),
+    .CSR_wdata(wb_CSR_wdata),
+    .write_en(wb_write_en),
+    .CSR_en(wb_CSR_en)
   );
 
-`ifndef YOSYS
-  assign illegal_inst = idu_bundle.illegal_inst;
-`endif
+  // =============================================================== CSR ===
+  ysyx_25110284_CSR csr_inst (
+    .clk(clock),
+    .rst(reset),
+    .ex_valid(ex_valid),
+    .ex_addr(ex_bits.inst[31:20]),
+    .rdata(CSR_rdata),
+    .wb_valid(wb_valid),
+    .wb_pc(wb_bits.pc),
+    .wb_addr(wb_bits.inst[31:20]),
+    .wb_en(wb_CSR_en),
+    .wb_wdata(wb_CSR_wdata),
+    .wb_bundle(wb_bits.idu_bundle),
+    .mtvec_data(mtvec_data),
+    .mepc_data(mepc_data)
+  );
 
 endmodule

@@ -24,10 +24,6 @@ enum InstClass {
 
 StatisticsData statistics_data = {};
 
-static bool instruction_tracking = false;
-static InstClass current_class = CLASS_ILLEGAL;
-static uint64_t current_instruction_cycles = 0;
-
 static bool lsu_tracking = false;
 static bool lsu_tracking_store = false;
 static uint64_t lsu_start_cycle = 0;
@@ -85,8 +81,7 @@ void statistics_sample(Vysyx_25110284 *top) {
         statistics_data.ifu_fetch++;
     } else {
         statistics_data.ifu_no_fetch++;
-        if (top->inst_valid &&
-            top->rootp->ysyx_25110284__DOT__lsu_stall) {
+        if (top->rootp->ysyx_25110284__DOT__ifu_fetch_stalled) {
             statistics_data.ifu_lsu_block_cycles++;
         } else if (top->ifu_ar_wait) {
             statistics_data.ifu_ar_wait_cycles++;
@@ -110,33 +105,26 @@ void statistics_sample(Vysyx_25110284 *top) {
     if (top->lsu_r_fire) statistics_data.lsu_load_data++;
     if (top->lsu_b_fire) statistics_data.lsu_store_done++;
 
-    bool committing = top->inst_valid &&
-                      !top->rootp->ysyx_25110284__DOT__lsu_stall;
-
     if (top->inst_valid) {
-        if (!instruction_tracking) {
-            instruction_tracking = true;
-            current_class = classify_inst(top);
-            current_instruction_cycles = 0;
-        }
-        current_instruction_cycles++;
+        InstClass current_class = classify_inst(top);
+        uint64_t fetch_cycle = top->commit_fetch_cycle;
+        uint64_t instruction_cycles =
+            current_cycle >= fetch_cycle
+                ? current_cycle - fetch_cycle + 1
+                : 1;
 
-        if (committing) {
-            statistics_data.committed++;
-            increment_class_count(current_class);
-            statistics_data.category_cycles[current_class] +=
-                current_instruction_cycles;
-            instruction_tracking = false;
-        }
-    } else {
-        instruction_tracking = false;
+        statistics_data.committed++;
+        increment_class_count(current_class);
+        statistics_data.category_cycles[current_class] += instruction_cycles;
     }
 
-    if (!lsu_tracking && top->inst_valid &&
-        (top->mem_ren || top->mem_wen) &&
-        top->rootp->ysyx_25110284__DOT__lsu_stall) {
+    if (!lsu_tracking &&
+        (top->rootp->ysyx_25110284__DOT__lsu_mem_ren ||
+         top->rootp->ysyx_25110284__DOT__lsu_mem_wen) &&
+        !top->rootp->ysyx_25110284__DOT__mem_ready) {
         lsu_tracking = true;
-        lsu_tracking_store = top->mem_wen;
+        lsu_tracking_store =
+            top->rootp->ysyx_25110284__DOT__lsu_mem_wen;
         lsu_start_cycle = current_cycle;
     }
 

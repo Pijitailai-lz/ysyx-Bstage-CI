@@ -6,6 +6,7 @@ module ysyx_25110284_ICache #(
 ) (
   input clk, input rst,
   input        flush,
+  input        cancel,
 
   input        req_valid,
   output       req_ready,
@@ -55,6 +56,8 @@ module ysyx_25110284_ICache #(
 
   reg [31:0] response_inst;
   reg response_valid;
+  // 重定向后仍要把已经发出的 AXI 突发收完，但不再向 IFU 返回结果。
+  reg discard_response;
 
 //cache
   reg [31:0] cache_data [0:BLOCKS-1][0:WORDS_PER_BLOCK-1];
@@ -167,19 +170,32 @@ module ysyx_25110284_ICache #(
       request_burst <= 1'b0;
       response_inst <= 32'b0;
       response_valid <= 1'b0;
+      discard_response <= 1'b0;
       for (i = 0; i < BLOCKS; i = i + 1) begin
         cache_valid[i] <= 1'b0;
       end
     end else if (flush) begin
       state <= IDLE;
       response_valid <= 1'b0;
+      discard_response <= 1'b0;
       for (i = 0; i < BLOCKS; i = i + 1) begin
         cache_valid[i] <= 1'b0;
       end
     end else begin
+      if (cancel) begin
+        response_valid <= 1'b0;
+        if (state == HIT_RESP || state == FILL_RESP)
+          state <= IDLE;
+        else if (state == MISS_AR || state == MISS_R) begin
+          discard_response <= 1'b1;
+          cache_valid[request_index] <= 1'b0;
+        end
+      end
+
       case (state)
         IDLE: begin
           if (req_valid && req_ready) begin
+            discard_response <= 1'b0;
             request_addr <= req_addr;
             request_tag <= lookup_tag;
             request_index <= lookup_index;
@@ -214,7 +230,7 @@ module ysyx_25110284_ICache #(
         MISS_R: begin
           if (r_fire) begin
             //是否写入 cache
-            if (request_cacheable) begin
+            if (request_cacheable && !cancel && !discard_response) begin
               cache_data[request_index][filling_word_index] <=
                   axi_s2m.rdata;
             end
@@ -228,12 +244,19 @@ module ysyx_25110284_ICache #(
             //整个事务是否结束
             if (!request_cacheable ||
                 (request_burst ? axi_s2m.rlast : fill_last_word)) begin
-              if (request_cacheable) begin
-                cache_tag[request_index] <= request_tag;
-                cache_valid[request_index] <= 1'b1;
+              if (cancel || discard_response) begin
+                cache_valid[request_index] <= 1'b0;
+                response_valid <= 1'b0;
+                discard_response <= 1'b0;
+                state <= IDLE;
+              end else begin
+                if (request_cacheable) begin
+                  cache_tag[request_index] <= request_tag;
+                  cache_valid[request_index] <= 1'b1;
+                end
+                response_valid <= 1'b1;
+                state <= FILL_RESP;
               end
-              response_valid <= 1'b1;
-              state <= FILL_RESP;
             end else begin
               filling_word_index <= filling_word_index + 1'b1;
               if (!request_burst)

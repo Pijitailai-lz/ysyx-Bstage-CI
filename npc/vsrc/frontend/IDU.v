@@ -1,10 +1,24 @@
 `include "NPC_defines.v"
 
 module ysyx_25110284_IDU (
-  input  [31:0] inst,
+  input clk,
+  input rst,
+  input id_valid,
+  output id_ready,
+  input if_to_id_bundle_t id_bits,
+  input  [31:0] rs1_data,
+  input  [31:0] rs2_data,
+  input id_stall,
+  input flush,
+  input ex_ready,
+  output ex_valid,
+  output id_to_ex_bundle_t ex_bits,
   output inst_decode_bundle_t idu_bundle
 );
 
+  id_to_ex_bundle_t id_ex_payload;
+  wire id_ex_up_ready;
+  wire [31:0] inst = id_bits.inst;
   wire [6:0] opcode;   // 操作码
   wire [2:0] funct3;   // 功能码
 
@@ -137,5 +151,35 @@ module ysyx_25110284_IDU (
   assign idu_bundle.is_mret      = is_mret;
   assign idu_bundle.is_fence_i   = is_fence_i;
   assign idu_bundle.illegal_inst = illegal_inst;
+
+  always @(*) begin
+    id_ex_payload = {
+      id_bits.pc,
+      id_bits.inst,
+      idu_bundle,
+      inst[11:7],
+      inst[19:15],
+      inst[24:20],
+      rs1_data,
+      rs2_data
+`ifndef YOSYS
+      , id_bits.fetch_cycle
+`endif
+    };
+  end
+
+  assign id_ready = id_ex_up_ready && !id_stall && !flush;
+
+  ysyx_25110284_IDtoEX id_ex_reg (
+    .clk(clk),
+    .rst(rst),
+    .flush(1'b0),
+    .up_valid(id_valid && !id_stall && !flush),
+    .up_ready(id_ex_up_ready),
+    .up_bits(id_ex_payload),
+    .down_valid(ex_valid),
+    .down_ready(ex_ready),
+    .down_bits(ex_bits)
+  );
 
 endmodule

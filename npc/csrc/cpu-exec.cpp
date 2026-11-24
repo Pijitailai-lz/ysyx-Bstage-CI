@@ -15,12 +15,12 @@ static inline bool difftest_memory_addr(uint32_t addr) {
 uint64_t total_exec_cycles = 0;
 
 void execute_once(Vysyx_25110284* top) {
-    bool committing = top->inst_valid &&
-                    !top->rootp->ysyx_25110284__DOT__lsu_stall;
+    bool committing = top->inst_valid;
     uint32_t commit_pc_current = top->pc;
+    uint32_t commit_next_pc_current = top->next_pc;
 #ifdef CONFIG_PC_TRACE
     if (top->ifu_icache_lookup) {
-        pctrace_record(top->pc);
+        pctrace_record(top->fetch_pc);
     }
 #endif
 #ifdef CONFIG_STATISTICS
@@ -61,7 +61,7 @@ void execute_once(Vysyx_25110284* top) {
     if (committing && ref_difftest_exec != NULL) {
         commit_pc = commit_pc_current;
         if (dev_access) difftest_skip_ref();
-        difftest();
+        difftest(commit_next_pc_current);
         dev_access = false;
     }
     if (npc_state.state != NPC_RUNNING) return;

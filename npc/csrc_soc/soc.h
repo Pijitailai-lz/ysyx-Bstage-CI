@@ -82,7 +82,7 @@ extern void (*ref_difftest_exec)(uint64_t n);
 extern void (*ref_difftest_init)(int port);
 extern uint32_t commit_pc;
 void init_difftest(char *ref_so_file, long img_size);
-void difftest();
+void difftest(uint32_t dut_pc);
 void difftest_skip_ref();
 #endif
 

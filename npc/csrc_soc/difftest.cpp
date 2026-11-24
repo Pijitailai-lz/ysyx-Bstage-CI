@@ -11,7 +11,7 @@ void (*ref_difftest_exec)(uint64_t n) = NULL;
 void (*ref_difftest_init)(int port) = NULL;
 
 void soc_to_nemu_state(CPU_state *s) {
-    s->pc = g_top->rootp->ysyxSoCFull__DOT__asic__DOT__cpu__DOT__cpu__DOT__pc; 
+    s->pc = g_top->rootp->ysyxSoCFull__DOT__asic__DOT__cpu__DOT__cpu__DOT__next_pc;
     for (int i = 0; i < 16; i++) {
         s->gpr[i] = g_top->rootp->ysyxSoCFull__DOT__asic__DOT__cpu__DOT__cpu__DOT__regfile_inst__DOT__rf[i];
     }
@@ -43,12 +43,13 @@ void init_difftest(char *ref_so_file, long img_size) {
 
     CPU_state cpu;
     soc_to_nemu_state(&cpu);
+    cpu.pc = FLASH_BASE;
     ref_difftest_regcpy(&cpu, true);
 
     printf("\033[1;32m[Difftest] Initialized with %s\033[0m\n", ref_so_file);
 }
 
-void difftest() {
+void difftest(uint32_t dut_pc) {
     CPU_state ref_regs;
     CPU_state dut_regs;
 
@@ -56,6 +57,7 @@ void difftest() {
 
     if (is_skip_difftest) {
         soc_to_nemu_state(&dut_regs);
+        dut_regs.pc = dut_pc;
         ref_difftest_regcpy(&dut_regs, true);
         is_skip_difftest = false;
         return;
@@ -64,10 +66,13 @@ void difftest() {
     ref_difftest_regcpy(&ref_regs, false);
 
     soc_to_nemu_state(&dut_regs);
+    dut_regs.pc = dut_pc;
 
     if (dut_regs.pc != ref_regs.pc) {
-        printf("\033[1;31m[Difftest] PC Mismatch!  \033[0m");
-        printf("Expected: 0x%08x, Actual: 0x%08x\n", ref_regs.pc, dut_regs.pc);
+        printf("\033[1;31m[Difftest] PC Mismatch at PC 0x%08x!\033[0m\n",
+               commit_pc);
+        printf("Expected: 0x%08x, Actual: 0x%08x\n",
+               ref_regs.pc, dut_regs.pc);
         SoC_state.state = SoC_ABORT;
         SoC_state.halt_pc = commit_pc;
         return;
