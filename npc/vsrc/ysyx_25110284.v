@@ -71,24 +71,6 @@ module ysyx_25110284 #(
   output  [3:0] io_slave_rid
 );
 
-`ifndef YOSYS
-  wire [31:0] pc, inst, next_pc, fetch_pc;  //观测
-  wire [63:0] commit_fetch_cycle;            //观测
-  wire        mem_ren, mem_wen;              //观测
-  wire [31:0] alu_result;                    //观测
-  wire        inst_valid, illegal_inst;      //观测
-  wire  [3:0] ifu_observe_status;            //观测
-  wire  [1:0] ifu_cache_result;              //观测
-  wire        ifu_miss_wait;                 //观测
-  wire  [1:0] lsu_access_type;               //观测
-  wire  [1:0] lsu_complete;                  //观测
-  wire        lsu_stalled;                   //观测
-`ifdef NPC_TARGET
-  wire [31:0] mem_wdata, lsu_axi_addr;       //观测
-  wire  [3:0] mem_wmask;                     //观测
-`endif
-`endif
-
   // ---------------------------------------------------------------- IF ---
   wire id_valid;
   wire id_ready;
@@ -128,10 +110,6 @@ module ysyx_25110284 #(
   wire [31:0] mtvec_data;
   wire [31:0] mepc_data;
 
-`ifndef YOSYS
-  wire [31:0] ebreak_code; //观测
-`endif
-
   axi_m2s_bundle_t ifu_m2s;
   axi_s2m_bundle_t ifu_s2m;
   axi_m2s_bundle_t lsu_m2s;
@@ -139,8 +117,25 @@ module ysyx_25110284 #(
   axi_m2s_bundle_t soc_m2s;
   axi_s2m_bundle_t soc_s2m;
 
-  // ========================================================= Output probes =
+  // ========================================================= Observation ===
 `ifndef YOSYS
+  wire [31:0] pc, inst, next_pc, fetch_pc;  //观测
+  wire [63:0] commit_fetch_cycle;            //观测
+  wire        mem_ren, mem_wen;              //观测
+  wire [31:0] alu_result;                    //观测
+  wire        inst_valid, illegal_inst;      //观测
+  wire [31:0] ebreak_code;                   //观测
+  wire  [3:0] ifu_observe_status;            //观测
+  wire  [1:0] ifu_cache_result;              //观测
+  wire        ifu_miss_wait;                 //观测
+  wire  [1:0] lsu_access_type;               //观测
+  wire  [1:0] lsu_complete;                  //观测
+  wire        lsu_stalled;                   //观测
+`ifdef NPC_TARGET
+  wire [31:0] mem_wdata, lsu_axi_addr;       //观测
+  wire  [3:0] mem_wmask;                     //观测
+`endif
+
   assign inst_valid = wb_valid;               //观测
   assign pc         = wb_bits.pc;             //观测
   assign inst       = wb_bits.inst;           //观测
@@ -151,9 +146,7 @@ module ysyx_25110284 #(
   assign illegal_inst = wb_bits.idu_bundle.illegal_inst;      //观测
   assign mem_ren      = wb_bits.idu_bundle.is_load;           //观测
   assign mem_wen      = wb_bits.idu_bundle.is_store;          //观测
-`endif
 
-`ifndef YOSYS
 `ifdef NPC_TARGET
   assign lsu_axi_addr =
       (lsu_complete == 2'd2) ? lsu_m2s.awaddr : lsu_m2s.araddr; //观测
