@@ -200,7 +200,7 @@ module ysyx_25110284 #(
   assign io_slave_rlast   = 1'b0;
   assign io_slave_rid     = 4'b0;
 
-  ysyx_25110284_AXI_Interconnect axi_ic (
+  ysyx_25110284_AXI_Interconnect axi_Interconnect (
     .clk(clock),
     .rst(reset),
     .ifu_m2s(ifu_m2s),
