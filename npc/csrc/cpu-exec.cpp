@@ -15,12 +15,12 @@ static inline bool difftest_memory_addr(uint32_t addr) {
 uint64_t total_exec_cycles = 0;
 
 void execute_once(Vysyx_25110284* top) {
-    bool committing = top->inst_valid;
-    uint32_t commit_pc_current = top->pc;
-    uint32_t commit_next_pc_current = top->next_pc;
+    bool committing = NPC_OBS(inst_valid);
+    uint32_t commit_pc_current = NPC_OBS(pc);
+    uint32_t commit_next_pc_current = NPC_OBS(next_pc);
 #ifdef CONFIG_PC_TRACE
-    if (top->ifu_icache_lookup) {
-        pctrace_record(top->fetch_pc);
+    if (NPC_OBS(ifu_observe_status) == IFU_OBS_LOOKUP) {
+        pctrace_record(NPC_OBS(fetch_pc));
     }
 #endif
 #ifdef CONFIG_STATISTICS
@@ -66,8 +66,8 @@ void execute_once(Vysyx_25110284* top) {
     }
     if (npc_state.state != NPC_RUNNING) return;
 
-    uint32_t addr = (uint32_t)top->rootp->ysyx_25110284__DOT__alu_result;
-    if (top->inst_valid && (top->mem_ren || top->mem_wen) &&
+    uint32_t addr = (uint32_t)NPC_OBS(alu_result);
+    if (NPC_OBS(inst_valid) && (NPC_OBS(mem_ren) || NPC_OBS(mem_wen)) &&
         !difftest_memory_addr(addr)) {
         dev_access = true;
     }
@@ -85,7 +85,7 @@ void execute_n_times(Vysyx_25110284* top, uint64_t n) {
         if(n <= 10){
             printf("step %llu: PC [0x%08x -> 0x%08x]\n",
                    (unsigned long long)(total_exec_cycles + 1),
-                   top->pc, top->next_pc);
+                   NPC_OBS(pc), NPC_OBS(next_pc));
             
         }
         execute_once(top);

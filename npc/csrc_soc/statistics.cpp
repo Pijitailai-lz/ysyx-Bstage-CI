@@ -74,38 +74,34 @@ static void increment_class_count(InstClass cls) {
 void statistics_sample(VysyxSoCFull *top) {
     uint64_t current_cycle = g_exec_cycles + 1;
 
-    if (CPU(ifu_icache_hit)) statistics_data.icache_hit++;
-    if (CPU(ifu_icache_miss)) statistics_data.icache_miss++;
-    if (CPU(ifu_icache_bypass)) statistics_data.icache_bypass++;
-    if (CPU(ifu_icache_miss_wait)) statistics_data.icache_miss_wait_cycles++;
-
-    if (CPU(ifu_r_fire)) {
-        statistics_data.ifu_fetch++;
-    } else {
-        statistics_data.ifu_no_fetch++;
-        if (CPU(ifu_fetch_stalled)) {
-            statistics_data.ifu_lsu_block_cycles++;
-        } else if (CPU(ifu_ar_wait)) {
-            statistics_data.ifu_ar_wait_cycles++;
-        } else if (CPU(ifu_r_wait)) {
-            statistics_data.ifu_r_wait_cycles++;
-        } else if (CPU(ifu_ar_fire)) {
-            statistics_data.ifu_ar_fire_cycles++;
-        } else if (CPU(ifu_icache_lookup)) {
-            statistics_data.icache_lookup_cycles++;
-        } else if (CPU(ifu_icache_hit_resp)) {
-            statistics_data.icache_hit_resp_cycles++;
-        } else if (CPU(ifu_icache_fill_resp)) {
-            statistics_data.icache_fill_resp_cycles++;
-        } else if (CPU(ifu_icache_bypass_resp)) {
-            statistics_data.icache_bypass_resp_cycles++;
-        } else {
-            statistics_data.ifu_other_cycles++;
-        }
+    switch (CPU(ifu_cache_result)) {
+    case IFU_CACHE_HIT:    statistics_data.icache_hit++;    break;
+    case IFU_CACHE_MISS:   statistics_data.icache_miss++;   break;
+    case IFU_CACHE_BYPASS: statistics_data.icache_bypass++; break;
+    default: break;
     }
+    if (CPU(ifu_miss_wait)) statistics_data.icache_miss_wait_cycles++;
 
-    if (CPU(lsu_r_fire)) statistics_data.lsu_load_data++;
-    if (CPU(lsu_b_fire)) statistics_data.lsu_store_done++;
+    switch (CPU(ifu_observe_status)) {
+    case IFU_OBS_FETCH:       statistics_data.ifu_fetch++;                break;
+    case IFU_OBS_STALL:       statistics_data.ifu_stall_cycles++;          break;
+    case IFU_OBS_AR_WAIT:     statistics_data.ifu_ar_wait_cycles++;        break;
+    case IFU_OBS_R_WAIT:      statistics_data.ifu_r_wait_cycles++;         break;
+    case IFU_OBS_AR_FIRE:     statistics_data.ifu_ar_fire_cycles++;        break;
+    case IFU_OBS_LOOKUP:      statistics_data.icache_lookup_cycles++;      break;
+    case IFU_OBS_HIT_RESP:    statistics_data.icache_hit_resp_cycles++;    break;
+    case IFU_OBS_FILL_RESP:   statistics_data.icache_fill_resp_cycles++;   break;
+    case IFU_OBS_BYPASS_RESP: statistics_data.icache_bypass_resp_cycles++; break;
+    default:                  statistics_data.ifu_other_cycles++;          break;
+    }
+    if (CPU(ifu_observe_status) != IFU_OBS_FETCH)
+        statistics_data.ifu_no_fetch++;
+
+    switch (CPU(lsu_complete)) {
+    case LSU_OBS_LOAD:  statistics_data.lsu_load_data++;  break;
+    case LSU_OBS_STORE: statistics_data.lsu_store_done++; break;
+    default: break;
+    }
 
     if (CPU(inst_valid)) {
         InstClass current_class = classify_inst(top);
@@ -120,16 +116,13 @@ void statistics_sample(VysyxSoCFull *top) {
         statistics_data.category_cycles[current_class] += instruction_cycles;
     }
 
-    if (!lsu_tracking && !CPU(mem_ready) &&
-        (CPU(lsu_mem_ren) || CPU(lsu_mem_wen))) {
+    if (!lsu_tracking && CPU(lsu_stalled)) {
         lsu_tracking = true;
-        lsu_tracking_store = CPU(lsu_mem_wen);
+        lsu_tracking_store = CPU(lsu_access_type) == LSU_OBS_STORE;
         lsu_start_cycle = current_cycle;
     }
 
-    if (lsu_tracking &&
-        ((lsu_tracking_store && CPU(lsu_b_fire)) ||
-         (!lsu_tracking_store && CPU(lsu_r_fire)))) {
+    if (lsu_tracking && CPU(lsu_complete) != LSU_OBS_NONE) {
         uint64_t latency = current_cycle - lsu_start_cycle + 1;
         if (lsu_tracking_store) {
             statistics_data.lsu_store_latency += latency;
@@ -422,7 +415,7 @@ void statistics(void) {
     print_ifu_reason("等待读地址", statistics_data.ifu_ar_wait_cycles);
     print_ifu_reason("等待读数据", statistics_data.ifu_r_wait_cycles);
     print_ifu_reason("读地址握手", statistics_data.ifu_ar_fire_cycles);
-    print_ifu_reason("访存阻塞", statistics_data.ifu_lsu_block_cycles);
+    print_ifu_reason("前端阻塞", statistics_data.ifu_stall_cycles);
     print_ifu_reason("ICache 查询", statistics_data.icache_lookup_cycles);
     print_ifu_reason("ICache 命中返回", statistics_data.icache_hit_resp_cycles);
     print_ifu_reason("ICache 填块返回", statistics_data.icache_fill_resp_cycles);

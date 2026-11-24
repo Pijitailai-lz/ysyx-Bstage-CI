@@ -33,6 +33,8 @@ using namespace std;
 #define KBD_ADDR  0xa0000060
 #define KEYDOWN_MASK 0x8000
 #define MAP(c, f) c(f)
+#define NPC_OBS(name) \
+  (g_top->rootp->ysyx_25110284__DOT__##name)
 typedef struct {
     uint32_t gpr[16];
     uint32_t pc;

@@ -69,62 +69,24 @@ module ysyx_25110284 #(
   output [31:0] io_slave_rdata,
   output        io_slave_rlast,
   output  [3:0] io_slave_rid
-
-`ifndef YOSYS
-`ifdef NPC_TARGET
-  ,
-  // 提交级观察接口
-  output [31:0] pc,
-  output [31:0] inst,
-  output [31:0] next_pc,
-  output [31:0] fetch_pc,
-  output [63:0] commit_fetch_cycle,
-  output        mem_ren,
-  output        mem_wen,
-  output [31:0] mem_wdata,
-  output  [3:0] mem_wmask,
-  output [31:0] lsu_axi_awaddr,
-  output [31:0] lsu_axi_araddr,
-  output        inst_valid,
-  output        ifu_r_fire,
-  output        ifu_ar_fire,
-  output        ifu_ar_wait,
-  output        ifu_r_wait,
-  output        ifu_icache_hit,
-  output        ifu_icache_miss,
-  output        ifu_icache_bypass,
-  output        ifu_icache_lookup,
-  output        ifu_icache_hit_resp,
-  output        ifu_icache_fill_resp,
-  output        ifu_icache_bypass_resp,
-  output        ifu_icache_miss_wait,
-  output        lsu_r_fire,
-  output        lsu_b_fire,
-  output        illegal_inst
-`endif
-`endif
 );
 
 `ifndef YOSYS
-`ifdef SOC_TARGET
-  wire [31:0] pc, inst, next_pc, fetch_pc;
-  wire [63:0] commit_fetch_cycle;
-  wire        mem_ren, mem_wen;
-  wire [31:0] mem_wdata;
-  wire  [3:0] mem_wmask;
-  wire        inst_valid, illegal_inst;
-  wire        ifu_r_fire, ifu_ar_fire, ifu_ar_wait, ifu_r_wait;
-  wire        ifu_icache_hit, ifu_icache_miss, ifu_icache_bypass;
-  wire        ifu_icache_lookup, ifu_icache_hit_resp;
-  wire        ifu_icache_fill_resp, ifu_icache_bypass_resp;
-  wire        ifu_icache_miss_wait;
-  wire        lsu_r_fire, lsu_b_fire;
+  wire [31:0] pc, inst, next_pc, fetch_pc;  //观测
+  wire [63:0] commit_fetch_cycle;            //观测
+  wire        mem_ren, mem_wen;              //观测
+  wire [31:0] alu_result;                    //观测
+  wire        inst_valid, illegal_inst;      //观测
+  wire  [3:0] ifu_observe_status;            //观测
+  wire  [1:0] ifu_cache_result;              //观测
+  wire        ifu_miss_wait;                 //观测
+  wire  [1:0] lsu_access_type;               //观测
+  wire  [1:0] lsu_complete;                  //观测
+  wire        lsu_stalled;                   //观测
+`ifdef NPC_TARGET
+  wire [31:0] mem_wdata, lsu_axi_addr;       //观测
+  wire  [3:0] mem_wmask;                     //观测
 `endif
-`endif
-
-`ifdef YOSYS
-  wire [31:0] pc, inst, next_pc, fetch_pc;
-  wire        inst_valid;
 `endif
 
   // ---------------------------------------------------------------- IF ---
@@ -166,15 +128,8 @@ module ysyx_25110284 #(
   wire [31:0] mtvec_data;
   wire [31:0] mepc_data;
 
-  wire [31:0] alu_result;
-
 `ifndef YOSYS
-  wire [31:0] ebreak_code;
-  wire        ifu_fetch_event;
-  wire        ifu_fetch_stalled;
-  wire        lsu_mem_ren, lsu_mem_wen;
-  wire [31:0] lsu_mem_wdata;
-  wire  [3:0] lsu_mem_wmask;
+  wire [31:0] ebreak_code; //观测
 `endif
 
   axi_m2s_bundle_t ifu_m2s;
@@ -185,43 +140,23 @@ module ysyx_25110284 #(
   axi_s2m_bundle_t soc_s2m;
 
   // ========================================================= Output probes =
-  assign inst_valid = wb_valid;
-  assign pc         = wb_bits.pc;
-  assign inst       = wb_bits.inst;
-  assign next_pc    = wb_bits.next_pc;
-  assign alu_result = wb_bits.alu_result;
-
 `ifndef YOSYS
-  assign commit_fetch_cycle = wb_bits.fetch_cycle;
-  assign illegal_inst = wb_bits.idu_bundle.illegal_inst;
-  assign mem_ren      = wb_bits.idu_bundle.is_load;
-  assign mem_wen      = wb_bits.idu_bundle.is_store;
-  assign mem_wdata    = lsu_mem_wdata;
-  assign mem_wmask    = lsu_mem_wmask;
+  assign inst_valid = wb_valid;               //观测
+  assign pc         = wb_bits.pc;             //观测
+  assign inst       = wb_bits.inst;           //观测
+  assign next_pc    = wb_bits.next_pc;        //观测
+  assign alu_result = wb_bits.alu_result;     //观测
+
+  assign commit_fetch_cycle = wb_bits.fetch_cycle;            //观测
+  assign illegal_inst = wb_bits.idu_bundle.illegal_inst;      //观测
+  assign mem_ren      = wb_bits.idu_bundle.is_load;           //观测
+  assign mem_wen      = wb_bits.idu_bundle.is_store;          //观测
 `endif
 
 `ifndef YOSYS
 `ifdef NPC_TARGET
-  assign lsu_axi_awaddr = lsu_m2s.awaddr;
-  assign lsu_axi_araddr = lsu_m2s.araddr;
-
-  assign ifu_r_fire  = ifu_fetch_event;
-  assign ifu_ar_fire = ifu_m2s.arvalid & ifu_s2m.arready;
-  assign ifu_ar_wait = ifu_m2s.arvalid & ~ifu_s2m.arready;
-  assign ifu_r_wait  = ifu_m2s.rready & ~ifu_s2m.rvalid;
-  assign lsu_r_fire  = lsu_m2s.rready & lsu_s2m.rvalid;
-  assign lsu_b_fire  = lsu_m2s.bready & lsu_s2m.bvalid;
-`endif
-`endif
-
-`ifndef YOSYS
-`ifdef SOC_TARGET
-  assign ifu_r_fire  = ifu_fetch_event;
-  assign ifu_ar_fire = ifu_m2s.arvalid & ifu_s2m.arready;
-  assign ifu_ar_wait = ifu_m2s.arvalid & ~ifu_s2m.arready;
-  assign ifu_r_wait  = ifu_m2s.rready & ~ifu_s2m.rvalid;
-  assign lsu_r_fire  = lsu_m2s.rready & lsu_s2m.rvalid;
-  assign lsu_b_fire  = lsu_m2s.bready & lsu_s2m.bvalid;
+  assign lsu_axi_addr =
+      (lsu_complete == 2'd2) ? lsu_m2s.awaddr : lsu_m2s.araddr; //观测
 `endif
 `endif
 
@@ -301,16 +236,9 @@ module ysyx_25110284 #(
     .axi_s2m(ifu_s2m)
 `ifndef YOSYS
     ,
-    .fetch_event(ifu_fetch_event),
-    .fetch_stalled(ifu_fetch_stalled),
-    .icache_hit(ifu_icache_hit),
-    .icache_miss(ifu_icache_miss),
-    .icache_bypass(ifu_icache_bypass),
-    .icache_lookup(ifu_icache_lookup),
-    .icache_hit_resp(ifu_icache_hit_resp),
-    .icache_fill_resp(ifu_icache_fill_resp),
-    .icache_bypass_resp(ifu_icache_bypass_resp),
-    .icache_miss_wait(ifu_icache_miss_wait)
+    .observe_status(ifu_observe_status),       //观测
+    .observe_cache_result(ifu_cache_result),   //观测
+    .observe_miss_wait(ifu_miss_wait)          //观测
 `endif
   );
 
@@ -413,11 +341,15 @@ module ysyx_25110284 #(
     .wb_bits(wb_bits)
 `ifndef YOSYS
     ,
-    .pc(ex_mem_bits.pc),
-    .mem_ren(lsu_mem_ren),
-    .mem_wen(lsu_mem_wen),
-    .mem_wdata(lsu_mem_wdata),
-    .mem_wmask(lsu_mem_wmask)
+    .pc(ex_mem_bits.pc),                         //观测
+    .observe_access_type(lsu_access_type),       //观测
+    .observe_complete(lsu_complete),             //观测
+    .observe_stalled(lsu_stalled)                //观测
+`ifdef NPC_TARGET
+    ,
+    .mem_wdata(mem_wdata),                       //观测
+    .mem_wmask(mem_wmask)                        //观测
+`endif
 `endif
     ,
     .axi_m2s(lsu_m2s),

@@ -9,9 +9,14 @@ module ysyx_25110284_LSU (
   output wb_valid,
   output mem_to_wb_bundle_t wb_bits,
 `ifndef YOSYS
-  input [31:0] pc,                  // 出错时报给仿真环境用
-  output [31:0] mem_wdata,
-  output mem_ren, output mem_wen, output [3:0] mem_wmask,
+  input [31:0] pc,                       //观测
+  output [1:0] observe_access_type,      //观测
+  output [1:0] observe_complete,         //观测
+  output       observe_stalled,          //观测
+`ifdef NPC_TARGET
+  output [31:0] mem_wdata,               //观测
+  output [3:0] mem_wmask,                //观测
+`endif
 `endif
   output axi_m2s_bundle_t axi_m2s,
   input  axi_s2m_bundle_t axi_s2m
@@ -35,10 +40,10 @@ module ysyx_25110284_LSU (
 
   assign addr = alu_result;
 `ifndef YOSYS
-  assign mem_ren = idu_bundle.is_load;
-  assign mem_wen = idu_bundle.is_store;
-  assign mem_wmask = wmask;
-  assign mem_wdata = wdata;
+`ifdef NPC_TARGET
+  assign mem_wmask = wmask; //观测
+  assign mem_wdata = wdata; //观测
+`endif
 `endif
 
   // Load 数据格式化：总线总是返回一个 32 位字，
@@ -147,6 +152,21 @@ module ysyx_25110284_LSU (
   wire lsu_r_fire  = axi_s2m.rvalid & axi_m2s.rready;
   wire lsu_b_fire  = axi_s2m.bvalid & axi_m2s.bready;
 `ifndef YOSYS
+  localparam [1:0] OBS_NONE  = 2'd0; //观测
+  localparam [1:0] OBS_LOAD  = 2'd1; //观测
+  localparam [1:0] OBS_STORE = 2'd2; //观测
+
+  assign observe_access_type =
+      idu_bundle.is_load  ? OBS_LOAD :  //观测
+      idu_bundle.is_store ? OBS_STORE : //观测
+                            OBS_NONE;   //观测
+  assign observe_complete =
+      lsu_r_fire ? OBS_LOAD :  //观测
+      lsu_b_fire ? OBS_STORE : //观测
+                   OBS_NONE;   //观测
+  assign observe_stalled =
+      (observe_access_type != OBS_NONE) && !mem_ready; //观测
+
   // 响应里的 bit1: 0 = OKAY/EXOKAY, 1 = SLVERR/DECERR
   wire load_bad    = lsu_r_fire & axi_s2m.rresp[1];
   wire store_bad   = lsu_b_fire & axi_s2m.bresp[1];

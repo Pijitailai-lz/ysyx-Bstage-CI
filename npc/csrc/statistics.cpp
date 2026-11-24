@@ -38,9 +38,9 @@ static bool is_compute_inst(uint32_t inst) {
 }
 
 static InstClass classify_inst(Vysyx_25110284 *top) {
-    if (top->illegal_inst) return CLASS_ILLEGAL;
+    if (NPC_OBS(illegal_inst)) return CLASS_ILLEGAL;
 
-    uint32_t inst = top->inst;
+    uint32_t inst = NPC_OBS(inst);
     uint32_t opcode = inst & 0x7f;
     uint32_t funct3 = (inst >> 12) & 0x7;
 
@@ -72,42 +72,38 @@ static void increment_class_count(InstClass cls) {
 void statistics_sample(Vysyx_25110284 *top) {
     uint64_t current_cycle = total_exec_cycles + 1;
 
-    if (top->ifu_icache_hit) statistics_data.icache_hit++;
-    if (top->ifu_icache_miss) statistics_data.icache_miss++;
-    if (top->ifu_icache_bypass) statistics_data.icache_bypass++;
-    if (top->ifu_icache_miss_wait) statistics_data.icache_miss_wait_cycles++;
+    switch (NPC_OBS(ifu_cache_result)) {
+    case IFU_CACHE_HIT:    statistics_data.icache_hit++;    break;
+    case IFU_CACHE_MISS:   statistics_data.icache_miss++;   break;
+    case IFU_CACHE_BYPASS: statistics_data.icache_bypass++; break;
+    default: break;
+    }
+    if (NPC_OBS(ifu_miss_wait)) statistics_data.icache_miss_wait_cycles++;
 
-    if (top->ifu_r_fire) {
-        statistics_data.ifu_fetch++;
-    } else {
+    switch (NPC_OBS(ifu_observe_status)) {
+    case IFU_OBS_FETCH:       statistics_data.ifu_fetch++;                break;
+    case IFU_OBS_STALL:       statistics_data.ifu_stall_cycles++;          break;
+    case IFU_OBS_AR_WAIT:     statistics_data.ifu_ar_wait_cycles++;        break;
+    case IFU_OBS_R_WAIT:      statistics_data.ifu_r_wait_cycles++;         break;
+    case IFU_OBS_AR_FIRE:     statistics_data.ifu_ar_fire_cycles++;        break;
+    case IFU_OBS_LOOKUP:      statistics_data.icache_lookup_cycles++;      break;
+    case IFU_OBS_HIT_RESP:    statistics_data.icache_hit_resp_cycles++;    break;
+    case IFU_OBS_FILL_RESP:   statistics_data.icache_fill_resp_cycles++;   break;
+    case IFU_OBS_BYPASS_RESP: statistics_data.icache_bypass_resp_cycles++; break;
+    default:                  statistics_data.ifu_other_cycles++;          break;
+    }
+    if (NPC_OBS(ifu_observe_status) != IFU_OBS_FETCH)
         statistics_data.ifu_no_fetch++;
-        if (top->rootp->ysyx_25110284__DOT__ifu_fetch_stalled) {
-            statistics_data.ifu_lsu_block_cycles++;
-        } else if (top->ifu_ar_wait) {
-            statistics_data.ifu_ar_wait_cycles++;
-        } else if (top->ifu_r_wait) {
-            statistics_data.ifu_r_wait_cycles++;
-        } else if (top->ifu_ar_fire) {
-            statistics_data.ifu_ar_fire_cycles++;
-        } else if (top->ifu_icache_lookup) {
-            statistics_data.icache_lookup_cycles++;
-        } else if (top->ifu_icache_hit_resp) {
-            statistics_data.icache_hit_resp_cycles++;
-        } else if (top->ifu_icache_fill_resp) {
-            statistics_data.icache_fill_resp_cycles++;
-        } else if (top->ifu_icache_bypass_resp) {
-            statistics_data.icache_bypass_resp_cycles++;
-        } else {
-            statistics_data.ifu_other_cycles++;
-        }
+
+    switch (NPC_OBS(lsu_complete)) {
+    case LSU_OBS_LOAD:  statistics_data.lsu_load_data++;  break;
+    case LSU_OBS_STORE: statistics_data.lsu_store_done++; break;
+    default: break;
     }
 
-    if (top->lsu_r_fire) statistics_data.lsu_load_data++;
-    if (top->lsu_b_fire) statistics_data.lsu_store_done++;
-
-    if (top->inst_valid) {
+    if (NPC_OBS(inst_valid)) {
         InstClass current_class = classify_inst(top);
-        uint64_t fetch_cycle = top->commit_fetch_cycle;
+        uint64_t fetch_cycle = NPC_OBS(commit_fetch_cycle);
         uint64_t instruction_cycles =
             current_cycle >= fetch_cycle
                 ? current_cycle - fetch_cycle + 1
@@ -118,19 +114,14 @@ void statistics_sample(Vysyx_25110284 *top) {
         statistics_data.category_cycles[current_class] += instruction_cycles;
     }
 
-    if (!lsu_tracking &&
-        (top->rootp->ysyx_25110284__DOT__lsu_mem_ren ||
-         top->rootp->ysyx_25110284__DOT__lsu_mem_wen) &&
-        !top->rootp->ysyx_25110284__DOT__mem_ready) {
+    if (!lsu_tracking && NPC_OBS(lsu_stalled)) {
         lsu_tracking = true;
-        lsu_tracking_store =
-            top->rootp->ysyx_25110284__DOT__lsu_mem_wen;
+        lsu_tracking_store = NPC_OBS(lsu_access_type) == LSU_OBS_STORE;
         lsu_start_cycle = current_cycle;
     }
 
     if (lsu_tracking &&
-        ((lsu_tracking_store && top->lsu_b_fire) ||
-         (!lsu_tracking_store && top->lsu_r_fire))) {
+        NPC_OBS(lsu_complete) != LSU_OBS_NONE) {
         uint64_t latency = current_cycle - lsu_start_cycle + 1;
         if (lsu_tracking_store) {
             statistics_data.lsu_store_latency += latency;
@@ -423,7 +414,7 @@ void statistics(void) {
     print_ifu_reason("等待读地址", statistics_data.ifu_ar_wait_cycles);
     print_ifu_reason("等待读数据", statistics_data.ifu_r_wait_cycles);
     print_ifu_reason("读地址握手", statistics_data.ifu_ar_fire_cycles);
-    print_ifu_reason("访存阻塞", statistics_data.ifu_lsu_block_cycles);
+    print_ifu_reason("前端阻塞", statistics_data.ifu_stall_cycles);
     print_ifu_reason("ICache 查询", statistics_data.icache_lookup_cycles);
     print_ifu_reason("ICache 命中返回", statistics_data.icache_hit_resp_cycles);
     print_ifu_reason("ICache 填块返回", statistics_data.icache_fill_resp_cycles);
