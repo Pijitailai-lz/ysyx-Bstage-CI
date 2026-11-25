@@ -282,3 +282,5 @@ clean:
 	rm -rf $(abspath ./include/generated)
 
 .PHONY: default run sim clean menuconfig hello coremark microbench typing-game cachesim cachesim-dse RTT syn sta perf
+
+include $(YSYX_HOME)/Makefile
