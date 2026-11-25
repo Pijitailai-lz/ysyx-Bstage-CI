@@ -16,14 +16,14 @@ module ysyx_25110284_ICache #(
   input        resp_ready,
   output [31:0] resp_inst,
 `ifndef YOSYS
-  output       hit_event,
-  output       miss_event,
-  output       bypass_event,
-  output       lookup_phase,
-  output       hit_resp_phase,
-  output       fill_resp_phase,
-  output       bypass_resp_phase,
-  output       miss_wait_phase,
+  output       hit_event,         //统计
+  output       miss_event,        //统计
+  output       bypass_event,      //统计
+  output       lookup_phase,      //统计
+  output       hit_resp_phase,    //统计
+  output       fill_resp_phase,   //统计
+  output       bypass_resp_phase, //统计
+  output       miss_wait_phase,   //统计
 `endif
 
   output axi_m2s_bundle_t axi_m2s,
@@ -132,19 +132,19 @@ module ysyx_25110284_ICache #(
   assign resp_valid = response_valid;
   assign resp_inst = response_inst;
 `ifndef YOSYS
-  wire request_accept = req_valid && req_ready;
-  assign hit_event = request_accept && lookup_hit;
+  wire request_accept = req_valid && req_ready; //统计
+  assign hit_event = request_accept && lookup_hit; //统计
   assign miss_event = request_accept &&
-                      lookup_cacheable && !lookup_hit;
-  assign bypass_event = request_accept && !lookup_cacheable;
-  assign lookup_phase = request_accept;
-  assign hit_resp_phase = (state == HIT_RESP);
+                      lookup_cacheable && !lookup_hit; //统计
+  assign bypass_event = request_accept && !lookup_cacheable; //统计
+  assign lookup_phase = request_accept; //统计
+  assign hit_resp_phase = (state == HIT_RESP); //统计
   assign fill_resp_phase = (state == FILL_RESP) &&
-                           request_cacheable;
+                           request_cacheable; //统计
   assign bypass_resp_phase = (state == FILL_RESP) &&
-                             !request_cacheable;
+                             !request_cacheable; //统计
   assign miss_wait_phase = request_cacheable &&
-                           ((state == MISS_AR) || (state == MISS_R));
+                           ((state == MISS_AR) || (state == MISS_R)); //统计
 `endif
 
   always @(*) begin

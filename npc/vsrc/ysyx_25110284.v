@@ -119,37 +119,37 @@ module ysyx_25110284 #(
 
   // ========================================================= Observation ===
 `ifndef YOSYS
-  wire [31:0] pc, inst, next_pc, fetch_pc;  //观测
-  wire [63:0] commit_fetch_cycle;            //观测
-  wire        mem_ren, mem_wen;              //观测
-  wire [31:0] alu_result;                    //观测
-  wire        inst_valid, illegal_inst;      //观测
-  wire [31:0] ebreak_code;                   //观测
-  wire  [3:0] ifu_observe_status;            //观测
-  wire  [1:0] ifu_cache_result;              //观测
-  wire        ifu_miss_wait;                 //观测
-  wire  [1:0] lsu_access_type;               //观测
-  wire  [1:0] lsu_complete;                  //观测
-  wire        lsu_stalled;                   //观测
+  wire [31:0] pc, inst, next_pc, fetch_pc;  //统计
+  wire [63:0] commit_fetch_cycle;            //统计
+  wire        mem_ren, mem_wen;              //统计
+  wire [31:0] alu_result;                    //统计
+  wire        inst_valid, illegal_inst;      //统计
+  wire [31:0] ebreak_code;                   //统计
+  wire  [3:0] ifu_observe_status;            //统计
+  wire  [1:0] ifu_cache_result;              //统计
+  wire        ifu_miss_wait;                 //统计
+  wire  [1:0] lsu_access_type;               //统计
+  wire  [1:0] lsu_complete;                  //统计
+  wire        lsu_stalled;                   //统计
 `ifdef NPC_TARGET
-  wire [31:0] mem_wdata, lsu_axi_addr;       //观测
-  wire  [3:0] mem_wmask;                     //观测
+  wire [31:0] mem_wdata, lsu_axi_addr;       //统计
+  wire  [3:0] mem_wmask;                     //统计
 `endif
 
-  assign inst_valid = wb_valid;               //观测
-  assign pc         = wb_bits.pc;             //观测
-  assign inst       = wb_bits.inst;           //观测
-  assign next_pc    = wb_bits.next_pc;        //观测
-  assign alu_result = wb_bits.alu_result;     //观测
+  assign inst_valid = wb_valid;               //统计
+  assign pc         = wb_bits.pc;             //统计
+  assign inst       = wb_bits.inst;           //统计
+  assign next_pc    = wb_bits.next_pc;        //统计
+  assign alu_result = wb_bits.alu_result;     //统计
 
-  assign commit_fetch_cycle = wb_bits.fetch_cycle;            //观测
-  assign illegal_inst = wb_bits.idu_bundle.illegal_inst;      //观测
-  assign mem_ren      = wb_bits.idu_bundle.is_load;           //观测
-  assign mem_wen      = wb_bits.idu_bundle.is_store;          //观测
+  assign commit_fetch_cycle = wb_bits.fetch_cycle;            //统计
+  assign illegal_inst = wb_bits.idu_bundle.illegal_inst;      //统计
+  assign mem_ren      = wb_bits.idu_bundle.is_load;           //统计
+  assign mem_wen      = wb_bits.idu_bundle.is_store;          //统计
 
 `ifdef NPC_TARGET
   assign lsu_axi_addr =
-      (lsu_complete == 2'd2) ? lsu_m2s.awaddr : lsu_m2s.araddr; //观测
+      (lsu_complete == 2'd2) ? lsu_m2s.awaddr : lsu_m2s.araddr; //统计
 `endif
 `endif
 
@@ -229,9 +229,9 @@ module ysyx_25110284 #(
     .axi_s2m(ifu_s2m)
 `ifndef YOSYS
     ,
-    .observe_status(ifu_observe_status),       //观测
-    .observe_cache_result(ifu_cache_result),   //观测
-    .observe_miss_wait(ifu_miss_wait)          //观测
+    .observe_status(ifu_observe_status),       //统计
+    .observe_cache_result(ifu_cache_result),   //统计
+    .observe_miss_wait(ifu_miss_wait)          //统计
 `endif
   );
 
@@ -334,14 +334,14 @@ module ysyx_25110284 #(
     .wb_bits(wb_bits)
 `ifndef YOSYS
     ,
-    .pc(ex_mem_bits.pc),                         //观测
-    .observe_access_type(lsu_access_type),       //观测
-    .observe_complete(lsu_complete),             //观测
-    .observe_stalled(lsu_stalled)                //观测
+    .pc(ex_mem_bits.pc),                         //统计
+    .observe_access_type(lsu_access_type),       //统计
+    .observe_complete(lsu_complete),             //统计
+    .observe_stalled(lsu_stalled)                //统计
 `ifdef NPC_TARGET
     ,
-    .mem_wdata(mem_wdata),                       //观测
-    .mem_wmask(mem_wmask)                        //观测
+    .mem_wdata(mem_wdata),                       //统计
+    .mem_wmask(mem_wmask)                        //统计
 `endif
 `endif
     ,

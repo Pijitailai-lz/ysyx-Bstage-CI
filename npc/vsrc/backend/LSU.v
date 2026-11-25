@@ -9,13 +9,13 @@ module ysyx_25110284_LSU (
   output wb_valid,
   output mem_to_wb_bundle_t wb_bits,
 `ifndef YOSYS
-  input [31:0] pc,                       //观测
-  output [1:0] observe_access_type,      //观测
-  output [1:0] observe_complete,         //观测
-  output       observe_stalled,          //观测
+  input [31:0] pc,                       //统计
+  output [1:0] observe_access_type,      //统计
+  output [1:0] observe_complete,         //统计
+  output       observe_stalled,          //统计
 `ifdef NPC_TARGET
-  output [31:0] mem_wdata,               //观测
-  output [3:0] mem_wmask,                //观测
+  output [31:0] mem_wdata,               //统计
+  output [3:0] mem_wmask,                //统计
 `endif
 `endif
   output axi_m2s_bundle_t axi_m2s,
@@ -41,8 +41,8 @@ module ysyx_25110284_LSU (
   assign addr = alu_result;
 `ifndef YOSYS
 `ifdef NPC_TARGET
-  assign mem_wmask = wmask; //观测
-  assign mem_wdata = wdata; //观测
+  assign mem_wmask = wmask; //统计
+  assign mem_wdata = wdata; //统计
 `endif
 `endif
 
@@ -152,20 +152,20 @@ module ysyx_25110284_LSU (
   wire lsu_r_fire  = axi_s2m.rvalid & axi_m2s.rready;
   wire lsu_b_fire  = axi_s2m.bvalid & axi_m2s.bready;
 `ifndef YOSYS
-  localparam [1:0] OBS_NONE  = 2'd0; //观测
-  localparam [1:0] OBS_LOAD  = 2'd1; //观测
-  localparam [1:0] OBS_STORE = 2'd2; //观测
+  localparam [1:0] OBS_NONE  = 2'd0; //统计
+  localparam [1:0] OBS_LOAD  = 2'd1; //统计
+  localparam [1:0] OBS_STORE = 2'd2; //统计
 
   assign observe_access_type =
-      idu_bundle.is_load  ? OBS_LOAD :  //观测
-      idu_bundle.is_store ? OBS_STORE : //观测
-                            OBS_NONE;   //观测
+      idu_bundle.is_load  ? OBS_LOAD :  //统计
+      idu_bundle.is_store ? OBS_STORE : //统计
+                            OBS_NONE;   //统计
   assign observe_complete =
-      lsu_r_fire ? OBS_LOAD :  //观测
-      lsu_b_fire ? OBS_STORE : //观测
-                   OBS_NONE;   //观测
+      lsu_r_fire ? OBS_LOAD :  //统计
+      lsu_b_fire ? OBS_STORE : //统计
+                   OBS_NONE;   //统计
   assign observe_stalled =
-      (observe_access_type != OBS_NONE) && !mem_ready; //观测
+      (observe_access_type != OBS_NONE) && !mem_ready; //统计
 
   // 响应里的 bit1: 0 = OKAY/EXOKAY, 1 = SLVERR/DECERR
   wire load_bad    = lsu_r_fire & axi_s2m.rresp[1];
