@@ -2,19 +2,24 @@
 
 module ysyx_25110284_Memory #(DATA_WIDTH = 32) (
   input  clk, input  rst,
+
+  //总线接口
   input  axi_m2s_bundle_t axi_m2s,
   output axi_s2m_bundle_t axi_s2m
 );
 
 `ifndef  YOSYS
+  //仿真存储接口
   import "DPI-C" function int  pmem_read_dpi (input int raddr);
   import "DPI-C" function void pmem_write_dpi(input int waddr, input int wdata, input byte wmask);
 
+  //读事务状态
   reg [DATA_WIDTH-1:0] rdata_r;
   reg        rvalid_r;
   reg        rlast_r;
   reg [7:0]  r_beats_left;
   reg [31:0] r_addr_q;
+  //写事务状态
   reg        bvalid_r;
   reg [31:0] awaddr_r;
   reg [DATA_WIDTH-1:0] wdata_r;
@@ -22,6 +27,7 @@ module ysyx_25110284_Memory #(DATA_WIDTH = 32) (
   reg        aw_pending;
   reg        w_pending;
 
+  //总线响应
   always @(*) begin
     axi_s2m = '0;
     axi_s2m.arready = !rvalid_r;
@@ -40,13 +46,14 @@ module ysyx_25110284_Memory #(DATA_WIDTH = 32) (
   wire [DATA_WIDTH-1:0] write_data = w_fire ? axi_m2s.wdata : wdata_r;
   wire [DATA_WIDTH/8-1:0] write_strb = w_fire ? axi_m2s.wstrb : wstrb_r;
 
+  //总线状态机
   always @(posedge clk or posedge rst) begin
     if (rst) begin
-      rvalid_r <= 1'b0; 
+      rvalid_r <= 1'b0;
       rlast_r <= 1'b0;
       r_beats_left <= 8'b0;
       r_addr_q <= 32'b0;
-      rdata_r <= 32'b0; 
+      rdata_r <= 32'b0;
       bvalid_r <= 1'b0;
       awaddr_r <= 32'b0;
       wdata_r <= 32'b0;

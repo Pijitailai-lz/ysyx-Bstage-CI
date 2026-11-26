@@ -72,32 +72,32 @@ module ysyx_25110284 #(
 );
 
   // ---------------------------------------------------------------- IF ---
-  wire id_valid;
-  wire id_ready;
-  if_to_id_bundle_t id_bits;
+  wire if_to_id_valid;
+  wire id_to_if_stall;
+  if_to_id_bundle_t if_to_id_bits;
 
   // ---------------------------------------------------------------- ID ---
   inst_decode_bundle_t idu_bundle;
   wire [31:0] id_rs1_data;
   wire [31:0] id_rs2_data;
-  wire        id_stall;
+  wire        id_hazard;
 
-  wire                ex_valid;
-  wire                ex_ready;
-  id_to_ex_bundle_t   ex_bits;
+  wire                id_to_ex_valid;
+  wire                ex_to_id_stall;
+  id_to_ex_bundle_t   id_to_ex_bits;
 
   // ---------------------------------------------------------------- EX ---
   wire redirect_valid;
   wire [31:0] redirect_target;
   wire icache_flush;
 
-  wire                ex_mem_valid;
-  wire                mem_ready;
-  ex_to_mem_bundle_t  ex_mem_bits;
+  wire                ex_to_ls_valid;
+  wire                ls_to_ex_stall;
+  ex_to_ls_bundle_t  ex_to_ls_bits;
 
-  // --------------------------------------------------------------- MEM ---
-  wire                wb_valid;
-  mem_to_wb_bundle_t  wb_bits;
+  // ---------------------------------------------------------------- LS ---
+  wire                ls_to_wb_valid;
+  ls_to_wb_bundle_t  ls_to_wb_bits;
 
   // ---------------------------------------------------------------- WB ---
   wire [31:0] wb_write_data;
@@ -110,6 +110,7 @@ module ysyx_25110284 #(
   wire [31:0] mtvec_data;
   wire [31:0] mepc_data;
 
+  //总线信号
   axi_m2s_bundle_t ifu_m2s;
   axi_s2m_bundle_t ifu_s2m;
   axi_m2s_bundle_t lsu_m2s;
@@ -117,39 +118,37 @@ module ysyx_25110284 #(
   axi_m2s_bundle_t soc_m2s;
   axi_s2m_bundle_t soc_s2m;
 
-  // ========================================================= Observation ===
+  // ================================================================ 统计 ===
 `ifndef YOSYS
-  wire [31:0] pc, inst, next_pc, fetch_pc;  //统计
-  wire [63:0] commit_fetch_cycle;            //统计
-  wire        mem_ren, mem_wen;              //统计
-  wire [31:0] alu_result;                    //统计
-  wire        inst_valid, illegal_inst;      //统计
-  wire [31:0] ebreak_code;                   //统计
-  wire  [3:0] ifu_observe_status;            //统计
-  wire  [1:0] ifu_cache_result;              //统计
-  wire        ifu_miss_wait;                 //统计
-  wire  [1:0] lsu_access_type;               //统计
-  wire  [1:0] lsu_complete;                  //统计
-  wire        lsu_stalled;                   //统计
+  wire [31:0] pc, inst, next_pc, fetch_pc;
+  wire [63:0] commit_fetch_cycle;
+  wire        ls_ren, ls_wen;
+  wire [31:0] alu_result;
+  wire        inst_valid, illegal_inst;
+  wire [31:0] ebreak_code;
+  wire  [3:0] ifu_observe_status;
+  wire  [1:0] ifu_cache_result;
+  wire        ifu_miss_wait;
+  wire  [1:0] lsu_access_type;
+  wire  [1:0] lsu_complete;
+  wire        lsu_stalled;
 `ifdef NPC_TARGET
-  wire [31:0] mem_wdata, lsu_axi_addr;       //统计
-  wire  [3:0] mem_wmask;                     //统计
+  wire [31:0] ls_wdata, lsu_axi_addr;
+  wire  [3:0] ls_wmask;
 `endif
 
-  assign inst_valid = wb_valid;               //统计
-  assign pc         = wb_bits.pc;             //统计
-  assign inst       = wb_bits.inst;           //统计
-  assign next_pc    = wb_bits.next_pc;        //统计
-  assign alu_result = wb_bits.alu_result;     //统计
-
-  assign commit_fetch_cycle = wb_bits.fetch_cycle;            //统计
-  assign illegal_inst = wb_bits.idu_bundle.illegal_inst;      //统计
-  assign mem_ren      = wb_bits.idu_bundle.is_load;           //统计
-  assign mem_wen      = wb_bits.idu_bundle.is_store;          //统计
-
+  assign inst_valid = ls_to_wb_valid;
+  assign pc         = ls_to_wb_bits.pc;
+  assign inst       = ls_to_wb_bits.inst;
+  assign next_pc    = ls_to_wb_bits.next_pc;
+  assign alu_result = ls_to_wb_bits.alu_result;
+  assign commit_fetch_cycle = ls_to_wb_bits.fetch_cycle;
+  assign illegal_inst = ls_to_wb_bits.idu_bundle.illegal_inst;
+  assign ls_ren      = ls_to_wb_bits.idu_bundle.is_load;
+  assign ls_wen      = ls_to_wb_bits.idu_bundle.is_store;
 `ifdef NPC_TARGET
   assign lsu_axi_addr =
-      (lsu_complete == 2'd2) ? lsu_m2s.awaddr : lsu_m2s.araddr; //统计
+      (lsu_complete == 2'd2) ? lsu_m2s.awaddr : lsu_m2s.araddr;
 `endif
 `endif
 
@@ -221,17 +220,17 @@ module ysyx_25110284 #(
     .redirect_valid(redirect_valid),
     .redirect_target(redirect_target),
     .icache_flush(icache_flush),
-    .id_ready(id_ready),
-    .id_valid(id_valid),
-    .id_bits(id_bits),
-    .fetch_pc(fetch_pc),
+    .id_to_if_stall(id_to_if_stall),
+    .if_to_id_valid(if_to_id_valid),
+    .if_to_id_bits(if_to_id_bits),
     .axi_m2s(ifu_m2s),
     .axi_s2m(ifu_s2m)
 `ifndef YOSYS
     ,
-    .observe_status(ifu_observe_status),       //统计
-    .observe_cache_result(ifu_cache_result),   //统计
-    .observe_miss_wait(ifu_miss_wait)          //统计
+    .fetch_pc(fetch_pc),
+    .observe_status(ifu_observe_status),
+    .observe_cache_result(ifu_cache_result),
+    .observe_miss_wait(ifu_miss_wait)
 `endif
   );
 
@@ -241,11 +240,11 @@ module ysyx_25110284 #(
     .DATA_WIDTH(32)
   ) regfile_inst (
     .clk(clock),
-    .wen(wb_valid && wb_write_en),
-    .waddr(wb_bits.rd[3:0]),
+    .wen(ls_to_wb_valid && wb_write_en),
+    .waddr(ls_to_wb_bits.rd[3:0]),
     .wdata(wb_write_data),
-    .raddr1(id_bits.inst[18:15]),
-    .raddr2(id_bits.inst[23:20]),
+    .raddr1(if_to_id_bits.inst[18:15]),
+    .raddr2(if_to_id_bits.inst[23:20]),
     .rdata1(id_rs1_data),
     .rdata2(id_rs2_data)
 `ifndef YOSYS
@@ -254,53 +253,53 @@ module ysyx_25110284 #(
   );
 
   // 当前不做数据前递，依赖在途写寄存器时冻结 ID。
-  wire [3:0] id_rs1_idx = id_bits.inst[18:15];
-  wire [3:0] id_rs2_idx = id_bits.inst[23:20];
+  wire [3:0] if_to_id_rs1_idx = if_to_id_bits.inst[18:15];
+  wire [3:0] if_to_id_rs2_idx = if_to_id_bits.inst[23:20];
   wire id_uses_rs1 = ysyx_inst_uses_rs1(idu_bundle);
   wire id_uses_rs2 = ysyx_inst_uses_rs2(idu_bundle);
 
-  wire ex_writes_rd =
-      ex_valid && ysyx_inst_writes_rd(ex_bits.idu_bundle) &&
-      (ex_bits.rd[3:0] != 4'd0);
-  wire mem_writes_rd =
-      ex_mem_valid && ysyx_inst_writes_rd(ex_mem_bits.idu_bundle) &&
-      (ex_mem_bits.rd[3:0] != 4'd0);
-  wire wb_writes_rd =
-      wb_valid && ysyx_inst_writes_rd(wb_bits.idu_bundle) &&
-      (wb_bits.rd[3:0] != 4'd0);
+  wire id_to_ex_writes_rd =
+      id_to_ex_valid && ysyx_inst_writes_rd(id_to_ex_bits.idu_bundle) &&
+      (id_to_ex_bits.rd[3:0] != 4'd0);
+  wire ex_to_ls_writes_rd =
+      ex_to_ls_valid && ysyx_inst_writes_rd(ex_to_ls_bits.idu_bundle) &&
+      (ex_to_ls_bits.rd[3:0] != 4'd0);
+  wire ls_to_wb_writes_rd =
+      ls_to_wb_valid && ysyx_inst_writes_rd(ls_to_wb_bits.idu_bundle) &&
+      (ls_to_wb_bits.rd[3:0] != 4'd0);
 
   wire data_hazard =
-      id_valid &&
-      ((id_uses_rs1 && (id_rs1_idx != 4'd0) &&
-        ((ex_writes_rd  && (ex_bits.rd[3:0]     == id_rs1_idx)) ||
-         (mem_writes_rd && (ex_mem_bits.rd[3:0] == id_rs1_idx)) ||
-         (wb_writes_rd  && (wb_bits.rd[3:0]     == id_rs1_idx)))) ||
-       (id_uses_rs2 && (id_rs2_idx != 4'd0) &&
-        ((ex_writes_rd  && (ex_bits.rd[3:0]     == id_rs2_idx)) ||
-         (mem_writes_rd && (ex_mem_bits.rd[3:0] == id_rs2_idx)) ||
-         (wb_writes_rd  && (wb_bits.rd[3:0]     == id_rs2_idx)))));
+      if_to_id_valid &&
+      ((id_uses_rs1 && (if_to_id_rs1_idx != 4'd0) &&
+        ((id_to_ex_writes_rd  && (id_to_ex_bits.rd[3:0]  == if_to_id_rs1_idx)) ||
+         (ex_to_ls_writes_rd && (ex_to_ls_bits.rd[3:0] == if_to_id_rs1_idx)) ||
+         (ls_to_wb_writes_rd && (ls_to_wb_bits.rd[3:0] == if_to_id_rs1_idx)))) ||
+       (id_uses_rs2 && (if_to_id_rs2_idx != 4'd0) &&
+        ((id_to_ex_writes_rd  && (id_to_ex_bits.rd[3:0]  == if_to_id_rs2_idx)) ||
+         (ex_to_ls_writes_rd && (ex_to_ls_bits.rd[3:0] == if_to_id_rs2_idx)) ||
+         (ls_to_wb_writes_rd && (ls_to_wb_bits.rd[3:0] == if_to_id_rs2_idx)))));
 
   wire csr_hazard =
-      id_valid && ysyx_inst_is_csr(idu_bundle) &&
-      ((ex_valid     && ysyx_inst_is_csr(ex_bits.idu_bundle)) ||
-       (ex_mem_valid && ysyx_inst_is_csr(ex_mem_bits.idu_bundle)) ||
-       (wb_valid     && ysyx_inst_is_csr(wb_bits.idu_bundle)));
+      if_to_id_valid && ysyx_inst_is_csr(idu_bundle) &&
+      ((id_to_ex_valid  && ysyx_inst_is_csr(id_to_ex_bits.idu_bundle)) ||
+       (ex_to_ls_valid  && ysyx_inst_is_csr(ex_to_ls_bits.idu_bundle)) ||
+       (ls_to_wb_valid && ysyx_inst_is_csr(ls_to_wb_bits.idu_bundle)));
 
-  assign id_stall = data_hazard || csr_hazard;
+  assign id_hazard = data_hazard || csr_hazard;
 
   ysyx_25110284_IDU idu_inst (
     .clk(clock),
     .rst(reset),
-    .id_valid(id_valid),
-    .id_ready(id_ready),
-    .id_bits(id_bits),
+    .if_to_id_valid(if_to_id_valid),
+    .if_to_id_bits(if_to_id_bits),
     .rs1_data(id_rs1_data),
     .rs2_data(id_rs2_data),
-    .id_stall(id_stall),
+    .id_hazard(id_hazard),
+    .ex_to_id_stall(ex_to_id_stall),
     .flush(redirect_valid),
-    .ex_ready(ex_ready),
-    .ex_valid(ex_valid),
-    .ex_bits(ex_bits),
+    .id_to_if_stall(id_to_if_stall),
+    .id_to_ex_valid(id_to_ex_valid),
+    .id_to_ex_bits(id_to_ex_bits),
     .idu_bundle(idu_bundle)
   );
 
@@ -308,12 +307,12 @@ module ysyx_25110284 #(
   ysyx_25110284_EXU exu_inst (
     .clk(clock),
     .rst(reset),
-    .ex_valid(ex_valid),
-    .ex_ready(ex_ready),
-    .ex_bits(ex_bits),
-    .mem_ready(mem_ready),
-    .mem_valid(ex_mem_valid),
-    .mem_bits(ex_mem_bits),
+    .id_to_ex_valid(id_to_ex_valid),
+    .ex_to_id_stall(ex_to_id_stall),
+    .id_to_ex_bits(id_to_ex_bits),
+    .ls_to_ex_stall(ls_to_ex_stall),
+    .ex_to_ls_valid(ex_to_ls_valid),
+    .ex_to_ls_bits(ex_to_ls_bits),
     .CSR_rdata(CSR_rdata),
     .mtvec_data(mtvec_data),
     .mepc_data(mepc_data),
@@ -322,26 +321,25 @@ module ysyx_25110284 #(
     .icache_flush(icache_flush)
   );
 
-  // =============================================================== MEM ===
+  // ================================================================ LS ===
   ysyx_25110284_LSU lsu_inst (
     .clk(clock),
     .rst(reset),
-    .mem_valid(ex_mem_valid),
-    .mem_ready(mem_ready),
-    .mem_bits(ex_mem_bits),
-    .wb_ready(1'b1),
-    .wb_valid(wb_valid),
-    .wb_bits(wb_bits)
+    .ex_to_ls_valid(ex_to_ls_valid),
+    .ls_to_ex_stall(ls_to_ex_stall),
+    .ex_to_ls_bits(ex_to_ls_bits),
+    .ls_to_wb_valid(ls_to_wb_valid),
+    .ls_to_wb_bits(ls_to_wb_bits)
 `ifndef YOSYS
     ,
-    .pc(ex_mem_bits.pc),                         //统计
-    .observe_access_type(lsu_access_type),       //统计
-    .observe_complete(lsu_complete),             //统计
-    .observe_stalled(lsu_stalled)                //统计
+    .pc(ex_to_ls_bits.pc),
+    .observe_access_type(lsu_access_type),
+    .observe_complete(lsu_complete),
+    .observe_stalled(lsu_stalled)
 `ifdef NPC_TARGET
     ,
-    .mem_wdata(mem_wdata),                       //统计
-    .mem_wmask(mem_wmask)                        //统计
+    .ls_wdata(ls_wdata),
+    .ls_wmask(ls_wmask)
 `endif
 `endif
     ,
@@ -353,8 +351,8 @@ module ysyx_25110284 #(
   ysyx_25110284_WBU wbu_inst (
     .clk(clock),
     .rst(reset),
-    .wb_valid(wb_valid),
-    .wb_bits(wb_bits)
+    .ls_to_wb_valid(ls_to_wb_valid),
+    .ls_to_wb_bits(ls_to_wb_bits)
 `ifndef YOSYS
     , .ebreak_code(ebreak_code)
 `endif
@@ -369,15 +367,15 @@ module ysyx_25110284 #(
   ysyx_25110284_CSR csr_inst (
     .clk(clock),
     .rst(reset),
-    .ex_valid(ex_valid),
-    .ex_addr(ex_bits.inst[31:20]),
+    .id_to_ex_valid(id_to_ex_valid),
+    .id_to_ex_addr(id_to_ex_bits.inst[31:20]),
     .rdata(CSR_rdata),
-    .wb_valid(wb_valid),
-    .wb_pc(wb_bits.pc),
-    .wb_addr(wb_bits.inst[31:20]),
-    .wb_en(wb_CSR_en),
-    .wb_wdata(wb_CSR_wdata),
-    .wb_bundle(wb_bits.idu_bundle),
+    .ls_to_wb_valid(ls_to_wb_valid),
+    .ls_to_wb_pc(ls_to_wb_bits.pc),
+    .ls_to_wb_addr(ls_to_wb_bits.inst[31:20]),
+    .ls_to_wb_en(wb_CSR_en),
+    .ls_to_wb_wdata(wb_CSR_wdata),
+    .ls_to_wb_bundle(ls_to_wb_bits.idu_bundle),
     .mtvec_data(mtvec_data),
     .mepc_data(mepc_data)
   );

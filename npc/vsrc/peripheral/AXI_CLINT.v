@@ -4,10 +4,13 @@
 module ysyx_25110284_AXI_CLINT (
   input  clk,
   input  rst,
+
+  //总线接口
   input  axi_m2s_bundle_t axi_m2s,
   output axi_s2m_bundle_t axi_s2m
 );
 
+  //响应编码
   localparam RESP_OKAY       = 2'b00;
   localparam RESP_SLVERR     = 2'b10;
 
@@ -19,10 +22,12 @@ module ysyx_25110284_AXI_CLINT (
   localparam UPTIME_HI_ADDR  = 32'h0200_001c;
 `endif
 
+  //读响应
   reg        rvalid_r;
   reg [31:0] rdata_r;
   reg [1:0]  rresp_r;
 
+  //写响应
   reg        bvalid_r;
   reg [1:0]  bresp_r;
 
@@ -33,6 +38,7 @@ module ysyx_25110284_AXI_CLINT (
   wire w_fire  = axi_m2s.wvalid  & axi_s2m.wready;
   wire write_ready = (aw_done | aw_fire) & (w_done | w_fire) & !bvalid_r;
 
+  //总线响应
   always @(*) begin
     axi_s2m = '0;
     axi_s2m.arready = !rvalid_r;
@@ -46,8 +52,10 @@ module ysyx_25110284_AXI_CLINT (
     axi_s2m.bresp   = bresp_r;
   end
 
+  //计时器
   reg [63:0] mtime;
 
+  //总线状态机
   always @(posedge clk or posedge rst) begin
     if (rst) begin
       mtime <= 64'b0;

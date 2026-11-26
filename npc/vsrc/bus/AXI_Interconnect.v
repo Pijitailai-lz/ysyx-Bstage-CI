@@ -5,14 +5,21 @@
 module ysyx_25110284_AXI_Interconnect (
   input  clk,
   input  rst,
+
+  //IFU master
   input  axi_m2s_bundle_t ifu_m2s,
   output axi_s2m_bundle_t ifu_s2m,
+
+  //LSU master
   input  axi_m2s_bundle_t lsu_m2s,
   output axi_s2m_bundle_t lsu_s2m,
+
+  //外部 SoC slave
   output axi_m2s_bundle_t soc_m2s,
   input  axi_s2m_bundle_t soc_s2m
 );
 
+  //设备侧信号
   axi_m2s_bundle_t clint_m2s;
   axi_s2m_bundle_t clint_s2m;
   axi_m2s_bundle_t mem_m2s;

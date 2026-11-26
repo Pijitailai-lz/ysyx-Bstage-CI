@@ -5,31 +5,39 @@ module ysyx_25110284_ICache #(
   parameter integer BLOCK_BYTES = 16
 ) (
   input clk, input rst,
+
+  //控制
   input        flush,
   input        cancel,
 
+  //IFU 请求
   input        req_valid,
   output       req_ready,
   input [31:0] req_addr,
 
+  //IFU 响应
   output       resp_valid,
   input        resp_ready,
   output [31:0] resp_inst,
+
+  //统计
 `ifndef YOSYS
-  output       hit_event,         //统计
-  output       miss_event,        //统计
-  output       bypass_event,      //统计
-  output       lookup_phase,      //统计
-  output       hit_resp_phase,    //统计
-  output       fill_resp_phase,   //统计
-  output       bypass_resp_phase, //统计
-  output       miss_wait_phase,   //统计
+  output       hit_event,
+  output       miss_event,
+  output       bypass_event,
+  output       lookup_phase,
+  output       hit_resp_phase,
+  output       fill_resp_phase,
+  output       bypass_resp_phase,
+  output       miss_wait_phase,
 `endif
 
+  //总线接口
   output axi_m2s_bundle_t axi_m2s,
   input  axi_s2m_bundle_t axi_s2m
 );
 
+  //容量参数
   localparam OFFSET_BITS       = $clog2(BLOCK_BYTES);
   localparam WORDS_PER_BLOCK   = BLOCK_BYTES / 4;
   localparam WORD_INDEX_BITS   = (WORDS_PER_BLOCK > 1)
@@ -40,12 +48,14 @@ module ysyx_25110284_ICache #(
   localparam [7:0] BURST_LEN   =
       (8'd1 << (OFFSET_BITS - 2)) - 8'd1;
 
+  //状态
   localparam IDLE     = 3'd0;
   localparam HIT_RESP = 3'd1;
   localparam MISS_AR  = 3'd2;
   localparam MISS_R   = 3'd3;
   localparam FILL_RESP = 3'd4;
 
+  //状态寄存器
   reg [2:0] state;
   reg [31:0] request_addr;
   reg [TAG_BITS-1:0] request_tag;
@@ -59,11 +69,12 @@ module ysyx_25110284_ICache #(
   // 重定向后仍要把已经发出的 AXI 突发收完，但不再向 IFU 返回结果。
   reg discard_response;
 
-//cache
+  //Cache存储
   reg [31:0] cache_data [0:BLOCKS-1][0:WORDS_PER_BLOCK-1];
   reg [TAG_BITS-1:0] cache_tag [0:BLOCKS-1];
   reg cache_valid [0:BLOCKS-1];
 
+  //Cache查询
   wire [INDEX_BITS-1:0] lookup_index =
       req_addr[OFFSET_BITS+INDEX_BITS-1:OFFSET_BITS];
   wire [TAG_BITS-1:0] lookup_tag =
@@ -73,6 +84,7 @@ module ysyx_25110284_ICache #(
   wire [WORD_INDEX_BITS-1:0] lookup_word_index =
       lookup_word_index_full[WORD_INDEX_BITS-1:0];
 
+  //地址属性
   function automatic is_cacheable;
     input [31:0] addr;
     begin
@@ -108,8 +120,8 @@ module ysyx_25110284_ICache #(
 `endif
     end
   endfunction
-  
-//hit
+
+  //命中判断
   wire lookup_cacheable = is_cacheable(req_addr);
   wire lookup_burst = lookup_cacheable && is_burst_addr(req_addr);
   wire [31:0] request_block_base = request_addr & BLOCK_MASK;
@@ -128,25 +140,28 @@ module ysyx_25110284_ICache #(
                     (cache_tag[lookup_index] == lookup_tag);
   wire r_fire = axi_s2m.rvalid && axi_m2s.rready;
 
+  //请求与响应
   assign req_ready = (state == IDLE);
   assign resp_valid = response_valid;
   assign resp_inst = response_inst;
 `ifndef YOSYS
-  wire request_accept = req_valid && req_ready; //统计
-  assign hit_event = request_accept && lookup_hit; //统计
+  //统计事件
+  wire request_accept = req_valid && req_ready;
+  assign hit_event = request_accept && lookup_hit;
   assign miss_event = request_accept &&
-                      lookup_cacheable && !lookup_hit; //统计
-  assign bypass_event = request_accept && !lookup_cacheable; //统计
-  assign lookup_phase = request_accept; //统计
-  assign hit_resp_phase = (state == HIT_RESP); //统计
+                      lookup_cacheable && !lookup_hit;
+  assign bypass_event = request_accept && !lookup_cacheable;
+  assign lookup_phase = request_accept;
+  assign hit_resp_phase = (state == HIT_RESP);
   assign fill_resp_phase = (state == FILL_RESP) &&
-                           request_cacheable; //统计
+                           request_cacheable;
   assign bypass_resp_phase = (state == FILL_RESP) &&
-                             !request_cacheable; //统计
+                             !request_cacheable;
   assign miss_wait_phase = request_cacheable &&
-                           ((state == MISS_AR) || (state == MISS_R)); //统计
+                           ((state == MISS_AR) || (state == MISS_R));
 `endif
 
+  //总线请求
   always @(*) begin
     axi_m2s = '0;
     axi_m2s.arvalid = (state == MISS_AR);
@@ -158,6 +173,7 @@ module ysyx_25110284_ICache #(
     axi_m2s.rready  = (state == MISS_R);
   end
 
+  //状态机
   integer i;
   always @(posedge clk or posedge rst) begin
     if (rst) begin
@@ -240,7 +256,7 @@ module ysyx_25110284_ICache #(
                 filling_word_index == request_word_index) begin
               response_inst <= axi_s2m.rdata;
             end
-            
+
             //整个事务是否结束
             if (!request_cacheable ||
                 (request_burst ? axi_s2m.rlast : fill_last_word)) begin
@@ -262,7 +278,7 @@ module ysyx_25110284_ICache #(
               if (!request_burst)
                 state <= MISS_AR;
             end
-            
+
           end
         end
 

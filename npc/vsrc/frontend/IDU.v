@@ -3,35 +3,52 @@
 module ysyx_25110284_IDU (
   input clk,
   input rst,
-  input id_valid,
-  output id_ready,
-  input if_to_id_bundle_t id_bits,
+
+  // IF/ID 输入
+  input if_to_id_valid,
+  input if_to_id_bundle_t if_to_id_bits,
+
+  // 译码所需操作数
   input  [31:0] rs1_data,
   input  [31:0] rs2_data,
-  input id_stall,
+
+  // 流水线控制
+  input id_hazard,
+  input ex_to_id_stall,
   input flush,
-  input ex_ready,
-  output ex_valid,
-  output id_to_ex_bundle_t ex_bits,
+
+  // ID/IF 反压
+  output id_to_if_stall,
+
+  // ID/EX 输出
+  output reg id_to_ex_valid,
+  output var id_to_ex_bundle_t id_to_ex_bits,
+
+  // 译码结果
   output inst_decode_bundle_t idu_bundle
 );
 
-  id_to_ex_bundle_t id_ex_payload;
-  wire id_ex_up_ready;
-  wire [31:0] inst = id_bits.inst;
-  wire [6:0] opcode;   // 操作码
-  wire [2:0] funct3;   // 功能码
+  //流水线控制
+  id_to_ex_bundle_t id_to_ex_payload;
+  wire id_to_ex_free = !id_to_ex_valid || !ex_to_id_stall;
+  wire id_issue = if_to_id_valid && !id_hazard && !flush;
+
+  //译码输入
+  wire [31:0] inst = if_to_id_bits.inst;
+  wire [6:0] opcode;
+  wire [2:0] funct3;
 
   assign opcode = inst[6:0];
   assign funct3 = inst[14:12];
 
+  //立即数
   wire [11:0] imm_i = inst[31:20];
   wire [11:0] imm_s = {inst[31:25], inst[11:7]};
   wire [19:0] imm_u = inst[31:12];
   wire [19:0] imm_j = {inst[31], inst[19:12], inst[20], inst[30:21]};
   wire [12:0] imm_b = {inst[31], inst[7], inst[30:25], inst[11:8], 1'b0};
 
-  // 指令类型判断
+  //指令类型
   wire is_itype = (opcode == 7'b0010011) ||  // addi sltiu andi srai xori srli slli ori slti
                   (opcode == 7'b0000011) ||  // load lw lbu lh lhu lb
                   (opcode == 7'b1100111) ||  // jalr
@@ -104,6 +121,7 @@ module ysyx_25110284_IDU (
 
   wire illegal_inst = ~(is_add || is_addi || is_lui || is_jalr || is_ebreak || is_lbu || is_lw || is_sw || is_sb || is_auipc || is_jal|| is_sub||is_sltiu || is_beq || is_bne || is_sltu || is_xor || is_or || is_srai || is_andi || is_sll || is_and|| is_xori|| is_srli || is_bgeu || is_slli||is_blt||is_bltu||is_bge||is_slt||is_sra||is_srl||is_lh||is_lhu||is_sh||is_ori||is_lb||is_slti||is_csrrs || is_ecall || is_csrrw || is_mret || is_fence_i);
 
+  //译码结果
   assign idu_bundle.imm          = imm;
   assign idu_bundle.is_load      = is_load;
   assign idu_bundle.is_store     = is_store;
@@ -152,10 +170,11 @@ module ysyx_25110284_IDU (
   assign idu_bundle.is_fence_i   = is_fence_i;
   assign idu_bundle.illegal_inst = illegal_inst;
 
+  //ID/EX 流水数据
   always @(*) begin
-    id_ex_payload = {
-      id_bits.pc,
-      id_bits.inst,
+    id_to_ex_payload = {
+      if_to_id_bits.pc,
+      if_to_id_bits.inst,
       idu_bundle,
       inst[11:7],
       inst[19:15],
@@ -163,23 +182,24 @@ module ysyx_25110284_IDU (
       rs1_data,
       rs2_data
 `ifndef YOSYS
-      , id_bits.fetch_cycle
+      , if_to_id_bits.fetch_cycle
 `endif
     };
   end
 
-  assign id_ready = id_ex_up_ready && !id_stall && !flush;
+  //ID/IF 反压
+  assign id_to_if_stall = !id_to_ex_free || id_hazard || flush;
 
-  ysyx_25110284_IDtoEX id_ex_reg (
-    .clk(clk),
-    .rst(rst),
-    .flush(1'b0),
-    .up_valid(id_valid && !id_stall && !flush),
-    .up_ready(id_ex_up_ready),
-    .up_bits(id_ex_payload),
-    .down_valid(ex_valid),
-    .down_ready(ex_ready),
-    .down_bits(ex_bits)
-  );
+  //ID/EX 流水寄存器
+  always @(posedge clk or posedge rst) begin
+    if (rst) begin
+      id_to_ex_valid <= 1'b0;
+      id_to_ex_bits <= '0;
+    end else if (id_to_ex_free) begin
+      id_to_ex_valid <= id_issue;
+      if (id_issue)
+        id_to_ex_bits <= id_to_ex_payload;
+    end
+  end
 
 endmodule

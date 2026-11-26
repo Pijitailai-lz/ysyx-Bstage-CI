@@ -4,36 +4,49 @@ module ysyx_25110284_EXU (
   input clk,
   input rst,
 
-  input ex_valid,
-  output ex_ready,
-  input id_to_ex_bundle_t ex_bits,
-  input mem_ready,
-  output mem_valid,
-  output ex_to_mem_bundle_t mem_bits,
+  // ID/EX 输入
+  input id_to_ex_valid,
+  input id_to_ex_bundle_t id_to_ex_bits,
 
+  // EX/LS 输出与反压
+  output ex_to_id_stall,
+  input ls_to_ex_stall,
+  output reg ex_to_ls_valid,
+  output var ex_to_ls_bundle_t ex_to_ls_bits,
+
+  // CSR 和异常入口
   input [31:0] CSR_rdata,
   input [31:0] mtvec_data,
   input [31:0] mepc_data,
 
+  // 重定向
   output redirect_valid,
   output [31:0] redirect_target,
   output icache_flush
 );
 
+  //ALU 结果
   reg [31:0] CSR_alu_result;
   reg [31:0] alu_result;
-  wire [31:0] pc = ex_bits.pc;
+
+  //EX/LS 流水控制
+  wire ex_to_ls_free = !ex_to_ls_valid || !ls_to_ex_stall;
+  ex_to_ls_bundle_t ex_to_ls_bits_payload;
+
+  //执行输入
+  wire [31:0] pc = id_to_ex_bits.pc;
   wire inst_decode_bundle_t idu_bundle;
-  assign idu_bundle = ex_bits.idu_bundle;
-  wire [31:0] rs1_data = ex_bits.rs1_data;
-  wire [31:0] rs2_data = ex_bits.rs2_data;
+  assign idu_bundle = id_to_ex_bits.idu_bundle;
+  wire [31:0] rs1_data = id_to_ex_bits.rs1_data;
+  wire [31:0] rs2_data = id_to_ex_bits.rs2_data;
+
+  //分支和跳转目标
   wire [31:0] branch_target = pc + idu_bundle.imm;
   wire [31:0] jalr_target = (rs1_data + idu_bundle.imm) & 32'hffff_fffe;
   reg        core_redirect_valid;
   reg [31:0] core_redirect_target;
-  wire ex_mem_up_ready;
-  ex_to_mem_bundle_t ex_mem_payload;
 
+  //ALU
   always @(*) begin
     alu_result = 32'h0;
     CSR_alu_result = 32'h0;
@@ -180,49 +193,52 @@ module ysyx_25110284_EXU (
     endcase
   end
 
+  //重定向
   wire fence_release =
-      ex_valid && idu_bundle.is_fence_i && ex_ready;
+      id_to_ex_valid && idu_bundle.is_fence_i && ex_to_ls_free;
 
   assign redirect_valid =
-      ex_valid && (core_redirect_valid || fence_release);
+      id_to_ex_valid && (core_redirect_valid || fence_release);
   assign redirect_target =
-      (ex_valid && idu_bundle.is_fence_i)
+      (id_to_ex_valid && idu_bundle.is_fence_i)
           ? (pc + 32'd4)
           : core_redirect_target;
   assign icache_flush = fence_release;
   wire [31:0] next_pc =
-      (ex_valid && idu_bundle.is_ebreak) ? pc :
+      (id_to_ex_valid && idu_bundle.is_ebreak) ? pc :
       redirect_valid ? redirect_target :
       (pc + 32'd4);
 
+  //EX/LS 流水数据
   always @(*) begin
-    ex_mem_payload = {
+    ex_to_ls_bits_payload = {
       pc,
-      ex_bits.inst,
+      id_to_ex_bits.inst,
       idu_bundle,
-      ex_bits.rd,
+      id_to_ex_bits.rd,
       alu_result,
       rs2_data,
       CSR_alu_result,
       next_pc
 `ifndef YOSYS
-      , ex_bits.fetch_cycle
+      , id_to_ex_bits.fetch_cycle
 `endif
     };
   end
 
-  ysyx_25110284_EXtoMEM ex_mem_reg (
-    .clk(clk),
-    .rst(rst),
-    .flush(1'b0),
-    .up_valid(ex_valid),
-    .up_ready(ex_mem_up_ready),
-    .up_bits(ex_mem_payload),
-    .down_valid(mem_valid),
-    .down_ready(mem_ready),
-    .down_bits(mem_bits)
-  );
+  //EX/ID 反压
+  assign ex_to_id_stall = !ex_to_ls_free;
 
-  assign ex_ready = ex_mem_up_ready;
+  //EX/LS 流水寄存器
+  always @(posedge clk or posedge rst) begin
+    if (rst) begin
+      ex_to_ls_valid <= 1'b0;
+      ex_to_ls_bits  <= '0;
+    end else if (ex_to_ls_free) begin
+      ex_to_ls_valid <= id_to_ex_valid;
+      if (id_to_ex_valid)
+        ex_to_ls_bits <= ex_to_ls_bits_payload;
+    end
+  end
 
 endmodule

@@ -1,8 +1,14 @@
 `ifndef NPC_DEFINES_V
 `define NPC_DEFINES_V
 
-//访存延迟
+//基础参数
 `define NPC_MEM_DELAY 3'd0
+
+`ifdef NPC_TARGET
+  `define PC_START 32'h80000000
+`elsif SOC_TARGET
+  `define PC_START 32'h30000000
+`endif
 
 // AXI 主机到从机的信号捆。当前 NPC 只发起单拍事务，
 // 但这里保留完整 AXI4 顶层接口需要的 ID/LEN/SIZE/BURST/LAST 信号。
@@ -154,7 +160,7 @@ typedef struct packed {
 `endif
 } id_to_ex_bundle_t;
 
-// EX -> MEM: 运算结果、store 数据和后续写回需要的控制信息。
+// EX -> LS: 运算结果、store 数据和后续写回需要的控制信息。
 typedef struct packed {
     logic [31:0] pc;
     logic [31:0] inst;
@@ -167,9 +173,9 @@ typedef struct packed {
 `ifndef YOSYS
     logic [63:0] fetch_cycle;
 `endif
-} ex_to_mem_bundle_t;
+} ex_to_ls_bundle_t;
 
-// MEM -> WB: 原始的 ALU 结果和 load 返回的数据都保留，供 WB 选择。
+// LS -> WB: 原始的 ALU 结果和 load 返回的数据都保留，供 WB 选择。
 typedef struct packed {
     logic [31:0] pc;
     logic [31:0] inst;
@@ -182,7 +188,7 @@ typedef struct packed {
 `ifndef YOSYS
     logic [63:0] fetch_cycle;
 `endif
-} mem_to_wb_bundle_t;
+} ls_to_wb_bundle_t;
 
 function automatic logic ysyx_inst_writes_rd(input inst_decode_bundle_t d);
     ysyx_inst_writes_rd =

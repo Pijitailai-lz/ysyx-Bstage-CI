@@ -5,17 +5,22 @@
 module ysyx_25110284_AXI_UART (
   input  clk,
   input  rst,
+
+  //总线接口
   input  axi_m2s_bundle_t axi_m2s,
   output axi_s2m_bundle_t axi_s2m
 );
 
+  //参数
   localparam RESP_OKAY   = 2'b00;
   localparam RESP_SLVERR = 2'b10;
   localparam UART_ADDR   = 32'h1000_0000;
 
+  //读响应
   reg        rvalid_r;
   reg [31:0] rdata_r;
   reg [1:0]  rresp_r;
+  //写事务
   reg        bvalid_r;
   reg [1:0]  bresp_r;
   reg [31:0] awaddr_r;
@@ -32,9 +37,10 @@ module ysyx_25110284_AXI_UART (
   wire [31:0] write_addr = aw_fire ? axi_m2s.awaddr : awaddr_r;
   wire [31:0] write_data = w_fire ? axi_m2s.wdata : wdata_r;
   wire [3:0]  write_strb = w_fire ? axi_m2s.wstrb : wstrb_r;
-  
+
   wire uart_write = (write_addr == UART_ADDR) & |write_strb;
 
+  //总线响应
   always @(*) begin
     axi_s2m = '0;
     axi_s2m.arready = !rvalid_r;
@@ -48,6 +54,7 @@ module ysyx_25110284_AXI_UART (
     axi_s2m.bresp   = bresp_r;
   end
 
+  //总线状态机
   always @(posedge clk or posedge rst) begin
     if (rst) begin
       rvalid_r <= 1'b0;

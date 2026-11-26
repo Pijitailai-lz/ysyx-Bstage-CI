@@ -2,22 +2,31 @@
 
 module ysyx_25110284_LSU (
   input clk, input rst,
-  input mem_valid,
-  output mem_ready,
-  input ex_to_mem_bundle_t mem_bits,
-  input wb_ready,
-  output wb_valid,
-  output mem_to_wb_bundle_t wb_bits,
+
+  // EX/LS 输入
+  input ex_to_ls_valid,
+  input ex_to_ls_bundle_t ex_to_ls_bits,
+
+  // LS/EX 反压
+  output ls_to_ex_stall,
+
+  // LS/WB 输出
+  output reg ls_to_wb_valid,
+  output var ls_to_wb_bundle_t ls_to_wb_bits,
+
+  //统计
 `ifndef YOSYS
-  input [31:0] pc,                       //统计
-  output [1:0] observe_access_type,      //统计
-  output [1:0] observe_complete,         //统计
-  output       observe_stalled,          //统计
+  input [31:0] pc,
+  output [1:0] observe_access_type,
+  output [1:0] observe_complete,
+  output       observe_stalled,
 `ifdef NPC_TARGET
-  output [31:0] mem_wdata,               //统计
-  output [3:0] mem_wmask,                //统计
+  output [31:0] ls_wdata,
+  output [3:0] ls_wmask,
 `endif
 `endif
+
+  //总线接口
   output axi_m2s_bundle_t axi_m2s,
   input  axi_s2m_bundle_t axi_s2m
 );
@@ -27,22 +36,23 @@ module ysyx_25110284_LSU (
   import "DPI-C" function void notify_ebreak(input int ebreak_code, input int pc);
 `endif
 
-  // addr 是软件请求的实际字节地址。
-  reg [3:0] wmask; reg [31:0] wdata;
+  //流水线输入
+  reg [3:0] wmask;
+  reg [31:0] wdata;
   reg [31:0] load_data;
   wire [31:0] addr;
-  wire inst_valid = mem_valid;
-  wire inst_decode_bundle_t idu_bundle = mem_bits.idu_bundle;
-  wire [31:0] alu_result = mem_bits.alu_result;
-  wire [31:0] rs2_data = mem_bits.store_data;
-  wire mem_wb_up_ready;
-  mem_to_wb_bundle_t mem_wb_payload;
+  wire inst_valid = ex_to_ls_valid;
+  wire inst_decode_bundle_t idu_bundle = ex_to_ls_bits.idu_bundle;
+  wire [31:0] alu_result = ex_to_ls_bits.alu_result;
+  wire [31:0] rs2_data = ex_to_ls_bits.store_data;
+  ls_to_wb_bundle_t ls_to_wb_payload;
 
+  //软件请求的实际字节地址
   assign addr = alu_result;
 `ifndef YOSYS
 `ifdef NPC_TARGET
-  assign mem_wmask = wmask; //统计
-  assign mem_wdata = wdata; //统计
+  assign ls_wmask = wmask;
+  assign ls_wdata = wdata;
 `endif
 `endif
 
@@ -152,21 +162,19 @@ module ysyx_25110284_LSU (
   wire lsu_r_fire  = axi_s2m.rvalid & axi_m2s.rready;
   wire lsu_b_fire  = axi_s2m.bvalid & axi_m2s.bready;
 `ifndef YOSYS
-  localparam [1:0] OBS_NONE  = 2'd0; //统计
-  localparam [1:0] OBS_LOAD  = 2'd1; //统计
-  localparam [1:0] OBS_STORE = 2'd2; //统计
-
+  localparam [1:0] OBS_NONE  = 2'd0;
+  localparam [1:0] OBS_LOAD  = 2'd1;
+  localparam [1:0] OBS_STORE = 2'd2;
   assign observe_access_type =
-      idu_bundle.is_load  ? OBS_LOAD :  //统计
-      idu_bundle.is_store ? OBS_STORE : //统计
-                            OBS_NONE;   //统计
+      idu_bundle.is_load  ? OBS_LOAD :
+      idu_bundle.is_store ? OBS_STORE :
+                            OBS_NONE;
   assign observe_complete =
-      lsu_r_fire ? OBS_LOAD :  //统计
-      lsu_b_fire ? OBS_STORE : //统计
-                   OBS_NONE;   //统计
+      lsu_r_fire ? OBS_LOAD :
+      lsu_b_fire ? OBS_STORE :
+                   OBS_NONE;
   assign observe_stalled =
-      (observe_access_type != OBS_NONE) && !mem_ready; //统计
-
+      (observe_access_type != OBS_NONE) && ls_to_ex_stall;
   // 响应里的 bit1: 0 = OKAY/EXOKAY, 1 = SLVERR/DECERR
   wire load_bad    = lsu_r_fire & axi_s2m.rresp[1];
   wire store_bad   = lsu_b_fire & axi_s2m.bresp[1];
@@ -229,7 +237,7 @@ module ysyx_25110284_LSU (
     end
   end
 
-  // MEM 级只能在本条指令完成时被下一条指令替换。
+  // LS 级只能在本条指令完成时被下一条指令替换。
   wire lsu_busy;
   assign lsu_busy =
       ((lsu_state == LSU_IDLE) &
@@ -237,35 +245,34 @@ module ysyx_25110284_LSU (
       ((lsu_state == LSU_WAIT_R) & !lsu_r_fire) |
       ((lsu_state == LSU_WAIT_B) & !lsu_b_fire);
 
-  wire mem_done = !lsu_busy;
+  wire ls_done = !lsu_busy;
 
   always @(*) begin
-    mem_wb_payload = {
-      mem_bits.pc,
-      mem_bits.inst,
-      mem_bits.idu_bundle,
-      mem_bits.rd,
-      mem_bits.alu_result,
+    ls_to_wb_payload = {
+      ex_to_ls_bits.pc,
+      ex_to_ls_bits.inst,
+      ex_to_ls_bits.idu_bundle,
+      ex_to_ls_bits.rd,
+      ex_to_ls_bits.alu_result,
       load_data,
-      mem_bits.CSR_alu_result,
-      mem_bits.next_pc
+      ex_to_ls_bits.CSR_alu_result,
+      ex_to_ls_bits.next_pc
 `ifndef YOSYS
-      , mem_bits.fetch_cycle
+      , ex_to_ls_bits.fetch_cycle
 `endif
     };
   end
 
-  ysyx_25110284_MEMtoWB mem_wb_reg (
-    .clk(clk),
-    .rst(rst),
-    .flush(1'b0),
-    .up_valid(mem_valid && mem_done),
-    .up_ready(mem_wb_up_ready),
-    .up_bits(mem_wb_payload),
-    .down_valid(wb_valid),
-    .down_ready(wb_ready),
-    .down_bits(wb_bits)
-  );
+  assign ls_to_ex_stall = !ls_done;
 
-  assign mem_ready = mem_done && mem_wb_up_ready;
+  always @(posedge clk or posedge rst) begin
+    if (rst) begin
+      ls_to_wb_valid <= 1'b0;
+      ls_to_wb_bits  <= '0;
+    end else begin
+      ls_to_wb_valid <= ex_to_ls_valid && ls_done;
+      if (ex_to_ls_valid && ls_done)
+        ls_to_wb_bits <= ls_to_wb_payload;
+    end
+  end
 endmodule

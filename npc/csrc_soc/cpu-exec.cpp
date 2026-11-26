@@ -58,7 +58,7 @@ void soc_tick(VysyxSoCFull *top) {
 
 #ifdef CONFIG_SOC_DIFFTEST
     // CLINT 在 CPU 内部，不经过下面观察的 SoC 外部 AXI 接口。
-    if (CPU(inst_valid) && (CPU(mem_ren) || CPU(mem_wen)) &&
+    if (CPU(inst_valid) && (CPU(ls_ren) || CPU(ls_wen)) &&
         CPU(alu_result) >= 0x02000000u && CPU(alu_result) < 0x02010000u) {
         dev_access = true;
     }

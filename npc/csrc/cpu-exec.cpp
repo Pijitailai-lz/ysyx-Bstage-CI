@@ -67,7 +67,7 @@ void execute_once(Vysyx_25110284* top) {
     if (npc_state.state != NPC_RUNNING) return;
 
     uint32_t addr = (uint32_t)NPC_OBS(alu_result);
-    if (NPC_OBS(inst_valid) && (NPC_OBS(mem_ren) || NPC_OBS(mem_wen)) &&
+    if (NPC_OBS(inst_valid) && (NPC_OBS(ls_ren) || NPC_OBS(ls_wen)) &&
         !difftest_memory_addr(addr)) {
         dev_access = true;
     }

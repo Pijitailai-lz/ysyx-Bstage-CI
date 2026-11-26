@@ -3,12 +3,17 @@
 module ysyx_25110284_WBU (
   input        clk,
   input        rst,
-  input        wb_valid,
-  input mem_to_wb_bundle_t wb_bits,
+
+  //LS/WB 输入
+  input        ls_to_wb_valid,
+  input ls_to_wb_bundle_t ls_to_wb_bits,
+
+  //仿真
 `ifndef YOSYS
   input [31:0] ebreak_code,
 `endif
 
+  //写回结果
   output reg [31:0] write_data,
   output [31:0] CSR_wdata,
   output        write_en,
@@ -18,50 +23,54 @@ module ysyx_25110284_WBU (
   import "DPI-C" function void notify_ebreak(input int ebreak_code, input int pc);
 `endif
 
+  //写回数据选择
   always @(*) begin
-    if (wb_bits.idu_bundle.is_jal || wb_bits.idu_bundle.is_jalr)
-      write_data = wb_bits.pc + 32'd4;
-    else if (wb_bits.idu_bundle.is_load)
-      write_data = wb_bits.load_data;
+    if (ls_to_wb_bits.idu_bundle.is_jal || ls_to_wb_bits.idu_bundle.is_jalr)
+      write_data = ls_to_wb_bits.pc + 32'd4;
+    else if (ls_to_wb_bits.idu_bundle.is_load)
+      write_data = ls_to_wb_bits.load_data;
     else
-      write_data = wb_bits.alu_result;
+      write_data = ls_to_wb_bits.alu_result;
   end
 
+  //通用寄存器写使能
   assign write_en =
-      wb_bits.idu_bundle.is_add ||
-      wb_bits.idu_bundle.is_addi ||
-      wb_bits.idu_bundle.is_lui ||
-      wb_bits.idu_bundle.is_load ||
-      wb_bits.idu_bundle.is_jalr ||
-      wb_bits.idu_bundle.is_auipc ||
-      wb_bits.idu_bundle.is_jal ||
-      wb_bits.idu_bundle.is_sub ||
-      wb_bits.idu_bundle.is_sltiu ||
-      wb_bits.idu_bundle.is_sltu ||
-      wb_bits.idu_bundle.is_xor ||
-      wb_bits.idu_bundle.is_or ||
-      wb_bits.idu_bundle.is_srai ||
-      wb_bits.idu_bundle.is_andi ||
-      wb_bits.idu_bundle.is_sll ||
-      wb_bits.idu_bundle.is_and ||
-      wb_bits.idu_bundle.is_xori ||
-      wb_bits.idu_bundle.is_srli ||
-      wb_bits.idu_bundle.is_slli ||
-      wb_bits.idu_bundle.is_slt ||
-      wb_bits.idu_bundle.is_sra ||
-      wb_bits.idu_bundle.is_srl ||
-      wb_bits.idu_bundle.is_ori ||
-      wb_bits.idu_bundle.is_slti ||
-      wb_bits.idu_bundle.is_csrrs ||
-      wb_bits.idu_bundle.is_csrrw;
+      ls_to_wb_bits.idu_bundle.is_add ||
+      ls_to_wb_bits.idu_bundle.is_addi ||
+      ls_to_wb_bits.idu_bundle.is_lui ||
+      ls_to_wb_bits.idu_bundle.is_load ||
+      ls_to_wb_bits.idu_bundle.is_jalr ||
+      ls_to_wb_bits.idu_bundle.is_auipc ||
+      ls_to_wb_bits.idu_bundle.is_jal ||
+      ls_to_wb_bits.idu_bundle.is_sub ||
+      ls_to_wb_bits.idu_bundle.is_sltiu ||
+      ls_to_wb_bits.idu_bundle.is_sltu ||
+      ls_to_wb_bits.idu_bundle.is_xor ||
+      ls_to_wb_bits.idu_bundle.is_or ||
+      ls_to_wb_bits.idu_bundle.is_srai ||
+      ls_to_wb_bits.idu_bundle.is_andi ||
+      ls_to_wb_bits.idu_bundle.is_sll ||
+      ls_to_wb_bits.idu_bundle.is_and ||
+      ls_to_wb_bits.idu_bundle.is_xori ||
+      ls_to_wb_bits.idu_bundle.is_srli ||
+      ls_to_wb_bits.idu_bundle.is_slli ||
+      ls_to_wb_bits.idu_bundle.is_slt ||
+      ls_to_wb_bits.idu_bundle.is_sra ||
+      ls_to_wb_bits.idu_bundle.is_srl ||
+      ls_to_wb_bits.idu_bundle.is_ori ||
+      ls_to_wb_bits.idu_bundle.is_slti ||
+      ls_to_wb_bits.idu_bundle.is_csrrs ||
+      ls_to_wb_bits.idu_bundle.is_csrrw;
 
-  assign CSR_wdata = wb_bits.CSR_alu_result;
-  assign CSR_en = ysyx_inst_is_csr(wb_bits.idu_bundle);
+  //CSR 写回
+  assign CSR_wdata = ls_to_wb_bits.CSR_alu_result;
+  assign CSR_en = ysyx_inst_is_csr(ls_to_wb_bits.idu_bundle);
 
 `ifndef YOSYS
+  //仿真结束
   always @(posedge clk) begin
-    if (!rst && wb_valid && wb_bits.idu_bundle.is_ebreak)
-      notify_ebreak(ebreak_code, wb_bits.pc);
+    if (!rst && ls_to_wb_valid && ls_to_wb_bits.idu_bundle.is_ebreak)
+      notify_ebreak(ebreak_code, ls_to_wb_bits.pc);
   end
 `endif
 
