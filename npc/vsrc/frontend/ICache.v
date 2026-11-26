@@ -190,19 +190,20 @@ module ysyx_25110284_ICache #(
       for (i = 0; i < BLOCKS; i = i + 1) begin
         cache_valid[i] <= 1'b0;
       end
-    end else if (fence_icache_flush) begin
-      state <= IDLE;
-      response_valid <= 1'b0;
-      discard_response <= 1'b0;
-      for (i = 0; i < BLOCKS; i = i + 1) begin
-        cache_valid[i] <= 1'b0;
-      end
     end else begin
+      //fence.i 无条件失效整个ICache
+      if (fence_icache_flush) begin
+        for (i = 0; i < BLOCKS; i = i + 1) begin
+          cache_valid[i] <= 1'b0;
+        end
+      end
+
+      //fence.i 也包含在 cancel 中，未完成填块统一走 discard 收尾
       if (cancel) begin
         response_valid <= 1'b0;
-        if (state == HIT_RESP || state == FILL_RESP)
+        if (state == HIT_RESP || state == FILL_RESP) begin
           state <= IDLE;
-        else if (state == MISS_AR || state == MISS_R) begin
+        end else if (state == MISS_AR || state == MISS_R) begin
           discard_response <= 1'b1;
           cache_valid[request_index] <= 1'b0;
         end
@@ -210,7 +211,7 @@ module ysyx_25110284_ICache #(
 
       case (state)
         IDLE: begin
-          if (req_valid && req_ready) begin
+          if (req_valid && req_ready && !cancel) begin
             discard_response <= 1'b0;
             request_addr <= req_addr;
             request_tag <= lookup_tag;
@@ -246,7 +247,8 @@ module ysyx_25110284_ICache #(
         MISS_R: begin
           if (r_fire) begin
             //是否写入 cache
-            if (request_cacheable && !cancel && !discard_response) begin
+            if (request_cacheable &&
+                !cancel && !discard_response) begin
               cache_data[request_index][filling_word_index] <=
                   axi_s2m.rdata;
             end

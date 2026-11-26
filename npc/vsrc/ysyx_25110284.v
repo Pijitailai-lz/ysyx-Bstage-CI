@@ -71,6 +71,14 @@ module ysyx_25110284 #(
   output  [3:0] io_slave_rid
 );
 
+  //总线信号
+  axi_m2s_bundle_t ifu_m2s;
+  axi_s2m_bundle_t ifu_s2m;
+  axi_m2s_bundle_t lsu_m2s;
+  axi_s2m_bundle_t lsu_s2m;
+  axi_m2s_bundle_t soc_m2s;
+  axi_s2m_bundle_t soc_s2m;
+
   // ---------------------------------------------------------------- IF ---
   wire if_to_id_valid;
   wire id_to_if_stall;
@@ -109,14 +117,6 @@ module ysyx_25110284 #(
   wire [31:0] CSR_rdata;
   wire [31:0] mtvec_data;
   wire [31:0] mepc_data;
-
-  //总线信号
-  axi_m2s_bundle_t ifu_m2s;
-  axi_s2m_bundle_t ifu_s2m;
-  axi_m2s_bundle_t lsu_m2s;
-  axi_s2m_bundle_t lsu_s2m;
-  axi_m2s_bundle_t soc_m2s;
-  axi_s2m_bundle_t soc_s2m;
 
   // ================================================================ 统计 ===
 `ifndef YOSYS
@@ -253,11 +253,15 @@ module ysyx_25110284 #(
   );
 
   // 当前不做数据前递，依赖在途写寄存器时冻结 ID。
-  wire [3:0] if_to_id_rs1_idx = if_to_id_bits.inst[18:15];
-  wire [3:0] if_to_id_rs2_idx = if_to_id_bits.inst[23:20];
+  //当前 IF/ID 指令的 rs1/rs2 编号
+  wire [3:0] if_to_id_rs1 = if_to_id_bits.inst[18:15];
+  wire [3:0] if_to_id_rs2 = if_to_id_bits.inst[23:20];
+
+  //当前指令是否真的使用 rs1/rs2
   wire id_uses_rs1 = ysyx_inst_uses_rs1(idu_bundle);
   wire id_uses_rs2 = ysyx_inst_uses_rs2(idu_bundle);
 
+  //是否写rd
   wire id_to_ex_writes_rd =
       id_to_ex_valid && ysyx_inst_writes_rd(id_to_ex_bits.idu_bundle) &&
       (id_to_ex_bits.rd[3:0] != 4'd0);
@@ -268,16 +272,18 @@ module ysyx_25110284 #(
       ls_to_wb_valid && ysyx_inst_writes_rd(ls_to_wb_bits.idu_bundle) &&
       (ls_to_wb_bits.rd[3:0] != 4'd0);
 
+  //数据冒险：
   wire data_hazard =
-      if_to_id_valid &&
-      ((id_uses_rs1 && (if_to_id_rs1_idx != 4'd0) &&
-        ((id_to_ex_writes_rd  && (id_to_ex_bits.rd[3:0]  == if_to_id_rs1_idx)) ||
-         (ex_to_ls_writes_rd && (ex_to_ls_bits.rd[3:0] == if_to_id_rs1_idx)) ||
-         (ls_to_wb_writes_rd && (ls_to_wb_bits.rd[3:0] == if_to_id_rs1_idx)))) ||
-       (id_uses_rs2 && (if_to_id_rs2_idx != 4'd0) &&
-        ((id_to_ex_writes_rd  && (id_to_ex_bits.rd[3:0]  == if_to_id_rs2_idx)) ||
-         (ex_to_ls_writes_rd && (ex_to_ls_bits.rd[3:0] == if_to_id_rs2_idx)) ||
-         (ls_to_wb_writes_rd && (ls_to_wb_bits.rd[3:0] == if_to_id_rs2_idx)))));
+      if_to_id_valid && //有一条有效指令
+      ((id_uses_rs1 && (if_to_id_rs1 != 4'd0) && //使用 rs1
+        //检查 ID/EX、EX/LS、LS/WB 是否写入相同的寄存器
+        ((id_to_ex_writes_rd  && (id_to_ex_bits.rd[3:0]  == if_to_id_rs1)) ||
+         (ex_to_ls_writes_rd && (ex_to_ls_bits.rd[3:0] == if_to_id_rs1)) ||
+         (ls_to_wb_writes_rd && (ls_to_wb_bits.rd[3:0] == if_to_id_rs1)))) ||
+       (id_uses_rs2 && (if_to_id_rs2 != 4'd0) &&
+        ((id_to_ex_writes_rd  && (id_to_ex_bits.rd[3:0]  == if_to_id_rs2)) ||
+         (ex_to_ls_writes_rd && (ex_to_ls_bits.rd[3:0] == if_to_id_rs2)) ||
+         (ls_to_wb_writes_rd && (ls_to_wb_bits.rd[3:0] == if_to_id_rs2)))));
 
   wire csr_hazard =
       if_to_id_valid && ysyx_inst_is_csr(idu_bundle) &&
