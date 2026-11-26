@@ -36,7 +36,15 @@ module ysyx_25110284_IFU #(
   wire [31:0] cache_resp_inst;
 
   //流水寄存器握手
-  wire fetch_fire = if_to_id_valid && !id_to_if_stall;
+  wire fetch_fire =
+      if_to_id_valid && !id_to_if_stall && !redirect_valid;
+
+  //ID取走当前指令的同一周期，向ICache请求PC+4
+  wire cache_req_valid =
+      (!if_to_id_valid || fetch_fire) && !redirect_valid;
+  wire [31:0] cache_req_addr =
+      if_to_id_valid ? (if_to_id_bits.pc + 32'd4)
+                     : if_to_id_bits.pc;
 
 `ifndef YOSYS
   assign fetch_pc = if_to_id_bits.pc;
@@ -146,9 +154,9 @@ module ysyx_25110284_IFU #(
     .rst(rst),
     .flush(icache_flush),
     .cancel(redirect_valid),
-    .req_valid(!if_to_id_valid && !redirect_valid),
+    .req_valid(cache_req_valid),
     .req_ready(cache_req_ready),
-    .req_addr(if_to_id_bits.pc),
+    .req_addr(cache_req_addr),
     .resp_valid(cache_resp_valid),
     .resp_ready(!if_to_id_valid && !redirect_valid),
     .resp_inst(cache_resp_inst),
