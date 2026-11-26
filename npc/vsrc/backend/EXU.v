@@ -31,7 +31,6 @@ module ysyx_25110284_EXU (
 
   //EX/LS 流水控制
   wire ex_to_ls_free = !ex_to_ls_valid || !ls_to_ex_stall;
-  ex_to_ls_bundle_t ex_to_ls_bits_payload;
 
   //执行输入
   wire [31:0] pc = id_to_ex_bits.pc;
@@ -209,23 +208,6 @@ module ysyx_25110284_EXU (
       redirect_valid ? redirect_target :
       (pc + 32'd4);
 
-  //EX/LS 流水数据
-  always @(*) begin
-    ex_to_ls_bits_payload = {
-      pc,
-      id_to_ex_bits.inst,
-      idu_bundle,
-      id_to_ex_bits.rd,
-      alu_result,
-      rs2_data,
-      CSR_alu_result,
-      next_pc
-`ifndef YOSYS
-      , id_to_ex_bits.fetch_cycle
-`endif
-    };
-  end
-
   //EX/ID 反压
   assign ex_to_id_stall = !ex_to_ls_free;
 
@@ -236,8 +218,19 @@ module ysyx_25110284_EXU (
       ex_to_ls_bits  <= '0;
     end else if (ex_to_ls_free) begin
       ex_to_ls_valid <= id_to_ex_valid;
-      if (id_to_ex_valid)
-        ex_to_ls_bits <= ex_to_ls_bits_payload;
+      if (id_to_ex_valid) begin
+        ex_to_ls_bits.pc             <= pc;
+        ex_to_ls_bits.inst           <= id_to_ex_bits.inst;
+        ex_to_ls_bits.idu_bundle     <= idu_bundle;
+        ex_to_ls_bits.rd             <= id_to_ex_bits.rd;
+        ex_to_ls_bits.alu_result     <= alu_result;
+        ex_to_ls_bits.store_data     <= rs2_data;
+        ex_to_ls_bits.CSR_alu_result <= CSR_alu_result;
+        ex_to_ls_bits.next_pc        <= next_pc;
+`ifndef YOSYS
+        ex_to_ls_bits.fetch_cycle <= id_to_ex_bits.fetch_cycle;
+`endif
+      end
     end
   end
 

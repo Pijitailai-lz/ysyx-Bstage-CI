@@ -29,7 +29,6 @@ module ysyx_25110284_IDU (
 );
 
   //流水线控制
-  id_to_ex_bundle_t id_to_ex_payload;
   wire id_to_ex_free = !id_to_ex_valid || !ex_to_id_stall;
   wire id_issue = if_to_id_valid && !id_hazard && !flush;
 
@@ -170,23 +169,6 @@ module ysyx_25110284_IDU (
   assign idu_bundle.is_fence_i   = is_fence_i;
   assign idu_bundle.illegal_inst = illegal_inst;
 
-  //ID/EX 流水数据
-  always @(*) begin
-    id_to_ex_payload = {
-      if_to_id_bits.pc,
-      if_to_id_bits.inst,
-      idu_bundle,
-      inst[11:7],
-      inst[19:15],
-      inst[24:20],
-      rs1_data,
-      rs2_data
-`ifndef YOSYS
-      , if_to_id_bits.fetch_cycle
-`endif
-    };
-  end
-
   //ID/IF 反压
   assign id_to_if_stall = !id_to_ex_free || id_hazard || flush;
 
@@ -197,8 +179,19 @@ module ysyx_25110284_IDU (
       id_to_ex_bits <= '0;
     end else if (id_to_ex_free) begin
       id_to_ex_valid <= id_issue;
-      if (id_issue)
-        id_to_ex_bits <= id_to_ex_payload;
+      if (id_issue) begin
+        id_to_ex_bits.pc         <= if_to_id_bits.pc;
+        id_to_ex_bits.inst       <= if_to_id_bits.inst;
+        id_to_ex_bits.idu_bundle <= idu_bundle;
+        id_to_ex_bits.rd         <= inst[11:7];
+        id_to_ex_bits.rs1        <= inst[19:15];
+        id_to_ex_bits.rs2        <= inst[24:20];
+        id_to_ex_bits.rs1_data   <= rs1_data;
+        id_to_ex_bits.rs2_data   <= rs2_data;
+`ifndef YOSYS
+        id_to_ex_bits.fetch_cycle <= if_to_id_bits.fetch_cycle;
+`endif
+      end
     end
   end
 

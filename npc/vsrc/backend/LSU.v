@@ -45,7 +45,6 @@ module ysyx_25110284_LSU (
   wire inst_decode_bundle_t idu_bundle = ex_to_ls_bits.idu_bundle;
   wire [31:0] alu_result = ex_to_ls_bits.alu_result;
   wire [31:0] rs2_data = ex_to_ls_bits.store_data;
-  ls_to_wb_bundle_t ls_to_wb_payload;
 
   //软件请求的实际字节地址
   assign addr = alu_result;
@@ -247,22 +246,6 @@ module ysyx_25110284_LSU (
 
   wire ls_done = !lsu_busy;
 
-  always @(*) begin
-    ls_to_wb_payload = {
-      ex_to_ls_bits.pc,
-      ex_to_ls_bits.inst,
-      ex_to_ls_bits.idu_bundle,
-      ex_to_ls_bits.rd,
-      ex_to_ls_bits.alu_result,
-      load_data,
-      ex_to_ls_bits.CSR_alu_result,
-      ex_to_ls_bits.next_pc
-`ifndef YOSYS
-      , ex_to_ls_bits.fetch_cycle
-`endif
-    };
-  end
-
   assign ls_to_ex_stall = !ls_done;
 
   always @(posedge clk or posedge rst) begin
@@ -271,8 +254,19 @@ module ysyx_25110284_LSU (
       ls_to_wb_bits  <= '0;
     end else begin
       ls_to_wb_valid <= ex_to_ls_valid && ls_done;
-      if (ex_to_ls_valid && ls_done)
-        ls_to_wb_bits <= ls_to_wb_payload;
+      if (ex_to_ls_valid && ls_done) begin
+        ls_to_wb_bits.pc             <= ex_to_ls_bits.pc;
+        ls_to_wb_bits.inst           <= ex_to_ls_bits.inst;
+        ls_to_wb_bits.idu_bundle     <= ex_to_ls_bits.idu_bundle;
+        ls_to_wb_bits.rd             <= ex_to_ls_bits.rd;
+        ls_to_wb_bits.alu_result     <= ex_to_ls_bits.alu_result;
+        ls_to_wb_bits.load_data      <= load_data;
+        ls_to_wb_bits.CSR_alu_result <= ex_to_ls_bits.CSR_alu_result;
+        ls_to_wb_bits.next_pc        <= ex_to_ls_bits.next_pc;
+`ifndef YOSYS
+        ls_to_wb_bits.fetch_cycle <= ex_to_ls_bits.fetch_cycle;
+`endif
+      end
     end
   end
 endmodule

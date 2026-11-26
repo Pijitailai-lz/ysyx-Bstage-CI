@@ -30,29 +30,17 @@ module ysyx_25110284_IFU #(
   input  axi_s2m_bundle_t axi_s2m
 );
 
-  reg [31:0] pc_r;           // 当前取指地址
-  reg [31:0] latch_data;     // 锁存的指令
-  reg inst_valid_r;          // 锁存的指令是否有效
-
   //cache请求和响应
   wire cache_req_ready;
   wire cache_resp_valid;
   wire [31:0] cache_resp_inst;
 
   //流水寄存器握手
-  wire fetch_valid = inst_valid_r;
-  wire fetch_ready = !if_to_id_valid || !id_to_if_stall;
-  wire fetch_fire = fetch_valid && fetch_ready;
-
-  //流水寄存器数据
-  if_to_id_bundle_t fetch_bits;
-  assign fetch_bits.pc = pc_r;
-  assign fetch_bits.inst = latch_data;
+  wire fetch_fire = if_to_id_valid && !id_to_if_stall;
 
 `ifndef YOSYS
-  assign fetch_pc = pc_r;
+  assign fetch_pc = if_to_id_bits.pc;
   reg [63:0] sim_cycle;
-  reg [63:0] fetch_start_cycle;
 
   wire cache_hit_event;
   wire cache_miss_event;
@@ -74,13 +62,11 @@ module ysyx_25110284_IFU #(
   localparam [3:0] OBS_BYPASS_RESP = 4'd8;
   localparam [3:0] OBS_OTHER       = 4'd9;
 
-  assign fetch_bits.fetch_cycle = fetch_start_cycle;
-
   always @(*) begin
     observe_status = OBS_OTHER;
     if (fetch_fire)
       observe_status = OBS_FETCH;
-    else if (fetch_valid && !fetch_ready)
+    else if (if_to_id_valid && id_to_if_stall)
       observe_status = OBS_STALL;
     else if (axi_m2s.arvalid && !axi_s2m.arready)
       observe_status = OBS_AR_WAIT;
@@ -111,57 +97,43 @@ module ysyx_25110284_IFU #(
   always @(posedge clk or posedge rst) begin
     //复位
     if (rst) begin
-      pc_r <= `PC_START;
-      inst_valid_r <= 1'b0;
-      latch_data <= 32'b0;
+      if_to_id_valid <= 1'b0;
+      if_to_id_bits.pc <= `PC_START;
+      if_to_id_bits.inst <= 32'b0;
 
 `ifndef YOSYS
       sim_cycle <= 64'b0;
-      fetch_start_cycle <= 64'b0;
+      if_to_id_bits.fetch_cycle <= 64'b0;
 `endif
 
     //重定向
     end else if (redirect_valid) begin
-      pc_r <= redirect_target;
-      inst_valid_r <= 1'b0;
+      if_to_id_bits.pc <= redirect_target;
+      if_to_id_valid <= 1'b0;
 
 `ifndef YOSYS
       sim_cycle <= sim_cycle + 64'd1;
-      fetch_start_cycle <= sim_cycle + 64'd1;
+      if_to_id_bits.fetch_cycle <= sim_cycle + 64'd1;
 `endif
 
     end else begin
 `ifndef YOSYS
       sim_cycle <= sim_cycle + 64'd1;
 `endif
-      //cache响应有效且当前没有锁存指令时，锁存指令并标记有效
-      if (cache_resp_valid && !inst_valid_r) begin
-        latch_data <= cache_resp_inst;
-        inst_valid_r <= 1'b1;
+      //cache响应有效且IF/ID为空时，锁存指令并标记有效
+      if (cache_resp_valid && !if_to_id_valid) begin
+        if_to_id_bits.inst <= cache_resp_inst;
+        if_to_id_valid <= 1'b1;
       end
-      //指令送入流水寄存器
+      //ID接收当前指令后，按顺序取下一指令
       if (fetch_fire) begin
-        pc_r <= pc_r + 32'd4;
-        inst_valid_r <= 1'b0;
+        if_to_id_bits.pc <= if_to_id_bits.pc + 32'd4;
+        if_to_id_valid <= 1'b0;
 
 `ifndef YOSYS
-        fetch_start_cycle <= sim_cycle + 64'd1;
+        if_to_id_bits.fetch_cycle <= sim_cycle + 64'd1;
 `endif
       end
-    end
-  end
-
-  //流水逻辑
-  always @(posedge clk or posedge rst) begin
-    if (rst) begin
-      if_to_id_valid <= 1'b0;
-      if_to_id_bits  <= '0;
-    end else if (redirect_valid) begin
-      if_to_id_valid <= 1'b0;
-    end else if (fetch_ready) begin
-      if_to_id_valid <= fetch_valid;
-      if (fetch_valid)
-        if_to_id_bits <= fetch_bits;
     end
   end
 
@@ -174,11 +146,11 @@ module ysyx_25110284_IFU #(
     .rst(rst),
     .flush(icache_flush),
     .cancel(redirect_valid),
-    .req_valid(!inst_valid_r && !redirect_valid),
+    .req_valid(!if_to_id_valid && !redirect_valid),
     .req_ready(cache_req_ready),
-    .req_addr(pc_r),
+    .req_addr(if_to_id_bits.pc),
     .resp_valid(cache_resp_valid),
-    .resp_ready(!inst_valid_r && !redirect_valid),
+    .resp_ready(!if_to_id_valid && !redirect_valid),
     .resp_inst(cache_resp_inst),
 
 `ifndef YOSYS
