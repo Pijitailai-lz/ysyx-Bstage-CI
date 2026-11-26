@@ -64,7 +64,10 @@ module ysyx_25110284_WBU (
 
   //CSR 写回
   assign CSR_wdata = ls_to_wb_bits.CSR_alu_result;
-  assign CSR_en =  ls_to_wb_bits.idu_bundle.is_csrrs || ls_to_wb_bits.idu_bundle.is_csrrw;
+  assign CSR_en =
+      ls_to_wb_bits.idu_bundle.is_csrrw ||
+      (ls_to_wb_bits.idu_bundle.is_csrrs &&
+       (ls_to_wb_bits.inst[19:15] != 5'd0));
 
 `ifndef YOSYS
   //仿真结束

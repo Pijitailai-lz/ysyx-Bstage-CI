@@ -29,14 +29,15 @@ module ysyx_25110284_CSR (
   reg [31:0] mcause;
   wire [31:0] mvendorid = 32'h79737978;
   wire [31:0] marchid   = 32'h17F270C;
+  wire csr_commit = ls_to_wb_valid && ls_to_wb_en;
 
   //mcycle 计数
   always @(posedge clk or posedge rst) begin
     if (rst) begin
       mcycle_counter <= 64'b0;
-    end else if (ls_to_wb_en && (ls_to_wb_addr == 12'hB00)) begin
+    end else if (csr_commit && (ls_to_wb_addr == 12'hB00)) begin
       mcycle_counter[31:0] <= ls_to_wb_wdata;
-    end else if (ls_to_wb_en && (ls_to_wb_addr == 12'hB80)) begin
+    end else if (csr_commit && (ls_to_wb_addr == 12'hB80)) begin
       mcycle_counter[63:32] <= ls_to_wb_wdata;
     end else begin
       mcycle_counter <= mcycle_counter + 1;
@@ -53,7 +54,7 @@ module ysyx_25110284_CSR (
     end else if (ls_to_wb_valid && ls_to_wb_bundle.is_ecall) begin
       mepc   <= ls_to_wb_pc;
       mcause <= 32'd11;
-    end else if (ls_to_wb_valid && ls_to_wb_en) begin
+    end else if (csr_commit) begin
       case (ls_to_wb_addr)
         12'h300: mstatus <= ls_to_wb_wdata;
         12'h305: mtvec   <= ls_to_wb_wdata;
