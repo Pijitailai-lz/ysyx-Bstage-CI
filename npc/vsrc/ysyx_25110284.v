@@ -89,7 +89,7 @@ module ysyx_25110284 #(
   // ---------------------------------------------------------------- EX ---
   wire redirect_valid;
   wire [31:0] redirect_target;
-  wire icache_flush;
+  wire fence_icache_flush;
 
   wire                ex_to_ls_valid;
   wire                ls_to_ex_stall;
@@ -219,7 +219,7 @@ module ysyx_25110284 #(
     .rst(reset),
     .redirect_valid(redirect_valid),
     .redirect_target(redirect_target),
-    .icache_flush(icache_flush),
+    .fence_icache_flush(fence_icache_flush),
     .id_to_if_stall(id_to_if_stall),
     .if_to_id_valid(if_to_id_valid),
     .if_to_id_bits(if_to_id_bits),
@@ -240,7 +240,7 @@ module ysyx_25110284 #(
     .DATA_WIDTH(32)
   ) regfile_inst (
     .clk(clock),
-    .wen(ls_to_wb_valid && wb_write_en),
+    .wen(wb_write_en),
     .waddr(ls_to_wb_bits.rd[3:0]),
     .wdata(wb_write_data),
     .raddr1(if_to_id_bits.inst[18:15]),
@@ -296,7 +296,7 @@ module ysyx_25110284 #(
     .rs2_data(id_rs2_data),
     .id_hazard(id_hazard),
     .ex_to_id_stall(ex_to_id_stall),
-    .flush(redirect_valid),
+    .redirect_valid(redirect_valid),
     .id_to_if_stall(id_to_if_stall),
     .id_to_ex_valid(id_to_ex_valid),
     .id_to_ex_bits(id_to_ex_bits),
@@ -318,7 +318,7 @@ module ysyx_25110284 #(
     .mepc_data(mepc_data),
     .redirect_valid(redirect_valid),
     .redirect_target(redirect_target),
-    .icache_flush(icache_flush)
+    .fence_icache_flush(fence_icache_flush)
   );
 
   // ================================================================ LS ===

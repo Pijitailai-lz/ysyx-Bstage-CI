@@ -3,14 +3,14 @@
 module ysyx_25110284_LSU (
   input clk, input rst,
 
-  // EX/LS 输入
+  //EXU输入
   input ex_to_ls_valid,
   input ex_to_ls_bundle_t ex_to_ls_bits,
 
-  // LS/EX 反压
+  //阻塞EXU
   output ls_to_ex_stall,
 
-  // LS/WB 输出
+  //输出到WBU
   output reg ls_to_wb_valid,
   output var ls_to_wb_bundle_t ls_to_wb_bits,
 
@@ -34,26 +34,40 @@ module ysyx_25110284_LSU (
 `ifndef YOSYS
   // 从机返回的不是 OKAY/EXOKAY (即 SLVERR/DECERR) 时, 用 ebreak 通知仿真环境停下。
   import "DPI-C" function void notify_ebreak(input int ebreak_code, input int pc);
+
+  //统计
+  localparam [1:0] OBS_NONE  = 2'd0;
+  localparam [1:0] OBS_LOAD  = 2'd1;
+  localparam [1:0] OBS_STORE = 2'd2;
+  assign observe_access_type =
+      idu_bundle.is_load  ? OBS_LOAD :
+      idu_bundle.is_store ? OBS_STORE :
+                            OBS_NONE;
+  assign observe_complete =
+      lsu_r_fire ? OBS_LOAD :
+      lsu_b_fire ? OBS_STORE :
+                   OBS_NONE;
+  assign observe_stalled =
+      (observe_access_type != OBS_NONE) && ls_to_ex_stall;
+  // 响应里的 bit1: 0 = OKAY/EXOKAY, 1 = SLVERR/DECERR
+  wire load_bad    = lsu_r_fire & axi_s2m.rresp[1];
+  wire store_bad   = lsu_b_fire & axi_s2m.bresp[1];
+
+`ifdef NPC_TARGET
+  assign ls_wmask = wmask;
+  assign ls_wdata = store_data;
+`endif
+
 `endif
 
   //流水线输入
   reg [3:0] wmask;
-  reg [31:0] wdata;
+  reg [31:0] store_data;
   reg [31:0] load_data;
-  wire [31:0] addr;
-  wire inst_valid = ex_to_ls_valid;
   wire inst_decode_bundle_t idu_bundle = ex_to_ls_bits.idu_bundle;
   wire [31:0] alu_result = ex_to_ls_bits.alu_result;
   wire [31:0] rs2_data = ex_to_ls_bits.store_data;
-
-  //软件请求的实际字节地址
-  assign addr = alu_result;
-`ifndef YOSYS
-`ifdef NPC_TARGET
-  assign ls_wmask = wmask;
-  assign ls_wdata = wdata;
-`endif
-`endif
+  wire [31:0] addr = alu_result;
 
   // Load 数据格式化：总线总是返回一个 32 位字，
   // LSU 根据地址低两位选择 byte/halfword，再进行符号或零扩展。
@@ -93,21 +107,21 @@ module ysyx_25110284_LSU (
 
   // Store 数据格式化：根据 store 类型和地址低两位生成写数据及字节使能 WSTRB。
   always @(*) begin
-    wdata = 32'b0; wmask = 4'b0000;
+    store_data = 32'b0; wmask = 4'b0000;
     if (idu_bundle.is_store) begin
       if (idu_bundle.is_sb) begin
         case (addr[1:0])
-          2'b00: begin wmask = 4'b0001; wdata = rs2_data << 0; end
-          2'b01: begin wmask = 4'b0010; wdata = rs2_data << 8; end
-          2'b10: begin wmask = 4'b0100; wdata = rs2_data << 16; end
-          2'b11: begin wmask = 4'b1000; wdata = rs2_data << 24; end
+          2'b00: begin wmask = 4'b0001; store_data = rs2_data << 0; end
+          2'b01: begin wmask = 4'b0010; store_data = rs2_data << 8; end
+          2'b10: begin wmask = 4'b0100; store_data = rs2_data << 16; end
+          2'b11: begin wmask = 4'b1000; store_data = rs2_data << 24; end
         endcase
-      end else if (idu_bundle.is_sw) begin wmask = 4'b1111; wdata = rs2_data; end
+      end else if (idu_bundle.is_sw) begin wmask = 4'b1111; store_data = rs2_data; end
       else if (idu_bundle.is_sh) begin
         case (addr[1:0])
-          2'b00: begin wmask = 4'b0011; wdata = rs2_data; end
-          2'b10: begin wmask = 4'b1100; wdata = rs2_data << 16; end
-          default: begin wmask = 4'b0000; wdata = 32'b0; end
+          2'b00: begin wmask = 4'b0011; store_data = rs2_data; end
+          2'b10: begin wmask = 4'b1100; store_data = rs2_data << 16; end
+          default: begin wmask = 4'b0000; store_data = 32'b0; end
         endcase
       end
     end
@@ -125,8 +139,8 @@ module ysyx_25110284_LSU (
   // AXI 写地址 AW 和写数据 W 是独立通道，分别记录是否已握手。
   reg aw_done, w_done;
 
-  wire is_load  = (lsu_state == LSU_IDLE) & inst_valid & idu_bundle.is_load;
-  wire is_store = (lsu_state == LSU_IDLE) & inst_valid & idu_bundle.is_store;
+  wire is_load  = (lsu_state == LSU_IDLE) & ex_to_ls_valid & idu_bundle.is_load;
+  wire is_store = (lsu_state == LSU_IDLE) & ex_to_ls_valid & idu_bundle.is_store;
 
   // AXI SIZE 编码为 log2(实际传输字节数)：byte=0、halfword=1、word=2。
   wire [2:0] access_size =
@@ -148,7 +162,7 @@ module ysyx_25110284_LSU (
     axi_m2s.awsize  = access_size;
     axi_m2s.awburst = 2'b01;
     axi_m2s.wvalid  = is_store & !w_done;
-    axi_m2s.wdata   = wdata;
+    axi_m2s.wdata   = store_data;
     axi_m2s.wstrb   = wmask;
     axi_m2s.wlast   = 1'b1;
     axi_m2s.bready  = (lsu_state == LSU_WAIT_B);
@@ -160,24 +174,7 @@ module ysyx_25110284_LSU (
   wire lsu_w_fire  = axi_m2s.wvalid  & axi_s2m.wready;
   wire lsu_r_fire  = axi_s2m.rvalid & axi_m2s.rready;
   wire lsu_b_fire  = axi_s2m.bvalid & axi_m2s.bready;
-`ifndef YOSYS
-  localparam [1:0] OBS_NONE  = 2'd0;
-  localparam [1:0] OBS_LOAD  = 2'd1;
-  localparam [1:0] OBS_STORE = 2'd2;
-  assign observe_access_type =
-      idu_bundle.is_load  ? OBS_LOAD :
-      idu_bundle.is_store ? OBS_STORE :
-                            OBS_NONE;
-  assign observe_complete =
-      lsu_r_fire ? OBS_LOAD :
-      lsu_b_fire ? OBS_STORE :
-                   OBS_NONE;
-  assign observe_stalled =
-      (observe_access_type != OBS_NONE) && ls_to_ex_stall;
-  // 响应里的 bit1: 0 = OKAY/EXOKAY, 1 = SLVERR/DECERR
-  wire load_bad    = lsu_r_fire & axi_s2m.rresp[1];
-  wire store_bad   = lsu_b_fire & axi_s2m.bresp[1];
-`endif
+
   wire aw_done_next = aw_done | lsu_aw_fire;
   wire w_done_next  = w_done  | lsu_w_fire;
   // 写地址和写数据都握手后，才可以进入等待写响应状态。
@@ -237,24 +234,21 @@ module ysyx_25110284_LSU (
   end
 
   // LS 级只能在本条指令完成时被下一条指令替换。
-  wire lsu_busy;
-  assign lsu_busy =
+  wire lsu_busy =
       ((lsu_state == LSU_IDLE) &
-       (idu_bundle.is_load | idu_bundle.is_store) & inst_valid) |
+       (idu_bundle.is_load | idu_bundle.is_store) & ex_to_ls_valid) |
       ((lsu_state == LSU_WAIT_R) & !lsu_r_fire) |
       ((lsu_state == LSU_WAIT_B) & !lsu_b_fire);
 
-  wire ls_done = !lsu_busy;
-
-  assign ls_to_ex_stall = !ls_done;
+  assign ls_to_ex_stall = lsu_busy;
 
   always @(posedge clk or posedge rst) begin
     if (rst) begin
       ls_to_wb_valid <= 1'b0;
       ls_to_wb_bits  <= '0;
     end else begin
-      ls_to_wb_valid <= ex_to_ls_valid && ls_done;
-      if (ex_to_ls_valid && ls_done) begin
+      ls_to_wb_valid <= ex_to_ls_valid && !lsu_busy;
+      if (ex_to_ls_valid && !lsu_busy) begin
         ls_to_wb_bits.pc             <= ex_to_ls_bits.pc;
         ls_to_wb_bits.inst           <= ex_to_ls_bits.inst;
         ls_to_wb_bits.idu_bundle     <= ex_to_ls_bits.idu_bundle;

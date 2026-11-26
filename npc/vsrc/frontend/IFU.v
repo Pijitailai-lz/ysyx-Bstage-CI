@@ -11,13 +11,14 @@ module ysyx_25110284_IFU #(
   input [31:0] redirect_target,
 
   //fence.i冲刷
-  input icache_flush,
+  input fence_icache_flush,
 
   //流水线控制信号
   input  id_to_if_stall,
   output reg if_to_id_valid,
   output var if_to_id_bundle_t if_to_id_bits,
 
+  //统计
 `ifndef YOSYS
   output [31:0] fetch_pc,
   output reg [3:0] observe_status,
@@ -31,13 +32,8 @@ module ysyx_25110284_IFU #(
 );
 
   //cache请求和响应
-  wire cache_req_ready;
   wire cache_resp_valid;
   wire [31:0] cache_resp_inst;
-
-  //流水寄存器握手
-  wire fetch_fire =
-      if_to_id_valid && !id_to_if_stall && !redirect_valid;
 
   //ID取走当前指令的同一周期，向ICache请求PC+4
   wire cache_req_valid =
@@ -46,6 +42,7 @@ module ysyx_25110284_IFU #(
       if_to_id_valid ? (if_to_id_bits.pc + 32'd4)
                      : if_to_id_bits.pc;
 
+  //统计
 `ifndef YOSYS
   assign fetch_pc = if_to_id_bits.pc;
   reg [63:0] sim_cycle;
@@ -100,6 +97,9 @@ module ysyx_25110284_IFU #(
   assign observe_miss_wait = cache_miss_wait_phase;
 `endif
 
+  //流水寄存器握手
+  wire fetch_fire =
+      if_to_id_valid && !id_to_if_stall && !redirect_valid;
 
   //取指逻辑
   always @(posedge clk or posedge rst) begin
@@ -152,10 +152,10 @@ module ysyx_25110284_IFU #(
   ) cache (
     .clk(clk),
     .rst(rst),
-    .flush(icache_flush),
+    .fence_icache_flush(fence_icache_flush),
     .cancel(redirect_valid),
     .req_valid(cache_req_valid),
-    .req_ready(cache_req_ready),
+    .req_ready(),
     .req_addr(cache_req_addr),
     .resp_valid(cache_resp_valid),
     .resp_ready(!if_to_id_valid && !redirect_valid),

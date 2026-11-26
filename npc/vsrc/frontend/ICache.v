@@ -7,7 +7,7 @@ module ysyx_25110284_ICache #(
   input clk, input rst,
 
   //控制
-  input        flush,
+  input        fence_icache_flush,
   input        cancel,
 
   //IFU 请求
@@ -190,7 +190,7 @@ module ysyx_25110284_ICache #(
       for (i = 0; i < BLOCKS; i = i + 1) begin
         cache_valid[i] <= 1'b0;
       end
-    end else if (flush) begin
+    end else if (fence_icache_flush) begin
       state <= IDLE;
       response_valid <= 1'b0;
       discard_response <= 1'b0;

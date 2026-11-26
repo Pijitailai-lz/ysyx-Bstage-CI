@@ -4,23 +4,23 @@ module ysyx_25110284_IDU (
   input clk,
   input rst,
 
-  // IF/ID 输入
+  //IF的输入
   input if_to_id_valid,
   input if_to_id_bundle_t if_to_id_bits,
 
-  // 译码所需操作数
+  //给IF的输入
+  output id_to_if_stall,
+
+  //寄存器提供的操作数
   input  [31:0] rs1_data,
   input  [31:0] rs2_data,
 
-  // 流水线控制
+  //流水线控制
   input id_hazard,
   input ex_to_id_stall,
-  input flush,
+  input redirect_valid,
 
-  // ID/IF 反压
-  output id_to_if_stall,
-
-  // ID/EX 输出
+  //ID的输出
   output reg id_to_ex_valid,
   output var id_to_ex_bundle_t id_to_ex_bits,
 
@@ -28,19 +28,10 @@ module ysyx_25110284_IDU (
   output inst_decode_bundle_t idu_bundle
 );
 
-  //流水线控制
-  wire id_to_ex_free = !id_to_ex_valid || !ex_to_id_stall;
-  wire id_issue = if_to_id_valid && !id_hazard && !flush;
-
-  //译码输入
+  //译码信息
   wire [31:0] inst = if_to_id_bits.inst;
-  wire [6:0] opcode;
-  wire [2:0] funct3;
-
-  assign opcode = inst[6:0];
-  assign funct3 = inst[14:12];
-
-  //立即数
+  wire [6:0] opcode = inst[6:0];
+  wire [2:0] funct3 = inst[14:12];
   wire [11:0] imm_i = inst[31:20];
   wire [11:0] imm_s = {inst[31:25], inst[11:7]};
   wire [19:0] imm_u = inst[31:12];
@@ -61,8 +52,8 @@ module ysyx_25110284_IDU (
   wire is_jtype = (opcode == 7'b1101111);    // jal
   wire is_btype = (opcode == 7'b1100011);    // beq bne bgeu blt bltu bge
 
-  wire [31:0] imm;
-  assign imm =
+  //立即数
+  wire [31:0] imm =
       is_jtype ? {{11{imm_j[19]}}, imm_j, 1'b0} :
       is_itype ? {{20{imm_i[11]}}, imm_i} :
       is_stype ? {{20{imm_s[11]}}, imm_s} :
@@ -70,9 +61,8 @@ module ysyx_25110284_IDU (
       is_btype ? {{19{imm_b[12]}}, imm_b} :
       32'b0;
 
-  wire is_load, is_store;
-  assign is_load  = (opcode == 7'b0000011);
-  assign is_store = (opcode == 7'b0100011);
+  wire is_load  = (opcode == 7'b0000011);
+  wire is_store = (opcode == 7'b0100011);
 
   wire is_add   = (opcode == 7'b0110011) && (funct3 == 3'b000) && (inst[31:25] == 7'b0000000);
   wire is_addi  = (opcode == 7'b0010011) && (funct3 == 3'b000);
@@ -169,8 +159,17 @@ module ysyx_25110284_IDU (
   assign idu_bundle.is_fence_i   = is_fence_i;
   assign idu_bundle.illegal_inst = illegal_inst;
 
-  //ID/IF 反压
-  assign id_to_if_stall = !id_to_ex_free || id_hazard || flush;
+  //ID/EX 寄存器可以接收新指令
+  wire id_to_ex_free = !id_to_ex_valid || !ex_to_id_stall;
+
+  //当前指令本身具备进入 EX 的条件
+  wire id_can_issue =
+      if_to_id_valid && !id_hazard && !redirect_valid;
+
+
+  //阻塞IF
+  assign id_to_if_stall =
+      !id_to_ex_free || id_hazard || redirect_valid;
 
   //ID/EX 流水寄存器
   always @(posedge clk or posedge rst) begin
@@ -178,8 +177,8 @@ module ysyx_25110284_IDU (
       id_to_ex_valid <= 1'b0;
       id_to_ex_bits <= '0;
     end else if (id_to_ex_free) begin
-      id_to_ex_valid <= id_issue;
-      if (id_issue) begin
+      id_to_ex_valid <= id_can_issue;
+      if (id_can_issue) begin
         id_to_ex_bits.pc         <= if_to_id_bits.pc;
         id_to_ex_bits.inst       <= if_to_id_bits.inst;
         id_to_ex_bits.idu_bundle <= idu_bundle;
