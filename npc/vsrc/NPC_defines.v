@@ -224,7 +224,9 @@ function automatic logic ysyx_inst_uses_rs2(input inst_decode_bundle_t d);
 endfunction
 
 function automatic logic ysyx_inst_is_csr(input inst_decode_bundle_t d);
-    ysyx_inst_is_csr = d.is_csrrs || d.is_csrrw;
+    //ecall和mret也依赖CSR状态，需要参与CSR顺序冒险
+    ysyx_inst_is_csr =
+        d.is_csrrs || d.is_csrrw || d.is_ecall || d.is_mret;
 endfunction
 
 `endif
