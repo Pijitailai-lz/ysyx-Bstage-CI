@@ -29,7 +29,7 @@ YSYX_HOME    ?= $(abspath $(CURDIR)/..)
 YSYXSOC_PERIP := $(YSYX_HOME)/ysyxSoC/perip
 YSYXSOC_FULL  := $(YSYX_HOME)/ysyxSoC/build/ysyxSoCFull.v
 YOSYS_STA     := $(YSYX_HOME)/yosys-sta
-CLK_FREQ_MHZ  ?= 100
+CLK_FREQ_MHZ  ?= 1000
 YOSYS_DEFINES ?= SOC_TARGET YOSYS
 
 VERILATOR     = verilator
