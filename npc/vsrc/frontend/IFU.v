@@ -31,16 +31,6 @@ module ysyx_25110284_IFU #(
   input  axi_s2m_bundle_t axi_s2m
 );
 
-  //cache请求和响应
-  wire cache_resp_valid;
-  wire [31:0] cache_resp_inst;
-
-  //ID取走当前指令的同一周期，向ICache请求PC+4
-  wire cache_req_valid =
-      (!if_to_id_valid || fetch_fire) && !redirect_valid;
-  wire [31:0] cache_req_addr =
-      if_to_id_valid ? (if_to_id_bits.pc + 32'd4)
-                     : if_to_id_bits.pc;
 
   //统计
 `ifndef YOSYS
@@ -69,7 +59,7 @@ module ysyx_25110284_IFU #(
 
   always @(*) begin
     observe_status = OBS_OTHER;
-    if (fetch_fire)
+    if (if_to_id_fire)
       observe_status = OBS_FETCH;
     else if (if_to_id_valid && id_to_if_stall)
       observe_status = OBS_STALL;
@@ -97,9 +87,32 @@ module ysyx_25110284_IFU #(
   assign observe_miss_wait = cache_miss_wait_phase;
 `endif
 
-  //流水寄存器握手
-  wire fetch_fire =
-      if_to_id_valid && !id_to_if_stall && !redirect_valid;
+  //cache请求和响应
+  wire cache_resp_valid;
+  wire [31:0] cache_resp_inst;
+
+
+  //IF向cahce请求取指
+  //IF请求
+  wire cache_req_valid = if_to_id_free && !redirect_valid;
+  //请求的地址
+  wire [31:0] cache_req_addr =
+      if_to_id_valid ? (if_to_id_bits.pc + 32'd4)
+                     : if_to_id_bits.pc;
+
+  //ICache响应写入IF
+  //IF能接收
+  wire cache_to_if_free = !if_to_id_valid && !redirect_valid;
+  //ICache能发送
+  wire cache_can_issue = cache_resp_valid && !redirect_valid;
+  //IF接收ICache数据
+  wire cache_to_if_fire = cache_to_if_free && cache_can_issue;
+
+  //IF/ID可接收下游消费；当前指令可流向ID
+  wire if_to_id_free = !if_to_id_valid || !id_to_if_stall;
+  wire if_can_issue = if_to_id_valid && !redirect_valid;
+  wire if_to_id_fire = if_to_id_free && if_can_issue;
+
 
   //取指逻辑
   always @(posedge clk or posedge rst) begin
@@ -128,13 +141,13 @@ module ysyx_25110284_IFU #(
 `ifndef YOSYS
       sim_cycle <= sim_cycle + 64'd1;
 `endif
-      //cache响应有效且IF/ID为空时，锁存指令并标记有效
-      if (cache_resp_valid && !if_to_id_valid) begin
+      //cache响应写入IF/ID
+      if (cache_to_if_fire) begin
         if_to_id_bits.inst <= cache_resp_inst;
         if_to_id_valid <= 1'b1;
       end
       //ID接收当前指令后，按顺序取下一指令
-      if (fetch_fire) begin
+      if (if_to_id_fire) begin
         if_to_id_bits.pc <= if_to_id_bits.pc + 32'd4;
         if_to_id_valid <= 1'b0;
 
@@ -158,7 +171,7 @@ module ysyx_25110284_IFU #(
     .req_ready(),
     .req_addr(cache_req_addr),
     .resp_valid(cache_resp_valid),
-    .resp_ready(!if_to_id_valid && !redirect_valid),
+    .resp_ready(cache_to_if_free),
     .resp_inst(cache_resp_inst),
 
 `ifndef YOSYS

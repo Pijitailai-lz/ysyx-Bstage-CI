@@ -165,6 +165,7 @@ module ysyx_25110284_IDU (
   //当前指令本身具备进入 EX 的条件
   wire id_can_issue =
       if_to_id_valid && !id_hazard && !redirect_valid;
+  wire id_to_ex_fire = id_to_ex_free && id_can_issue;
 
 
   //阻塞IF
@@ -178,7 +179,7 @@ module ysyx_25110284_IDU (
       id_to_ex_bits <= '0;
     end else if (id_to_ex_free) begin
       id_to_ex_valid <= id_can_issue;
-      if (id_can_issue) begin
+      if (id_to_ex_fire) begin
         id_to_ex_bits.pc         <= if_to_id_bits.pc;
         id_to_ex_bits.inst       <= if_to_id_bits.inst;
         id_to_ex_bits.idu_bundle <= idu_bundle;

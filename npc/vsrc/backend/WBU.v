@@ -32,9 +32,13 @@ module ysyx_25110284_WBU (
     else
       write_data = ls_to_wb_bits.alu_result;
   end
-
+  
+  //WB始终可以接收；LS/WB中存在有效指令时执行写回
+  wire wb_free = 1'b1;
+  wire wb_can_issue = ls_to_wb_valid;
+  wire wb_fire = wb_free && wb_can_issue;
   //通用寄存器写使能
-  assign write_en = ls_to_wb_valid &&
+  assign write_en = wb_fire &&
      (ls_to_wb_bits.idu_bundle.is_add  ||
       ls_to_wb_bits.idu_bundle.is_addi ||
       ls_to_wb_bits.idu_bundle.is_lui  ||
@@ -72,7 +76,7 @@ module ysyx_25110284_WBU (
 `ifndef YOSYS
   //仿真结束
   always @(posedge clk) begin
-    if (!rst && ls_to_wb_valid && ls_to_wb_bits.idu_bundle.is_ebreak)
+    if (!rst && wb_fire && ls_to_wb_bits.idu_bundle.is_ebreak)
       notify_ebreak(ebreak_code, ls_to_wb_bits.pc);
   end
 `endif

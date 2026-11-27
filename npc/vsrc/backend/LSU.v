@@ -240,15 +240,21 @@ module ysyx_25110284_LSU (
       ((lsu_state == LSU_WAIT_R) & !lsu_r_fire) |
       ((lsu_state == LSU_WAIT_B) & !lsu_b_fire);
 
-  assign ls_to_ex_stall = lsu_busy;
+  wire ls_to_ex_free = !lsu_busy;
+  assign ls_to_ex_stall = !ls_to_ex_free;
+
+  //WB始终可以接收；当前LS指令完成后才能进入WB
+  wire ls_to_wb_free = 1'b1;
+  wire ls_can_issue = ex_to_ls_valid && ls_to_ex_free;
+  wire ls_to_wb_fire = ls_to_wb_free && ls_can_issue;
 
   always @(posedge clk or posedge rst) begin
     if (rst) begin
       ls_to_wb_valid <= 1'b0;
       ls_to_wb_bits  <= '0;
-    end else begin
-      ls_to_wb_valid <= ex_to_ls_valid && !lsu_busy;
-      if (ex_to_ls_valid && !lsu_busy) begin
+    end else if (ls_to_wb_free) begin
+      ls_to_wb_valid <= ls_can_issue;
+      if (ls_to_wb_fire) begin
         ls_to_wb_bits.pc             <= ex_to_ls_bits.pc;
         ls_to_wb_bits.inst           <= ex_to_ls_bits.inst;
         ls_to_wb_bits.idu_bundle     <= ex_to_ls_bits.idu_bundle;
