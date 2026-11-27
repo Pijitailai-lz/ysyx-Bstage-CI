@@ -221,8 +221,7 @@ module ysyx_25110284_ICache #(
             filling_word_index <= {WORD_INDEX_BITS{1'b0}};
             response_inst <= 32'b0;
             if (lookup_hit) begin
-              response_inst <=
-                  cache_data[lookup_index][lookup_word_index];
+              response_inst <= cache_data[lookup_index][lookup_word_index];
               response_valid <= 1'b1;
               state <= HIT_RESP;
             end else begin
