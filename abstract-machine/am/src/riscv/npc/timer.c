@@ -1,8 +1,8 @@
 #include <am.h>
 #include "../riscv.h"
 
-// 独立 NPC + microbench test 实测仿真吞吐约 2713000 个 CPU 周期/秒
-#define NPC_CLINT_FREQ_HZ 2713000ull
+// 独立 NPC + microbench test 实测仿真吞吐约 2336000 个 CPU 周期/秒
+#define NPC_CLINT_FREQ_HZ 2336000ull
 
 void __am_timer_init() {
 }//

@@ -1,5 +1,5 @@
 module apb_delayer #(
-  parameter integer CPU_FREQ_MHZ    = 500,
+  parameter integer CPU_FREQ_MHZ    = 600,
   parameter integer DEVICE_FREQ_MHZ = 100,
   parameter integer SCALE_SHIFT     = 8
 ) (
