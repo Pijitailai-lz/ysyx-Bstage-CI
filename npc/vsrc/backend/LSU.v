@@ -136,19 +136,18 @@ module ysyx_25110284_LSU (
   localparam LSU_WAIT_B = 2'd2;
 
   reg [1:0] lsu_state;
-  // AXI 写地址 AW 和写数据 W 是独立通道，分别记录是否已握手。
+
   reg aw_done, w_done;
 
-  wire is_load  = (lsu_state == LSU_IDLE) & ex_to_ls_valid & idu_bundle.is_load;
-  wire is_store = (lsu_state == LSU_IDLE) & ex_to_ls_valid & idu_bundle.is_store;
-
-  // AXI SIZE 编码为 log2(实际传输字节数)：byte=0、halfword=1、word=2。
   wire [2:0] access_size =
       (idu_bundle.is_lb | idu_bundle.is_lbu | idu_bundle.is_sb) ? 3'b000 :
       (idu_bundle.is_lh | idu_bundle.is_lhu | idu_bundle.is_sh) ? 3'b001 :
       3'b010;
 
-  // LSU 使用完整的五个 AXI 通道。当前只发起单拍、32 位宽事务，ID 固定为 0。
+  wire is_load  = (lsu_state == LSU_IDLE) & ex_to_ls_valid & idu_bundle.is_load;
+  wire is_store = (lsu_state == LSU_IDLE) & ex_to_ls_valid & idu_bundle.is_store;
+
+  // LSU 使用完整的五个 AXI 通道。当前只发起单拍事务，ID、ARLEN、AWLEN默认清零。
   always @(*) begin
     axi_m2s = '0;
     axi_m2s.arvalid = is_load;
@@ -168,17 +167,16 @@ module ysyx_25110284_LSU (
     axi_m2s.bready  = (lsu_state == LSU_WAIT_B);
   end
 
-  // AXI 通道握手事件：VALID 与 READY 同时为 1 的那个时钟沿完成传输。
   wire lsu_ar_fire = axi_m2s.arvalid & axi_s2m.arready;
   wire lsu_aw_fire = axi_m2s.awvalid & axi_s2m.awready;
   wire lsu_w_fire  = axi_m2s.wvalid  & axi_s2m.wready;
   wire lsu_r_fire  = axi_s2m.rvalid & axi_m2s.rready;
   wire lsu_b_fire  = axi_s2m.bvalid & axi_m2s.bready;
 
-  wire aw_done_next = aw_done | lsu_aw_fire;
-  wire w_done_next  = w_done  | lsu_w_fire;
-  // 写地址和写数据都握手后，才可以进入等待写响应状态。
-  wire store_done = aw_done_next & w_done_next;
+  // 本周期结束后，AW和W是否都已经完成握手。
+  wire store_done =
+      (aw_done | lsu_aw_fire) &
+      (w_done  | lsu_w_fire);
 
   always @(posedge clk or posedge rst) begin
     if (rst) begin
@@ -188,22 +186,23 @@ module ysyx_25110284_LSU (
     end else begin
       case (lsu_state)
         LSU_IDLE: begin
-          if (!is_store) begin
+          if (is_load) begin
             aw_done <= 1'b0;
-            w_done <= 1'b0;
-          end
-          // Load：AR 握手后等待从机返回 R
-          if (lsu_ar_fire) begin
-            lsu_state <= LSU_WAIT_R;
+            w_done  <= 1'b0;
+            if (lsu_ar_fire)
+              lsu_state <= LSU_WAIT_R;
           end else if (is_store) begin
-            // Store：分别记住 AW/W 是否完成，两个通道都完成后等待 B
-            aw_done <= aw_done_next;  //锁存
-            w_done <= w_done_next;
             if (store_done) begin
               aw_done <= 1'b0;
-              w_done <= 1'b0;
+              w_done  <= 1'b0;
               lsu_state <= LSU_WAIT_B;
+            end else begin
+              aw_done <= aw_done | lsu_aw_fire;
+              w_done  <= w_done  | lsu_w_fire;
             end
+          end else begin
+            aw_done <= 1'b0;
+            w_done  <= 1'b0;
           end
         end
         LSU_WAIT_R: begin

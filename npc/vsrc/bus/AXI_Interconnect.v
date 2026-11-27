@@ -25,31 +25,7 @@ module ysyx_25110284_AXI_Interconnect (
   axi_m2s_bundle_t mem_m2s;
   axi_s2m_bundle_t mem_s2m;
 
-  // 互连一次只处理一笔事务：先仲裁并锁存 owner/target，
-  // 再等待地址、数据和响应握手完成，最后回到空闲态。
-  localparam S_IDLE       = 3'd0;
-  localparam S_READ_ADDR  = 3'd1;
-  localparam S_READ_RESP  = 3'd2;
-  localparam S_WRITE_REQ  = 3'd3;
-  localparam S_WRITE_RESP = 3'd4;
-
-  // owner：当前这笔事务属于哪个主机，决定响应应该返回给谁。
-  localparam OWNER_IFU   = 1'b0;
-  localparam OWNER_LSU   = 1'b1;
-  // target：当前地址译码出的目标从机。
-  localparam TARGET_MEM   = 2'd0;
-  localparam TARGET_CLINT = 2'd1;
-  localparam TARGET_ERR   = 2'd2;
-  localparam RESP_DECERR = 2'b11;
-
-  reg [2:0] state;
-  // 锁存当前事务的主机和目标，防止等待响应期间被其他请求改变。
-  reg       owner;
-  reg       last_grant;
-  reg [1:0] target;
-  reg       aw_done;
-  reg       w_done;
-
+  //NPC使用：是否为内存地址(ROM/CLINT/VGA)
   function is_mem_addr;
     input [31:0] addr;
     begin
@@ -61,6 +37,7 @@ module ysyx_25110284_AXI_Interconnect (
     end
   endfunction
 
+  //NPC与SOC共用：是否为CLINT地址
   function is_clint_addr;
 `ifdef  NPC_TARGET
     input [31:0] addr;
@@ -75,6 +52,7 @@ module ysyx_25110284_AXI_Interconnect (
 `endif
   endfunction
 
+  //根据地址译码出目标从机
   function [1:0] decode_target;
     input [31:0] addr;
 `ifdef  NPC_TARGET
@@ -91,12 +69,43 @@ module ysyx_25110284_AXI_Interconnect (
 `endif
   endfunction
 
+  // 互连一次只处理一笔事务：先仲裁并锁存 owner/target，
+  // 再等待地址、数据和响应握手完成，最后回到空闲态。
+  localparam S_IDLE       = 3'd0;
+  localparam S_READ_ADDR  = 3'd1;
+  localparam S_READ_RESP  = 3'd2;
+  localparam S_WRITE_REQ  = 3'd3;
+  localparam S_WRITE_RESP = 3'd4;
+
+  // owner：当前这笔事务属于哪个主机，决定响应应该返回给谁。
+  localparam OWNER_IFU   = 1'b0;
+  localparam OWNER_LSU   = 1'b1;
+
+  // target：当前地址译码出的目标从机。
+  localparam TARGET_MEM   = 2'd0;
+  localparam TARGET_CLINT = 2'd1;
+  localparam TARGET_ERR   = 2'd2;
+
+  localparam RESP_DECERR = 2'b11;
+
+  reg [2:0] state;
+  // 锁存当前事务的主机和目标，防止等待响应期间被其他请求改变。
+  reg       owner;
+  reg       last_grant;
+  reg [1:0] target;
+  reg       aw_done;
+  reg       w_done;
+
   //LSU请求
   wire lsu_req = lsu_m2s.arvalid |     //load
                 (lsu_m2s.awvalid & lsu_m2s.wvalid);   //store
+  //IFU请求
+  wire ifu_req = ifu_m2s.arvalid;
 
-  //仲裁策略：没有IFU请求时选LSU；两者同时请求时按last_grant轮转
-  wire grant_lsu = lsu_req & (!ifu_m2s.arvalid | (last_grant == OWNER_IFU));
+  //只有一方请求时直接选择该方；双方同时请求时轮流选择
+  wire ifu_win = ifu_req && (!lsu_req || last_grant == OWNER_LSU);
+  wire lsu_win = lsu_req && (!ifu_req || last_grant == OWNER_IFU);
+
 
   always @(posedge clk or posedge rst) begin
     if (rst) begin
@@ -111,32 +120,30 @@ module ysyx_25110284_AXI_Interconnect (
         S_IDLE: begin
           aw_done <= 1'b0;
           w_done <= 1'b0;
-          if (ifu_m2s.arvalid | lsu_req) begin
-            // 先决定主机，再根据该主机的地址锁存目标从机
-            owner <= grant_lsu ? OWNER_LSU : OWNER_IFU;
-            if (grant_lsu) begin
-              if (lsu_m2s.arvalid) begin
-                target <= decode_target(lsu_m2s.araddr);
-                state <= S_READ_ADDR;
-              end else begin
-                target <= decode_target(lsu_m2s.awaddr);
-                state <= S_WRITE_REQ;
-              end
-            end else begin
-              target <= decode_target(ifu_m2s.araddr);
+          if (ifu_win) begin
+            owner <= OWNER_IFU;
+            target <= decode_target(ifu_m2s.araddr);
+            state <= S_READ_ADDR;
+          end else if (lsu_win) begin
+            owner <= OWNER_LSU;
+            if (lsu_m2s.arvalid) begin //读
+              target <= decode_target(lsu_m2s.araddr);
               state <= S_READ_ADDR;
+            end else if (lsu_m2s.wvalid) begin //写
+              target <= decode_target(lsu_m2s.awaddr);
+              state <= S_WRITE_REQ;
             end
           end
         end
         S_READ_ADDR: begin
-          // 地址通道握手完成后，保持 owner/target 不变并等待 R 响应。
+          //AR握手
           if (((owner == OWNER_IFU) ? ifu_m2s.arvalid : lsu_m2s.arvalid) &
               ((owner == OWNER_IFU) ? ifu_s2m.arready : lsu_s2m.arready)) begin
             state <= S_READ_RESP;
           end
         end
         S_READ_RESP: begin
-          // 只接收当前 owner 对应的 RREADY，防止响应送到错误主机。
+          //R握手
           if (((owner == OWNER_IFU) ? ifu_s2m.rvalid : lsu_s2m.rvalid) &
               ((owner == OWNER_IFU) ? ifu_m2s.rready : lsu_m2s.rready)) begin
             if ((owner == OWNER_IFU) ? ifu_s2m.rlast : lsu_s2m.rlast) begin
@@ -146,8 +153,8 @@ module ysyx_25110284_AXI_Interconnect (
           end
         end
         S_WRITE_REQ: begin
-          // AW 和 W 是两个独立通道，可能在不同周期完成握手，
-          // 因此分别记录 aw_done 和 w_done。
+          //AW和W握手
+          //AW和W是两个独立通道，可能在不同周期完成握手，因此分别记录 aw_done 和 w_done
           aw_done <= aw_done | (lsu_s2m.awready & lsu_m2s.awvalid);
           w_done <= w_done | (lsu_s2m.wready & lsu_m2s.wvalid);
           if ((aw_done | (lsu_s2m.awready & lsu_m2s.awvalid)) &
@@ -156,7 +163,7 @@ module ysyx_25110284_AXI_Interconnect (
           end
         end
         S_WRITE_RESP: begin
-          // 写地址和写数据都完成后，只等待目标从机返回 B 响应。
+          //B响应
           if (lsu_s2m.bvalid & lsu_m2s.bready) begin
             last_grant <= OWNER_LSU;
             state <= S_IDLE;
@@ -173,20 +180,19 @@ module ysyx_25110284_AXI_Interconnect (
     end
   end
 
-  // 组合路由逻辑：先把所有输出置为安全默认值，
-  // 再由当前状态和 target/owner 打开唯一一条有效路径。
+  //组合路由
   always @(*) begin
     ifu_s2m   = '0;
     lsu_s2m   = '0;
     clint_m2s = '0;
     mem_m2s   = '0;
 
-    // 未命中任何从机时返回 DECERR。
+    //未命中任何从机时返回 DECERR。
     ifu_s2m.rresp = RESP_DECERR;
     lsu_s2m.rresp = RESP_DECERR;
     lsu_s2m.bresp = RESP_DECERR;
 
-    // 写请求只可能来自 LSU，先准备好完整载荷，再由状态机控制 VALID。
+    //写请求只可能来自LSU
     clint_m2s.awaddr  = lsu_m2s.awaddr;
     clint_m2s.awid    = lsu_m2s.awid;
     clint_m2s.awlen   = lsu_m2s.awlen;
@@ -206,7 +212,7 @@ module ysyx_25110284_AXI_Interconnect (
 
     case (state)
       S_READ_ADDR: begin
-        //读地址阶段：只把当前 owner 的 ARVALID/ARADDR 转发给 target 从机，并把该从机的 ARREADY 返回给当前 owner。
+        //AR读地址阶段：把当前 owner 的 ARVALID/ARADDR 转发给 target 从机，并把该从机的 ARREADY 返回给当前 owner
         case (target)
           TARGET_CLINT: begin
             if (owner == OWNER_IFU) begin
@@ -254,7 +260,7 @@ module ysyx_25110284_AXI_Interconnect (
       end
 
       S_READ_RESP: begin
-        // 读响应阶段：只把 target 的 RVALID/RDATA/RRESP 转发给当前 owner，再把 owner 的 RREADY 返回给 target。
+        // R读响应阶段：把 target 的 RVALID/RDATA/RRESP 转发给当前 owner，再把 owner 的 RREADY 返回给 target。
         case (target)
           TARGET_CLINT: begin
             if (owner == OWNER_IFU) begin
@@ -303,8 +309,9 @@ module ysyx_25110284_AXI_Interconnect (
       end
 
       S_WRITE_REQ: begin
-        // 写请求阶段：只服务LSU，并分别路由AW与W两个独立通道。
+        // AW写请求阶段：只服务LSU，并分别路由AW与W两个独立通道
         case (target)
+          //!aw_done和!w_done是为了防止重复发送AW/WVALID，导致从机接收两次同样的请求
           TARGET_CLINT: begin
             lsu_s2m.awready   = !aw_done & clint_s2m.awready;
             lsu_s2m.wready    = !w_done & clint_s2m.wready;
@@ -325,7 +332,7 @@ module ysyx_25110284_AXI_Interconnect (
       end
 
       S_WRITE_RESP: begin
-        // 写响应阶段：只把 target 的 BVALID/BRESP 转发给 LSU。
+        // B写响应阶段：把 target 的 BVALID/BRESP 转发给 LSU。
         case (target)
           TARGET_CLINT: begin
             lsu_s2m.bvalid  = clint_s2m.bvalid;
@@ -349,7 +356,7 @@ module ysyx_25110284_AXI_Interconnect (
       end
     endcase
   end
-
+  // 连接 CLINT
   ysyx_25110284_AXI_CLINT clint (
     .clk(clk),
     .rst(rst),
@@ -357,9 +364,7 @@ module ysyx_25110284_AXI_Interconnect (
     .axi_s2m(clint_s2m)
   );
 
-  // 目标由 Kconfig 决定(经 Makefile 传 -DSOC_TARGET / -DNPC_TARGET)：
-  //   SOC_TARGET : TARGET_MEM 走 CPU 的 AXI4 master，交给 ysyxSoC 的 Xbar/外设
-  //   NPC_TARGET : TARGET_MEM 由本地 DPI 支持的 Memory 提供(独立仿真)
+  //连接 MEM
 `ifdef SOC_TARGET
   always @(*) begin
     soc_m2s = mem_m2s;
