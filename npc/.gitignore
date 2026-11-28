@@ -5,6 +5,7 @@
 !*.mk
 !*.[cSh]
 !*.v
+!*.tcl
 !*.cc
 !*.cpp
 !.gitignore

@@ -29,6 +29,8 @@ YSYX_HOME    ?= $(abspath $(CURDIR)/..)
 YSYXSOC_PERIP := $(YSYX_HOME)/ysyxSoC/perip
 YSYXSOC_FULL  := $(YSYX_HOME)/ysyxSoC/build/ysyxSoCFull.v
 YOSYS_STA     := $(YSYX_HOME)/yosys-sta
+YOSYS_STA_COMPAT := $(abspath ./scripts/yosys-sta)
+YOSYS_INCLUDE_DIRS := $(abspath ./vsrc)
 CLK_FREQ_MHZ  ?= 1000
 YOSYS_DEFINES ?= SOC_TARGET YOSYS
 
@@ -211,10 +213,13 @@ perf: $(BIN)
 	    (echo "simulation did not reach HIT GOOD TRAP"; exit 1)
 	@echo "simulation finished"
 	@mkdir -p $(PERF_DIR)/sta
+	YSYX_YOSYS_SCRIPT_DIR=$(YOSYS_STA)/scripts \
+	VERILOG_INCLUDE_DIRS="$(YOSYS_INCLUDE_DIRS)" \
 	VERILOG_DEFINES="$(YOSYS_DEFINES)" \
 	$(MAKE) -C $(YOSYS_STA) sta \
 	    DESIGN=ysyx_25110284 \
 	    RTL_FILES="$(NPC_VSRCS)" \
+	    SCRIPT_DIR=$(YOSYS_STA_COMPAT) \
 	    SDC_FILE=$(YOSYS_STA)/scripts/default.sdc \
 	    CLK_FREQ_MHZ=$(PERF_STA_FREQ) \
 	    CLK_PORT_NAME=clock \
@@ -259,18 +264,24 @@ SYN_VSRCS  := $(NPC_VSRCS)
 SYN_TOPNAME := ysyx_25110284
 
 syn:
+	YSYX_YOSYS_SCRIPT_DIR=$(YOSYS_STA)/scripts \
+	VERILOG_INCLUDE_DIRS="$(YOSYS_INCLUDE_DIRS)" \
 	VERILOG_DEFINES="$(YOSYS_DEFINES)" \
 	$(MAKE) -C $(YOSYS_STA) syn \
 	    DESIGN=$(SYN_TOPNAME) RTL_FILES="$(SYN_VSRCS)" \
+	    SCRIPT_DIR=$(YOSYS_STA_COMPAT) \
 	    SDC_FILE=$(YOSYS_STA)/scripts/default.sdc \
 	    CLK_FREQ_MHZ=$(CLK_FREQ_MHZ) \
 	    CLK_PORT_NAME=clock \
 	    O=$(abspath ./build)
 
 sta:
+	YSYX_YOSYS_SCRIPT_DIR=$(YOSYS_STA)/scripts \
+	VERILOG_INCLUDE_DIRS="$(YOSYS_INCLUDE_DIRS)" \
 	VERILOG_DEFINES="$(YOSYS_DEFINES)" \
 	$(MAKE) -C $(YOSYS_STA) sta \
 	    DESIGN=$(SYN_TOPNAME) RTL_FILES="$(SYN_VSRCS)" \
+	    SCRIPT_DIR=$(YOSYS_STA_COMPAT) \
 	    SDC_FILE=$(YOSYS_STA)/scripts/default.sdc \
 	    CLK_FREQ_MHZ=$(CLK_FREQ_MHZ) \
 	    CLK_PORT_NAME=clock \
