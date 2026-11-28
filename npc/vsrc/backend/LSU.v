@@ -9,6 +9,7 @@ module ysyx_25110284_LSU (
 
   //阻塞EXU
   output ls_to_ex_stall,
+  input exception_flush,
 
   //输出到WBU
   output reg ls_to_wb_valid,
@@ -16,7 +17,6 @@ module ysyx_25110284_LSU (
 
   //统计
 `ifndef YOSYS
-  input [31:0] pc,
   output [1:0] observe_access_type,
   output [1:0] observe_complete,
   output       observe_stalled,
@@ -32,9 +32,6 @@ module ysyx_25110284_LSU (
 );
 
 `ifndef YOSYS
-  // 从机返回的不是 OKAY/EXOKAY (即 SLVERR/DECERR) 时, 用 ebreak 通知仿真环境停下。
-  import "DPI-C" function void notify_ebreak(input int ebreak_code, input int pc);
-
   //统计
   localparam [1:0] OBS_NONE  = 2'd0;
   localparam [1:0] OBS_LOAD  = 2'd1;
@@ -49,10 +46,6 @@ module ysyx_25110284_LSU (
                    OBS_NONE;
   assign observe_stalled =
       (observe_access_type != OBS_NONE) && ls_to_ex_stall;
-  // 响应里的 bit1: 0 = OKAY/EXOKAY, 1 = SLVERR/DECERR
-  wire load_bad    = lsu_r_fire & axi_s2m.rresp[1];
-  wire store_bad   = lsu_b_fire & axi_s2m.bresp[1];
-
 `ifdef NPC_TARGET
   assign ls_wmask = wmask;
   assign ls_wdata = store_data;
@@ -144,8 +137,36 @@ module ysyx_25110284_LSU (
       (idu_bundle.is_lh | idu_bundle.is_lhu | idu_bundle.is_sh) ? 3'b001 :
       3'b010;
 
-  wire is_load  = (lsu_state == LSU_IDLE) & ex_to_ls_valid & idu_bundle.is_load;
-  wire is_store = (lsu_state == LSU_IDLE) & ex_to_ls_valid & idu_bundle.is_store;
+  //访问地址对齐检查
+  wire access_misaligned =
+      (idu_bundle.is_load &&
+       (((idu_bundle.is_lh || idu_bundle.is_lhu) && addr[0]) ||
+        (idu_bundle.is_lw && (addr[1:0] != 2'b00)))) ||
+      (idu_bundle.is_store &&
+       ((idu_bundle.is_sh && addr[0]) ||
+        (idu_bundle.is_sw && (addr[1:0] != 2'b00))));
+
+  //地址对齐异常
+  wire [3:0] addr_exception_cause =
+      idu_bundle.is_store ? 4'd6 : 4'd4; //cause 4：load地址非对齐，cause 6：store地址非对齐
+
+  //地址对齐异常有效
+  wire addr_exception_valid =
+      ex_to_ls_valid && access_misaligned && !exception_flush;
+
+  //访问有效：当前指令是 load/store，且 LSU 空闲，且没有异常或地址对齐错误
+  wire access_valid =
+      (lsu_state == LSU_IDLE) && ex_to_ls_valid &&
+      (idu_bundle.is_load || idu_bundle.is_store) &&
+      !ex_to_ls_bits.exception.valid &&
+      !access_misaligned && !exception_flush;
+
+  wire is_load  = access_valid && idu_bundle.is_load;
+  wire is_store = access_valid && idu_bundle.is_store;
+
+  //总线异常：AXI响应错误
+  wire load_bad  = lsu_r_fire & axi_s2m.rresp[1];
+  wire store_bad = lsu_b_fire & axi_s2m.bresp[1];
 
   // LSU 使用完整的五个 AXI 通道。当前只发起单拍事务，ID、ARLEN、AWLEN默认清零。
   always @(*) begin
@@ -180,6 +201,10 @@ module ysyx_25110284_LSU (
 
   always @(posedge clk or posedge rst) begin
     if (rst) begin
+      lsu_state <= LSU_IDLE;
+      aw_done <= 1'b0;
+      w_done <= 1'b0;
+    end else if (exception_flush) begin
       lsu_state <= LSU_IDLE;
       aw_done <= 1'b0;
       w_done <= 1'b0;
@@ -224,18 +249,12 @@ module ysyx_25110284_LSU (
         end
       endcase
 
-`ifndef YOSYS
-      // 访问出界: 直接当 ebreak, 让仿真环境报 BAD TRAP 并停下
-      if (load_bad)  notify_ebreak(32'd1, pc);
-      if (store_bad) notify_ebreak(32'd1, pc);
-`endif
     end
   end
 
   // LS 级只能在本条指令完成时被下一条指令替换。
   wire lsu_busy =
-      ((lsu_state == LSU_IDLE) &
-       (idu_bundle.is_load | idu_bundle.is_store) & ex_to_ls_valid) |
+      access_valid |
       ((lsu_state == LSU_WAIT_R) & !lsu_r_fire) |
       ((lsu_state == LSU_WAIT_B) & !lsu_b_fire);
 
@@ -244,13 +263,41 @@ module ysyx_25110284_LSU (
 
   //WB始终可以接收；当前LS指令完成后才能进入WB
   wire ls_to_wb_free = 1'b1;
-  wire ls_can_issue = ex_to_ls_valid && ls_to_ex_free;
+
+  // LS指令具备进入WB的条件：EX传来的指令有效、LSU可用且未被冲刷。
+  wire ls_can_issue =
+      ex_to_ls_valid &&
+      ls_to_ex_free &&
+      !exception_flush;
+
+  // LSU异常：总线异常
+  wire bus_exception_valid =
+      load_bad || store_bad;
+
+  //总线异常
+  wire [3:0] bus_exception_cause =
+      store_bad ? 4'd7 : 4'd5; //cause 5：load访问错误，cause 7：store访问错误
+
+  // LSU异常优先级：EXU异常 > 地址对齐异常 > 总线异常
+  wire ls_to_wb_exception_valid =
+      ex_to_ls_bits.exception.valid ||
+      addr_exception_valid ||
+      bus_exception_valid;
+
+  // LSU异常原因：EXU异常 > 地址对齐异常 > 总线异常
+  wire [3:0] ls_to_wb_exception_cause =
+      ex_to_ls_bits.exception.valid ? ex_to_ls_bits.exception.cause :
+      bus_exception_valid            ? bus_exception_cause :
+      addr_exception_cause;
+
   wire ls_to_wb_fire = ls_to_wb_free && ls_can_issue;
 
   always @(posedge clk or posedge rst) begin
     if (rst) begin
       ls_to_wb_valid <= 1'b0;
       ls_to_wb_bits  <= '0;
+    end else if (exception_flush) begin
+      ls_to_wb_valid <= 1'b0;
     end else if (ls_to_wb_free) begin
       ls_to_wb_valid <= ls_can_issue;
       if (ls_to_wb_fire) begin
@@ -262,6 +309,8 @@ module ysyx_25110284_LSU (
         ls_to_wb_bits.load_data      <= load_data;
         ls_to_wb_bits.CSR_alu_result <= ex_to_ls_bits.CSR_alu_result;
         ls_to_wb_bits.next_pc        <= ex_to_ls_bits.next_pc;
+        ls_to_wb_bits.exception.valid <= ls_to_wb_exception_valid;
+        ls_to_wb_bits.exception.cause <= ls_to_wb_exception_cause;
 `ifndef YOSYS
         ls_to_wb_bits.fetch_cycle <= ex_to_ls_bits.fetch_cycle;
 `endif

@@ -19,6 +19,7 @@ module ysyx_25110284_ICache #(
   output       resp_valid,
   input        resp_ready,
   output [31:0] resp_inst,
+  output       resp_error,
 
   //统计
 `ifndef YOSYS
@@ -66,6 +67,7 @@ module ysyx_25110284_ICache #(
 
   reg [31:0] response_inst;
   reg response_valid;
+  reg response_error;
   // 重定向后仍要把已经发出的 AXI 突发收完，但不再向 IFU 返回结果。
   reg discard_response;
 
@@ -144,6 +146,7 @@ module ysyx_25110284_ICache #(
   assign req_ready = (state == IDLE);
   assign resp_valid = response_valid;
   assign resp_inst = response_inst;
+  assign resp_error = response_error;
 `ifndef YOSYS
   //统计事件
   wire request_accept = req_valid && req_ready;
@@ -186,6 +189,7 @@ module ysyx_25110284_ICache #(
       request_burst <= 1'b0;
       response_inst <= 32'b0;
       response_valid <= 1'b0;
+      response_error <= 1'b0;
       discard_response <= 1'b0;
       for (i = 0; i < BLOCKS; i = i + 1) begin
         cache_valid[i] <= 1'b0;
@@ -220,6 +224,7 @@ module ysyx_25110284_ICache #(
             request_burst <= lookup_burst;
             filling_word_index <= {WORD_INDEX_BITS{1'b0}};
             response_inst <= 32'b0;
+            response_error <= 1'b0;
             if (lookup_hit) begin
               response_inst <= cache_data[lookup_index][lookup_word_index];
               response_valid <= 1'b1;
@@ -245,6 +250,10 @@ module ysyx_25110284_ICache #(
 
         MISS_R: begin
           if (r_fire) begin
+            //AXI响应错误
+            if (axi_s2m.rresp[1])
+              response_error <= 1'b1;
+
             //是否写入 cache
             if (request_cacheable &&
                 !cancel && !discard_response) begin
@@ -267,7 +276,8 @@ module ysyx_25110284_ICache #(
                 discard_response <= 1'b0;
                 state <= IDLE;
               end else begin
-                if (request_cacheable) begin
+                if (request_cacheable &&
+                    !(response_error || axi_s2m.rresp[1])) begin
                   cache_tag[request_index] <= request_tag;
                   cache_valid[request_index] <= 1'b1;
                 end

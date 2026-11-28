@@ -136,10 +136,17 @@ typedef struct packed {
     logic illegal_inst;
 } inst_decode_bundle_t;
 
+// 随指令向流水线下游传递的异常信息。
+typedef struct packed {
+    logic       valid;
+    logic [3:0] cause;
+} exception_bundle_t;
+
 // IF -> ID: 取指级送给译码级的一条指令。
 typedef struct packed {
     logic [31:0] pc;
     logic [31:0] inst;
+    exception_bundle_t exception;
 `ifndef YOSYS
     logic [63:0] fetch_cycle;
 `endif
@@ -155,6 +162,7 @@ typedef struct packed {
     logic  [4:0] rs2;
     logic [31:0] rs1_data;
     logic [31:0] rs2_data;
+    exception_bundle_t exception;
 `ifndef YOSYS
     logic [63:0] fetch_cycle;
 `endif
@@ -170,6 +178,7 @@ typedef struct packed {
     logic [31:0] store_data;
     logic [31:0] CSR_alu_result;
     logic [31:0] next_pc;
+    exception_bundle_t exception;
 `ifndef YOSYS
     logic [63:0] fetch_cycle;
 `endif
@@ -185,6 +194,7 @@ typedef struct packed {
     logic [31:0] load_data;
     logic [31:0] CSR_alu_result;
     logic [31:0] next_pc;
+    exception_bundle_t exception;
 `ifndef YOSYS
     logic [63:0] fetch_cycle;
 `endif

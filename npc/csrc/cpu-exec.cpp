@@ -18,6 +18,10 @@ void execute_once(Vysyx_25110284* top) {
     bool committing = NPC_OBS(inst_valid);
     uint32_t commit_pc_current = NPC_OBS(pc);
     uint32_t commit_next_pc_current = NPC_OBS(next_pc);
+
+    notify_illegal_inst(top);
+    if (npc_state.state != NPC_RUNNING) return;
+
 #ifdef CONFIG_PC_TRACE
     if (NPC_OBS(ifu_observe_status) == IFU_OBS_LOOKUP) {
         pctrace_record(NPC_OBS(fetch_pc));
@@ -53,9 +57,6 @@ void execute_once(Vysyx_25110284* top) {
 #endif
 
     total_exec_cycles++;
-
-    notify_illegal_inst(top);
-    if (npc_state.state != NPC_RUNNING) return;
 
 #ifdef CONFIG_DIFFTEST
     if (committing && ref_difftest_exec != NULL) {

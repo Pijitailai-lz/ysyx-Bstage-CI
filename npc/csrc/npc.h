@@ -85,7 +85,6 @@ extern "C" int pmem_read_dpi(int raddr);
 extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask);
 void reset(Vysyx_25110284* top) ;
 void notify_illegal_inst(Vysyx_25110284* top);
-
 void npc_to_nemu_state(CPU_state *s);
 extern void (*ref_difftest_memcpy)(uint32_t addr, void *buf, size_t n, bool direction);
 extern void (*ref_difftest_regcpy)(void *dut, bool direction);

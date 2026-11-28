@@ -90,6 +90,7 @@ module ysyx_25110284_IFU #(
   //cache请求和响应
   wire cache_resp_valid;
   wire [31:0] cache_resp_inst;
+  wire cache_resp_error;
 
 
   //IF向cahce请求取指
@@ -121,6 +122,7 @@ module ysyx_25110284_IFU #(
       if_to_id_valid <= 1'b0;
       if_to_id_bits.pc <= `PC_START;
       if_to_id_bits.inst <= 32'b0;
+      if_to_id_bits.exception <= '0;
 
 `ifndef YOSYS
       sim_cycle <= 64'b0;
@@ -131,6 +133,7 @@ module ysyx_25110284_IFU #(
     end else if (redirect_valid) begin
       if_to_id_bits.pc <= redirect_target;
       if_to_id_valid <= 1'b0;
+      if_to_id_bits.exception <= '0;
 
 `ifndef YOSYS
       sim_cycle <= sim_cycle + 64'd1;
@@ -144,6 +147,18 @@ module ysyx_25110284_IFU #(
       //cache响应写入IF/ID
       if (cache_to_if_fire) begin
         if_to_id_bits.inst <= cache_resp_inst;
+        //cause 0：指令地址非对齐
+        if (if_to_id_bits.pc[1:0] != 2'b00) begin
+          if_to_id_bits.exception.valid <= 1'b1;
+          if_to_id_bits.exception.cause <= 4'd0;
+        end else if 
+        //cause 1：指令访问错误
+        (cache_resp_error) begin
+          if_to_id_bits.exception.valid <= 1'b1;
+          if_to_id_bits.exception.cause <= 4'd1;
+        end else begin
+          if_to_id_bits.exception <= '0;
+        end
         if_to_id_valid <= 1'b1;
       end
       //ID接收当前指令后，按顺序取下一指令
@@ -173,6 +188,7 @@ module ysyx_25110284_IFU #(
     .resp_valid(cache_resp_valid),
     .resp_ready(cache_to_if_free),
     .resp_inst(cache_resp_inst),
+    .resp_error(cache_resp_error),
 
 `ifndef YOSYS
     .hit_event(cache_hit_event),

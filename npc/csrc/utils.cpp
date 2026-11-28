@@ -32,6 +32,26 @@ void reset(Vysyx_25110284* top) {
 #endif
 }
 
+void notify_illegal_inst(Vysyx_25110284* top) {
+    uint32_t mtvec =
+        top->rootp->ysyx_25110284__DOT__csr_inst__DOT__mtvec;
+
+    bool unhandled_illegal =
+        NPC_OBS(inst_valid) &&
+        NPC_OBS(exception_valid) &&
+        (NPC_OBS(exception_cause) == 2) &&
+        (mtvec == 0);
+
+    if (!unhandled_illegal) return;
+
+    printf("\033[1;31m[Runtime Error] Unhandled illegal instruction "
+           "0x%08x at PC = 0x%08x (mtvec = 0)\033[0m\n",
+           NPC_OBS(inst), NPC_OBS(pc));
+    itrace(top);
+    npc_state.state = NPC_ABORT;
+    npc_state.halt_pc = NPC_OBS(pc);
+}
+
 long load_binary(const char *filename) {
     FILE *file = fopen(filename, "rb");
     if (!file) {
@@ -167,14 +187,4 @@ void isa_reg_display() {
         if ((i + 1) % 4 == 0) printf("\n");
     }
     printf("---------------------------------------------------\n");
-}
-
-void notify_illegal_inst(Vysyx_25110284* top) {
-    if(NPC_OBS(inst_valid) && NPC_OBS(illegal_inst)){
-    printf("\033[1;31m[Runtime Error] Illegal instruction 0x%08x at PC = 0x%08x\033[0m\n",
-           NPC_OBS(inst), NPC_OBS(pc));
-    itrace(top);
-    npc_state.state = NPC_ABORT;
-    npc_state.halt_pc = NPC_OBS(pc);
-    }
 }

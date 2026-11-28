@@ -9,13 +9,17 @@ module ysyx_25110284_CSR (
   input [11:0] id_to_ex_addr,
   output reg [31:0] rdata,
 
-  //WB 级提交 CSR 写入和 ecall 状态
+  //WB 级提交 CSR 写入和异常状态
   input        ls_to_wb_valid,
-  input [31:0] ls_to_wb_pc,
   input [11:0] ls_to_wb_addr,
-  input        ls_to_wb_en,
+  input        csr_write_en,
   input [31:0] ls_to_wb_wdata,
   input inst_decode_bundle_t ls_to_wb_bundle,
+
+  //WB提交的精确异常
+  input        csr_exception_en,
+  input [3:0]  exception_cause,
+  input [31:0] exception_pc,
 
   output [31:0] mtvec_data,
   output [31:0] mepc_data
@@ -29,7 +33,7 @@ module ysyx_25110284_CSR (
   reg [31:0] mcause;
   wire [31:0] mvendorid = 32'h79737978;
   wire [31:0] marchid   = 32'h17F270C;
-  wire csr_commit = ls_to_wb_valid && ls_to_wb_en;
+  wire csr_commit = ls_to_wb_valid && csr_write_en;
 
   //mcycle 计数
   always @(posedge clk or posedge rst) begin
@@ -51,9 +55,16 @@ module ysyx_25110284_CSR (
       mtvec   <= 32'h0;
       mepc    <= 32'h0;
       mcause  <= 32'h0;
-    end else if (ls_to_wb_valid && ls_to_wb_bundle.is_ecall) begin
-      mepc   <= ls_to_wb_pc;
-      mcause <= 32'd11;
+    end else if (csr_exception_en) begin
+      mepc   <= exception_pc;
+      mcause <= {28'b0, exception_cause};
+      mstatus[7]    <= mstatus[3];
+      mstatus[3]    <= 1'b0;
+      mstatus[12:11] <= 2'b11;
+    end else if (ls_to_wb_valid && ls_to_wb_bundle.is_mret) begin
+      mstatus[3]    <= mstatus[7];
+      mstatus[7]    <= 1'b1;
+      mstatus[12:11] <= 2'b00;
     end else if (csr_commit) begin
       case (ls_to_wb_addr)
         12'h300: mstatus <= ls_to_wb_wdata;
