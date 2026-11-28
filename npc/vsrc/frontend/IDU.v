@@ -29,8 +29,9 @@ module ysyx_25110284_IDU (
   output inst_decode_bundle_t idu_bundle
 );
 
-  //当前IF/ID指令。
   wire [31:0] inst = if_to_id_bits.inst;
+
+  //译码模块
   ysyx_25110284_Decoder decoder (
     .inst(inst),
     .idu_bundle(idu_bundle)
