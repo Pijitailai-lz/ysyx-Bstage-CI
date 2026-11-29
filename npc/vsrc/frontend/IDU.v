@@ -19,7 +19,7 @@ module ysyx_25110284_IDU (
   input id_hazard,
   input ex_to_id_stall,
   input redirect_valid,
-  input exception_flush,
+  input exception_valid,
 
   //ID的输出
   output reg id_to_ex_valid,
@@ -64,7 +64,7 @@ module ysyx_25110284_IDU (
     if (rst) begin
       id_to_ex_valid <= 1'b0;
       id_to_ex_bits <= '0;
-    end else if (exception_flush) begin
+    end else if (exception_valid) begin
       id_to_ex_valid <= 1'b0;
     end else if (id_to_ex_free) begin
       id_to_ex_valid <= id_can_issue;

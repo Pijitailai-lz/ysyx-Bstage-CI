@@ -9,7 +9,7 @@ module ysyx_25110284_LSU (
 
   //阻塞EXU
   output ls_to_ex_stall,
-  input exception_flush,
+  input exception_valid,
 
   //输出到WBU
   output reg ls_to_wb_valid,
@@ -104,14 +104,14 @@ module ysyx_25110284_LSU (
 
   //地址对齐异常有效
   wire addr_exception_valid =
-      ex_to_ls_valid && access_misaligned && !exception_flush;
+      ex_to_ls_valid && access_misaligned && !exception_valid;
 
   //访问有效：当前指令是 load/store，且 LSU 空闲，且没有异常或地址对齐错误
   wire access_valid =
       (lsu_state == LSU_IDLE) && ex_to_ls_valid &&
       (idu_bundle.is_load || idu_bundle.is_store) &&
       !ex_to_ls_bits.exception.valid &&
-      !access_misaligned && !exception_flush;
+      !access_misaligned && !exception_valid;
 
   wire is_load  = access_valid && idu_bundle.is_load;
   wire is_store = access_valid && idu_bundle.is_store;
@@ -156,7 +156,7 @@ module ysyx_25110284_LSU (
       lsu_state <= LSU_IDLE;
       aw_done <= 1'b0;
       w_done <= 1'b0;
-    end else if (exception_flush) begin
+    end else if (exception_valid) begin
       lsu_state <= LSU_IDLE;
       aw_done <= 1'b0;
       w_done <= 1'b0;
@@ -220,7 +220,7 @@ module ysyx_25110284_LSU (
   wire ls_can_issue =
       ex_to_ls_valid &&
       ls_to_ex_free &&
-      !exception_flush;
+      !exception_valid;
 
   // LSU异常：总线异常
   wire bus_exception_valid =
@@ -248,7 +248,7 @@ module ysyx_25110284_LSU (
     if (rst) begin
       ls_to_wb_valid <= 1'b0;
       ls_to_wb_bits  <= '0;
-    end else if (exception_flush) begin
+    end else if (exception_valid) begin
       ls_to_wb_valid <= 1'b0;
     end else if (ls_to_wb_free) begin
       ls_to_wb_valid <= ls_can_issue;

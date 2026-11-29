@@ -124,14 +124,12 @@ module ysyx_25110284 #(
   // ------------------------------------------------------- 全局控制 ---
   wire        redirect_valid;
   wire [31:0] redirect_target;
-  wire        exception_flush;
 
   //WB提交异常时，异常重定向优先于EX阶段产生的分支/跳转重定向。
   assign redirect_valid =
       exception_valid || ex_redirect_valid;
   assign redirect_target =
       exception_valid ? mtvec_data : ex_redirect_target;
-  assign exception_flush = exception_valid;
 
   // ================================================================ IF ===
   ysyx_25110284_IFU #(
@@ -198,7 +196,7 @@ module ysyx_25110284 #(
     .id_hazard(id_hazard),
     .ex_to_id_stall(ex_to_id_stall),
     .redirect_valid(redirect_valid),
-    .exception_flush(exception_flush),
+    .exception_valid(exception_valid),
     .id_to_if_stall(id_to_if_stall),
     .id_to_ex_valid(id_to_ex_valid),
     .id_to_ex_bits(id_to_ex_bits),
@@ -213,7 +211,7 @@ module ysyx_25110284 #(
     .ex_to_id_stall(ex_to_id_stall),
     .id_to_ex_bits(id_to_ex_bits),
     .ls_to_ex_stall(ls_to_ex_stall),
-    .exception_flush(exception_flush),
+    .exception_valid(exception_valid),
     .ex_to_ls_valid(ex_to_ls_valid),
     .ex_to_ls_bits(ex_to_ls_bits),
     .CSR_rdata(CSR_rdata),
@@ -230,7 +228,7 @@ module ysyx_25110284 #(
     .rst(reset),
     .ex_to_ls_valid(ex_to_ls_valid),
     .ls_to_ex_stall(ls_to_ex_stall),
-    .exception_flush(exception_flush),
+    .exception_valid(exception_valid),
     .ex_to_ls_bits(ex_to_ls_bits),
     .ls_to_wb_valid(ls_to_wb_valid),
     .ls_to_wb_bits(ls_to_wb_bits)

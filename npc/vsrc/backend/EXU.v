@@ -14,7 +14,7 @@ module ysyx_25110284_EXU (
   //LSU阻塞
   input ls_to_ex_stall,
   //WB提交异常后冲刷年轻指令
-  input exception_flush,
+  input exception_valid,
 
   //输出给LSU
   output reg ex_to_ls_valid,
@@ -58,7 +58,7 @@ module ysyx_25110284_EXU (
   //EX/LS寄存器可以接收新指令
   wire ex_to_ls_free = !ex_to_ls_valid || !ls_to_ex_stall;
   //当前EX指令具备进入LS的条件
-  wire ex_can_issue = id_to_ex_valid && !exception_flush;
+  wire ex_can_issue = id_to_ex_valid && !exception_valid;
   wire ex_to_ls_fire = ex_to_ls_free && ex_can_issue;
 
   //阻塞IDU
@@ -87,7 +87,7 @@ module ysyx_25110284_EXU (
     if (rst) begin
       ex_to_ls_valid <= 1'b0;
       ex_to_ls_bits  <= '0;
-    end else if (exception_flush) begin
+    end else if (exception_valid) begin
       ex_to_ls_valid <= 1'b0;
     end else if (ex_to_ls_free) begin
       ex_to_ls_valid <= ex_can_issue;
