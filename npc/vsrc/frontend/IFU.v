@@ -114,7 +114,6 @@ module ysyx_25110284_IFU #(
   wire if_can_issue = if_to_id_valid && !redirect_valid;
   wire if_to_id_fire = if_to_id_free && if_can_issue;
 
-
   //取指逻辑
   always @(posedge clk or posedge rst) begin
     //复位

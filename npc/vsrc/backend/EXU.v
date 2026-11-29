@@ -87,6 +87,7 @@ module ysyx_25110284_EXU (
     if (rst) begin
       ex_to_ls_valid <= 1'b0;
       ex_to_ls_bits  <= '0;
+    //发生异常 
     end else if (exception_valid) begin
       ex_to_ls_valid <= 1'b0;
     end else if (ex_to_ls_free) begin
