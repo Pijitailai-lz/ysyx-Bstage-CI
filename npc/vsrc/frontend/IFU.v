@@ -92,6 +92,11 @@ module ysyx_25110284_IFU #(
   wire [31:0] cache_resp_inst;
   wire cache_resp_error;
 
+  //IF/ID可接收下游消费；当前指令可流向ID
+  wire if_to_id_free = !if_to_id_valid || !id_to_if_stall;
+  wire if_can_issue = if_to_id_valid && !redirect_valid;
+  wire if_to_id_fire = if_to_id_free && if_can_issue;
+
 
   //IF向cahce请求取指
   //IF请求
@@ -103,16 +108,12 @@ module ysyx_25110284_IFU #(
 
   //ICache响应写入IF
   //IF能接收
-  wire cache_to_if_free = !if_to_id_valid && !redirect_valid;
+  wire cache_to_if_free = if_to_id_free && !redirect_valid;
   //ICache能发送
   wire cache_can_issue = cache_resp_valid && !redirect_valid;
   //IF接收ICache数据
   wire cache_to_if_fire = cache_to_if_free && cache_can_issue;
 
-  //IF/ID可接收下游消费；当前指令可流向ID
-  wire if_to_id_free = !if_to_id_valid || !id_to_if_stall;
-  wire if_can_issue = if_to_id_valid && !redirect_valid;
-  wire if_to_id_fire = if_to_id_free && if_can_issue;
 
   //取指逻辑
   always @(posedge clk or posedge rst) begin
@@ -143,11 +144,14 @@ module ysyx_25110284_IFU #(
 `ifndef YOSYS
       sim_cycle <= sim_cycle + 64'd1;
 `endif
-      //cache响应写入IF/ID
+      //新指令写入 IF/ID；若同拍 if_to_id_fire 为 1，
+      //旧指令由 IDU 写入 ID/EX，本分支只负责用新指令覆盖 IF/ID
       if (cache_to_if_fire) begin
         if_to_id_bits.inst <= cache_resp_inst;
+        if_to_id_bits.pc <= cache_req_addr;
+        if_to_id_valid <= 1'b1;
         //cause 0：指令地址非对齐
-        if (if_to_id_bits.pc[1:0] != 2'b00) begin
+        if (cache_req_addr[1:0] != 2'b00) begin
           if_to_id_bits.exception.valid <= 1'b1;
           if_to_id_bits.exception.cause <= 4'd0;
         end else if 
@@ -158,10 +162,12 @@ module ysyx_25110284_IFU #(
         end else begin
           if_to_id_bits.exception <= '0;
         end
-        if_to_id_valid <= 1'b1;
-      end
+
+`ifndef YOSYS
+        if_to_id_bits.fetch_cycle <= sim_cycle + 64'd1;
+`endif
       //ID接收当前指令后，按顺序取下一指令
-      if (if_to_id_fire) begin
+      end else if (if_to_id_fire) begin
         if_to_id_bits.pc <= if_to_id_bits.pc + 32'd4;
         if_to_id_valid <= 1'b0;
 

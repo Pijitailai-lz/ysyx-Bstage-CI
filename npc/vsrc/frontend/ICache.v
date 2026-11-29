@@ -12,7 +12,7 @@ module ysyx_25110284_ICache #(
 
   //IFU 请求
   input        req_valid,
-  output       req_ready,
+  output reg   req_ready,
   input [31:0] req_addr,
 
   //IFU 响应
@@ -50,14 +50,13 @@ module ysyx_25110284_ICache #(
       (8'd1 << (OFFSET_BITS - 2)) - 8'd1;
 
   //状态
-  localparam IDLE     = 3'd0;
-  localparam HIT_RESP = 3'd1;
-  localparam MISS_AR  = 3'd2;
-  localparam MISS_R   = 3'd3;
-  localparam FILL_RESP = 3'd4;
+  localparam [1:0] IDLE      = 2'd0;
+  localparam [1:0] MISS_AR   = 2'd1;
+  localparam [1:0] MISS_R    = 2'd2;
+  localparam [1:0] FILL_RESP = 2'd3;
 
   //状态寄存器
-  reg [2:0] state;
+  reg [1:0] state;
   reg [31:0] request_addr;
   reg [TAG_BITS-1:0] request_tag;
   reg [INDEX_BITS-1:0] request_index;
@@ -143,19 +142,39 @@ module ysyx_25110284_ICache #(
   wire r_fire = axi_s2m.rvalid && axi_m2s.rready;
 
   //请求与响应
-  assign req_ready = (state == IDLE);
-  assign resp_valid = response_valid;
-  assign resp_inst = response_inst;
-  assign resp_error = response_error;
+  wire direct_hit = (state == IDLE) && req_valid && !cancel && lookup_hit;
+  //req_ready
+  always @(*) begin
+    if (state != IDLE) begin
+      //miss事务未完成，不能接收新请求
+      req_ready = 1'b0;
+    end else if (lookup_hit) begin
+      //命中结果只能当前周期返回，IFU能接收时才完成握手
+      req_ready = resp_ready;
+    end else begin
+      //miss响应稍后存入response_inst，可以先接收请求
+      req_ready = 1'b1;
+    end
+  end
+  wire direct_hit_fire = direct_hit && req_ready && resp_ready;
+  assign resp_valid = response_valid || direct_hit_fire;
+  assign resp_inst = direct_hit_fire
+                   ? cache_data[lookup_index][lookup_word_index]
+                   : response_inst;
+  assign resp_error = direct_hit_fire
+                    ? 1'b0
+                    : response_error;
+
+
 `ifndef YOSYS
   //统计事件
-  wire request_accept = req_valid && req_ready;
+  wire request_accept = req_valid && req_ready && !cancel;
   assign hit_event = request_accept && lookup_hit;
   assign miss_event = request_accept &&
                       lookup_cacheable && !lookup_hit;
   assign bypass_event = request_accept && !lookup_cacheable;
   assign lookup_phase = request_accept;
-  assign hit_resp_phase = (state == HIT_RESP);
+  assign hit_resp_phase = 1'b0;
   assign fill_resp_phase = (state == FILL_RESP) &&
                            request_cacheable;
   assign bypass_resp_phase = (state == FILL_RESP) &&
@@ -205,7 +224,7 @@ module ysyx_25110284_ICache #(
       //fence.i 也包含在 cancel 中，未完成填块统一走 discard 收尾
       if (cancel) begin
         response_valid <= 1'b0;
-        if (state == HIT_RESP || state == FILL_RESP) begin
+        if (state == FILL_RESP) begin
           state <= IDLE;
         end else if (state == MISS_AR || state == MISS_R) begin
           discard_response <= 1'b1;
@@ -226,20 +245,12 @@ module ysyx_25110284_ICache #(
             response_inst <= 32'b0;
             response_error <= 1'b0;
             if (lookup_hit) begin
-              response_inst <= cache_data[lookup_index][lookup_word_index];
-              response_valid <= 1'b1;
-              state <= HIT_RESP;
+              response_valid <= 1'b0;
+              state <= IDLE;
             end else begin
               response_valid <= 1'b0;
               state <= MISS_AR;
             end
-          end
-        end
-
-        HIT_RESP: begin
-          if (resp_ready) begin
-            response_valid <= 1'b0;
-            state <= IDLE;
           end
         end
 
