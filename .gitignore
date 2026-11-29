@@ -16,6 +16,8 @@
 !init.sh
 /fceux-am
 /riscv-arch-test-am
+!/riscv-tests-am/
+!/riscv-tests-am/**
 rt-thread-am/
 /yosys-sta
 /.tools/
