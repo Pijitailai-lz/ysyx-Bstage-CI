@@ -239,4 +239,13 @@ function automatic logic ysyx_inst_is_csr(input inst_decode_bundle_t d);
         d.is_csrrs || d.is_csrrw || d.is_ecall || d.is_mret;
 endfunction
 
+// 流水级未向下游发送时的原因编码。
+`define STAGE_REASON_NO_INPUT  3'd0
+`define STAGE_REASON_REDIRECT  3'd1
+`define STAGE_REASON_EXCEPTION 3'd2
+`define STAGE_REASON_HAZARD    3'd3
+`define STAGE_REASON_DOWNSTREAM 3'd4
+`define STAGE_REASON_MEMORY    3'd5
+`define STAGE_REASON_OTHER     3'd6
+
 `endif

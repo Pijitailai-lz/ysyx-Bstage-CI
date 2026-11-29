@@ -346,8 +346,119 @@ module ysyx_25110284 #(
     .soc_s2m(soc_s2m)
   );
 
-  // ================================================================ 统计 ===
+  // ============================================================ 统计 ===
 `ifndef YOSYS
+  wire if_to_id_fire =
+      if_to_id_valid && !id_to_if_stall;
+  wire id_to_ex_free =
+      !id_to_ex_valid || !ex_to_id_stall;
+  wire id_to_ex_fire =
+      if_to_id_valid && !id_hazard && !redirect_valid && id_to_ex_free;
+  wire ex_to_ls_free =
+      !ex_to_ls_valid || !ls_to_ex_stall;
+  wire ex_to_ls_fire =
+      id_to_ex_valid && !exception_valid && ex_to_ls_free;
+  wire ls_to_wb_fire =
+      ex_to_ls_valid && !ls_to_ex_stall && !exception_valid;
+
+  wire [2:0] if_no_send_reason =
+      redirect_valid ? `STAGE_REASON_REDIRECT :
+      !if_to_id_valid ? `STAGE_REASON_MEMORY :
+      (id_hazard || ex_to_id_stall) ? `STAGE_REASON_DOWNSTREAM :
+      `STAGE_REASON_OTHER;
+
+  wire [2:0] id_no_send_reason =
+      exception_valid ? `STAGE_REASON_EXCEPTION :
+      redirect_valid ? `STAGE_REASON_REDIRECT :
+      !if_to_id_valid ? `STAGE_REASON_NO_INPUT :
+      id_hazard ? `STAGE_REASON_HAZARD :
+      !id_to_ex_free ? `STAGE_REASON_DOWNSTREAM :
+      `STAGE_REASON_OTHER;
+
+  wire [2:0] ex_no_send_reason =
+      exception_valid ? `STAGE_REASON_EXCEPTION :
+      !id_to_ex_valid ? `STAGE_REASON_NO_INPUT :
+      !ex_to_ls_free ? `STAGE_REASON_DOWNSTREAM :
+      `STAGE_REASON_OTHER;
+
+  wire [2:0] ls_no_send_reason =
+      exception_valid ? `STAGE_REASON_EXCEPTION :
+      !ex_to_ls_valid ? `STAGE_REASON_NO_INPUT :
+      ls_to_ex_stall ? `STAGE_REASON_MEMORY :
+      `STAGE_REASON_OTHER;
+
+  wire [63:0] if_stats_no_input, if_stats_redirect;
+  wire [63:0] if_stats_exception, if_stats_hazard;
+  wire [63:0] if_stats_downstream, if_stats_memory, if_stats_other;
+
+  wire [63:0] id_stats_no_input, id_stats_redirect;
+  wire [63:0] id_stats_exception, id_stats_hazard;
+  wire [63:0] id_stats_downstream, id_stats_memory, id_stats_other;
+
+  wire [63:0] ex_stats_no_input, ex_stats_redirect;
+  wire [63:0] ex_stats_exception, ex_stats_hazard;
+  wire [63:0] ex_stats_downstream, ex_stats_memory, ex_stats_other;
+
+  wire [63:0] ls_stats_no_input, ls_stats_redirect;
+  wire [63:0] ls_stats_exception, ls_stats_hazard;
+  wire [63:0] ls_stats_downstream, ls_stats_memory, ls_stats_other;
+
+  ysyx_25110284_StageStats if_stage_stats (
+    .clk(clock),
+    .rst(reset),
+    .stage_fire(if_to_id_fire),
+    .no_send_reason(if_no_send_reason),
+    .no_input_cycles(if_stats_no_input),
+    .redirect_cycles(if_stats_redirect),
+    .exception_cycles(if_stats_exception),
+    .hazard_cycles(if_stats_hazard),
+    .downstream_stall_cycles(if_stats_downstream),
+    .memory_wait_cycles(if_stats_memory),
+    .other_cycles(if_stats_other)
+  );
+
+  ysyx_25110284_StageStats id_stage_stats (
+    .clk(clock),
+    .rst(reset),
+    .stage_fire(id_to_ex_fire),
+    .no_send_reason(id_no_send_reason),
+    .no_input_cycles(id_stats_no_input),
+    .redirect_cycles(id_stats_redirect),
+    .exception_cycles(id_stats_exception),
+    .hazard_cycles(id_stats_hazard),
+    .downstream_stall_cycles(id_stats_downstream),
+    .memory_wait_cycles(id_stats_memory),
+    .other_cycles(id_stats_other)
+  );
+
+  ysyx_25110284_StageStats ex_stage_stats (
+    .clk(clock),
+    .rst(reset),
+    .stage_fire(ex_to_ls_fire),
+    .no_send_reason(ex_no_send_reason),
+    .no_input_cycles(ex_stats_no_input),
+    .redirect_cycles(ex_stats_redirect),
+    .exception_cycles(ex_stats_exception),
+    .hazard_cycles(ex_stats_hazard),
+    .downstream_stall_cycles(ex_stats_downstream),
+    .memory_wait_cycles(ex_stats_memory),
+    .other_cycles(ex_stats_other)
+  );
+
+  ysyx_25110284_StageStats ls_stage_stats (
+    .clk(clock),
+    .rst(reset),
+    .stage_fire(ls_to_wb_fire),
+    .no_send_reason(ls_no_send_reason),
+    .no_input_cycles(ls_stats_no_input),
+    .redirect_cycles(ls_stats_redirect),
+    .exception_cycles(ls_stats_exception),
+    .hazard_cycles(ls_stats_hazard),
+    .downstream_stall_cycles(ls_stats_downstream),
+    .memory_wait_cycles(ls_stats_memory),
+    .other_cycles(ls_stats_other)
+  );
+
   wire [31:0] pc, inst, next_pc, fetch_pc;
   wire [63:0] commit_fetch_cycle;
   wire        ls_ren, ls_wen;

@@ -2,11 +2,10 @@
 
 #ifdef CONFIG_SOC_STATISTICS
 
-#define ANSI_FG_BLUE   "\033[1;34m"
 #define ANSI_FG_CYAN   "\033[1;36m"
 #define ANSI_FG_YELLOW "\033[1;33m"
 #define ANSI_FG_GREEN  "\033[1;32m"
-#define ANSI_FG_MAGENTA "\033[1;35m"
+#define ANSI_FG_BLUE   "\033[1;34m"
 #define ANSI_FG_WHITE  "\033[1;37m"
 #define ANSI_NONE      "\033[0m"
 
@@ -37,6 +36,68 @@ static bool is_compute_inst(uint32_t inst) {
            opcode == 0x17 ||
            opcode == 0x33 ||
            opcode == 0x37;
+}
+
+static void snapshot_stage_stats(VysyxSoCFull *top) {
+    statistics_data.stage_no_send[STAGE_IF][STAGE_NO_INPUT] =
+        CPU(if_stats_no_input);
+    statistics_data.stage_no_send[STAGE_IF][STAGE_REDIRECT] =
+        CPU(if_stats_redirect);
+    statistics_data.stage_no_send[STAGE_IF][STAGE_EXCEPTION] =
+        CPU(if_stats_exception);
+    statistics_data.stage_no_send[STAGE_IF][STAGE_HAZARD] =
+        CPU(if_stats_hazard);
+    statistics_data.stage_no_send[STAGE_IF][STAGE_DOWNSTREAM] =
+        CPU(if_stats_downstream);
+    statistics_data.stage_no_send[STAGE_IF][STAGE_MEMORY] =
+        CPU(if_stats_memory);
+    statistics_data.stage_no_send[STAGE_IF][STAGE_OTHER] =
+        CPU(if_stats_other);
+
+    statistics_data.stage_no_send[STAGE_ID][STAGE_NO_INPUT] =
+        CPU(id_stats_no_input);
+    statistics_data.stage_no_send[STAGE_ID][STAGE_REDIRECT] =
+        CPU(id_stats_redirect);
+    statistics_data.stage_no_send[STAGE_ID][STAGE_EXCEPTION] =
+        CPU(id_stats_exception);
+    statistics_data.stage_no_send[STAGE_ID][STAGE_HAZARD] =
+        CPU(id_stats_hazard);
+    statistics_data.stage_no_send[STAGE_ID][STAGE_DOWNSTREAM] =
+        CPU(id_stats_downstream);
+    statistics_data.stage_no_send[STAGE_ID][STAGE_MEMORY] =
+        CPU(id_stats_memory);
+    statistics_data.stage_no_send[STAGE_ID][STAGE_OTHER] =
+        CPU(id_stats_other);
+
+    statistics_data.stage_no_send[STAGE_EX][STAGE_NO_INPUT] =
+        CPU(ex_stats_no_input);
+    statistics_data.stage_no_send[STAGE_EX][STAGE_REDIRECT] =
+        CPU(ex_stats_redirect);
+    statistics_data.stage_no_send[STAGE_EX][STAGE_EXCEPTION] =
+        CPU(ex_stats_exception);
+    statistics_data.stage_no_send[STAGE_EX][STAGE_HAZARD] =
+        CPU(ex_stats_hazard);
+    statistics_data.stage_no_send[STAGE_EX][STAGE_DOWNSTREAM] =
+        CPU(ex_stats_downstream);
+    statistics_data.stage_no_send[STAGE_EX][STAGE_MEMORY] =
+        CPU(ex_stats_memory);
+    statistics_data.stage_no_send[STAGE_EX][STAGE_OTHER] =
+        CPU(ex_stats_other);
+
+    statistics_data.stage_no_send[STAGE_LS][STAGE_NO_INPUT] =
+        CPU(ls_stats_no_input);
+    statistics_data.stage_no_send[STAGE_LS][STAGE_REDIRECT] =
+        CPU(ls_stats_redirect);
+    statistics_data.stage_no_send[STAGE_LS][STAGE_EXCEPTION] =
+        CPU(ls_stats_exception);
+    statistics_data.stage_no_send[STAGE_LS][STAGE_HAZARD] =
+        CPU(ls_stats_hazard);
+    statistics_data.stage_no_send[STAGE_LS][STAGE_DOWNSTREAM] =
+        CPU(ls_stats_downstream);
+    statistics_data.stage_no_send[STAGE_LS][STAGE_MEMORY] =
+        CPU(ls_stats_memory);
+    statistics_data.stage_no_send[STAGE_LS][STAGE_OTHER] =
+        CPU(ls_stats_other);
 }
 
 static InstClass classify_inst(VysyxSoCFull *top) {
@@ -74,6 +135,8 @@ static void increment_class_count(InstClass cls) {
 void statistics_sample(VysyxSoCFull *top) {
     uint64_t current_cycle = g_exec_cycles + 1;
 
+    snapshot_stage_stats(top);
+
     switch (CPU(ifu_cache_result)) {
     case IFU_CACHE_HIT:    statistics_data.icache_hit++;    break;
     case IFU_CACHE_MISS:   statistics_data.icache_miss++;   break;
@@ -81,27 +144,6 @@ void statistics_sample(VysyxSoCFull *top) {
     default: break;
     }
     if (CPU(ifu_miss_wait)) statistics_data.icache_miss_wait_cycles++;
-
-    switch (CPU(ifu_observe_status)) {
-    case IFU_OBS_FETCH:       statistics_data.ifu_fetch++;                break;
-    case IFU_OBS_STALL:       statistics_data.ifu_stall_cycles++;          break;
-    case IFU_OBS_AR_WAIT:     statistics_data.ifu_ar_wait_cycles++;        break;
-    case IFU_OBS_R_WAIT:      statistics_data.ifu_r_wait_cycles++;         break;
-    case IFU_OBS_AR_FIRE:     statistics_data.ifu_ar_fire_cycles++;        break;
-    case IFU_OBS_LOOKUP:      statistics_data.icache_lookup_cycles++;      break;
-    case IFU_OBS_HIT_RESP:    statistics_data.icache_hit_resp_cycles++;    break;
-    case IFU_OBS_FILL_RESP:   statistics_data.icache_fill_resp_cycles++;   break;
-    case IFU_OBS_BYPASS_RESP: statistics_data.icache_bypass_resp_cycles++; break;
-    default:                  statistics_data.ifu_other_cycles++;          break;
-    }
-    if (CPU(ifu_observe_status) != IFU_OBS_FETCH)
-        statistics_data.ifu_no_fetch++;
-
-    switch (CPU(lsu_complete)) {
-    case LSU_OBS_LOAD:  statistics_data.lsu_load_data++;  break;
-    case LSU_OBS_STORE: statistics_data.lsu_store_done++; break;
-    default: break;
-    }
 
     if (CPU(inst_valid)) {
         InstClass current_class = classify_inst(top);
@@ -197,24 +239,53 @@ static void print_table_header(const char *title, const char **headers,
         printf("%s%s\n" ANSI_NONE, color, title);
     }
     print_table_rule(widths, columns);
-    bool right_align[4] = {};
+    bool right_align[16] = {};
     print_table_row(headers, widths, right_align, columns);
     print_table_rule(widths, columns);
 }
 
-static void print_ifu_reason(const char *label, uint64_t value) {
-    static const int widths[] = {15, 10, 12};
+static void print_stage_reason(const char *label, uint64_t value,
+                               uint64_t total) {
+    static const int widths[] = {14, 10, 10};
     static const bool right_align[] = {false, true, true};
     char value_text[32];
     char ratio_text[32];
-    double ratio = statistics_data.ifu_no_fetch == 0
-                 ? 0.0
-                 : 100.0 * value / statistics_data.ifu_no_fetch;
+    double ratio = total == 0 ? 0.0 : 100.0 * value / total;
     snprintf(value_text, sizeof(value_text), "%llu",
              (unsigned long long)value);
     snprintf(ratio_text, sizeof(ratio_text), "%.2f%%", ratio);
     const char *cells[] = {label, value_text, ratio_text};
     print_table_row(cells, widths, right_align, 3);
+}
+
+static void print_stage_stats(const char *title, StageIndex stage) {
+    static const int widths[] = {14, 10, 10};
+    const char *headers[] = {"结果", "周期数", "占执行周期"};
+    uint64_t total = g_exec_cycles;
+    print_table_header(title, headers, widths, 3, ANSI_FG_BLUE);
+    if (stage != STAGE_IF)
+        print_stage_reason("无输入",
+                           statistics_data.stage_no_send[stage][STAGE_NO_INPUT],
+                           total);
+    const char *reason_labels[] = {
+        "重定向", "异常", "冒险", "下游忙",
+        stage == STAGE_IF ? "等 cache" : "等内存",
+        "其他"
+    };
+    StageNoSendReason reasons[] = {
+        STAGE_REDIRECT, STAGE_EXCEPTION, STAGE_HAZARD,
+        STAGE_DOWNSTREAM, STAGE_MEMORY, STAGE_OTHER
+    };
+    uint64_t no_send = 0;
+    for (int i = 0; i < 6; i++) {
+        uint64_t value = statistics_data.stage_no_send[stage][reasons[i]];
+        no_send += value;
+        if (value != 0)
+            print_stage_reason(reason_labels[i], value, total);
+    }
+    no_send += statistics_data.stage_no_send[stage][STAGE_NO_INPUT];
+    print_stage_reason("未发送合计", no_send, total);
+    print_table_rule(widths, 3);
 }
 
 static void print_category(const char *label, uint64_t count,
@@ -247,12 +318,10 @@ void statistics(void) {
                : (double)statistics_data.committed / (double)g_exec_cycles;
 
     static const int overview_widths[] = {12, 12};
-    static const int ifu_widths[] = {15, 10, 12};
-    static const int lsu_widths[] = {6, 8, 8};
+    static const int lsu_widths[] = {6, 10};
     static const int category_widths[] = {10, 10, 8, 8};
     static const bool overview_right[] = {false, true};
-    static const bool ifu_right[] = {false, true, true};
-    static const bool lsu_right[] = {false, true, true};
+    static const bool lsu_right[] = {false, true};
     static const bool category_right[] = {false, true, true, true};
     char buffer[32];
 
@@ -277,6 +346,11 @@ void statistics(void) {
     };
     print_table_row(ipc_row, overview_widths, overview_right, 2);
     print_table_rule(overview_widths, 2);
+
+    print_stage_stats("IF 级向下游发送统计", STAGE_IF);
+    print_stage_stats("ID 级向下游发送统计", STAGE_ID);
+    print_stage_stats("EX 级向下游发送统计", STAGE_EX);
+    print_stage_stats("LS 级向下游发送统计", STAGE_LS);
 
     uint64_t icache_requests =
         statistics_data.icache_hit + statistics_data.icache_miss +
@@ -338,38 +412,26 @@ void statistics(void) {
          icache_ratio_text)
     };
     print_table_row(miss_row, icache_widths, icache_right, 3);
-    const char *bypass_row[] = {
-        "绕过",
-        (snprintf(icache_count_text, sizeof(icache_count_text), "%llu",
-                  (unsigned long long)statistics_data.icache_bypass),
-         icache_count_text),
-        (snprintf(icache_ratio_text, sizeof(icache_ratio_text), "%.2f%%",
-                  icache_requests == 0 ? 0.0 :
-                  100.0 * statistics_data.icache_bypass / icache_requests),
-         icache_ratio_text)
-    };
-    print_table_row(bypass_row, icache_widths, icache_right, 3);
-    const char *request_row[] = {
-        "合计",
-        (snprintf(icache_count_text, sizeof(icache_count_text), "%llu",
-                  (unsigned long long)icache_requests),
-         icache_count_text),
-        "100.00%"
-    };
-    print_table_row(request_row, icache_widths, icache_right, 3);
-    const char *cacheable_hit_rate_row[] = {
-        "可缓存请求命中率",
-        (snprintf(icache_value_text, sizeof(icache_value_text), "%.2f%%",
-                  100.0 * icache_cacheable_hit_rate), icache_value_text),
-        "-"
-    };
-    print_table_row(cacheable_hit_rate_row, icache_widths, icache_right, 3);
-    const char *access_time_row[] = {
-        "访问时间",
-        "1.00 周期",
-        "-"
-    };
-    print_table_row(access_time_row, icache_widths, icache_right, 3);
+    if (statistics_data.icache_bypass != 0) {
+        const char *bypass_row[] = {
+            "绕过",
+            (snprintf(icache_count_text, sizeof(icache_count_text), "%llu",
+                      (unsigned long long)statistics_data.icache_bypass),
+             icache_count_text),
+            (snprintf(icache_ratio_text, sizeof(icache_ratio_text), "%.2f%%",
+                      icache_requests == 0 ? 0.0 :
+                      100.0 * statistics_data.icache_bypass / icache_requests),
+             icache_ratio_text)
+        };
+        print_table_row(bypass_row, icache_widths, icache_right, 3);
+        const char *cacheable_hit_rate_row[] = {
+            "可缓存请求命中率",
+            (snprintf(icache_value_text, sizeof(icache_value_text), "%.2f%%",
+                      100.0 * icache_cacheable_hit_rate), icache_value_text),
+            "-"
+        };
+        print_table_row(cacheable_hit_rate_row, icache_widths, icache_right, 3);
+    }
     const char *miss_time_row[] = {
         "总缺失时间（TMT）",
         (snprintf(icache_value_text, sizeof(icache_value_text), "%llu 周期",
@@ -395,35 +457,6 @@ void statistics(void) {
     print_table_row(amat_row, icache_widths, icache_right, 3);
     print_table_rule(icache_widths, 3);
 
-    const char *ifu_headers[] = {"原因", "周期数", "占未取指周期"};
-    print_table_header("IFU 未取指原因", ifu_headers, ifu_widths, 3,
-                       ANSI_FG_BLUE);
-    const char *fetch_row[] = {
-        "成功取指",
-        (snprintf(buffer, sizeof(buffer), "%llu",
-                  (unsigned long long)statistics_data.ifu_fetch), buffer),
-        "-"
-    };
-    print_table_row(fetch_row, ifu_widths, ifu_right, 3);
-    const char *no_fetch_row[] = {
-        "未取指合计",
-        (snprintf(buffer, sizeof(buffer), "%llu",
-                  (unsigned long long)statistics_data.ifu_no_fetch), buffer),
-        "100.00%"
-    };
-    print_table_row(no_fetch_row, ifu_widths, ifu_right, 3);
-    print_ifu_reason("等待读地址", statistics_data.ifu_ar_wait_cycles);
-    print_ifu_reason("等待读数据", statistics_data.ifu_r_wait_cycles);
-    print_ifu_reason("读地址握手", statistics_data.ifu_ar_fire_cycles);
-    print_ifu_reason("前端阻塞", statistics_data.ifu_stall_cycles);
-    print_ifu_reason("ICache 查询", statistics_data.icache_lookup_cycles);
-    print_ifu_reason("ICache 命中返回", statistics_data.icache_hit_resp_cycles);
-    print_ifu_reason("ICache 填块返回", statistics_data.icache_fill_resp_cycles);
-    print_ifu_reason("ICache 绕过返回",
-                     statistics_data.icache_bypass_resp_cycles);
-    print_ifu_reason("其他未取指周期", statistics_data.ifu_other_cycles);
-    print_table_rule(ifu_widths, 3);
-
     double average_load = statistics_data.load == 0
                         ? 0.0
                         : (double)statistics_data.lsu_load_latency /
@@ -439,66 +472,61 @@ void statistics(void) {
                                   statistics_data.lsu_store_latency) /
                          memory_insts;
 
-    const char *lsu_headers[] = {"类型", "完成次数", "平均延迟"};
-    print_table_header("LSU 访存统计", lsu_headers, lsu_widths, 3,
+    const char *lsu_headers[] = {"类型", "平均延迟"};
+    print_table_header("LSU 访存统计", lsu_headers, lsu_widths, 2,
                        ANSI_FG_GREEN);
-    char load_count_text[32];
     char load_average_text[32];
-    snprintf(load_count_text, sizeof(load_count_text), "%llu",
-             (unsigned long long)statistics_data.lsu_load_data);
     snprintf(load_average_text, sizeof(load_average_text), "%.2f",
              average_load);
     const char *load_row[] = {
         "load",
-        load_count_text,
         load_average_text
     };
-    print_table_row(load_row, lsu_widths, lsu_right, 3);
-    char store_count_text[32];
+    print_table_row(load_row, lsu_widths, lsu_right, 2);
     char store_average_text[32];
-    snprintf(store_count_text, sizeof(store_count_text), "%llu",
-             (unsigned long long)statistics_data.lsu_store_done);
     snprintf(store_average_text, sizeof(store_average_text), "%.2f",
              average_store);
     const char *store_row[] = {
         "store",
-        store_count_text,
         store_average_text
     };
-    print_table_row(store_row, lsu_widths, lsu_right, 3);
-    char total_count_text[32];
+    print_table_row(store_row, lsu_widths, lsu_right, 2);
     char total_average_text[32];
-    snprintf(total_count_text, sizeof(total_count_text), "%llu",
-             (unsigned long long)memory_insts);
     snprintf(total_average_text, sizeof(total_average_text), "%.2f",
              average_lsu);
     const char *lsu_total_row[] = {
         "合计",
-        total_count_text,
         total_average_text
     };
-    print_table_row(lsu_total_row, lsu_widths, lsu_right, 3);
-    print_table_rule(lsu_widths, 3);
+    print_table_row(lsu_total_row, lsu_widths, lsu_right, 2);
+    print_table_rule(lsu_widths, 2);
 
     const char *category_headers[] = {
         "类别", "指令数", "占比", "平均周期"
     };
     print_table_header("指令类别统计", category_headers,
                        category_widths, 4, ANSI_FG_WHITE);
-    print_category("计算类指令", statistics_data.compute,
-                   statistics_data.category_cycles[CLASS_COMPUTE]);
-    print_category("载入指令", statistics_data.load,
-                   statistics_data.category_cycles[CLASS_LOAD]);
-    print_category("存储指令", statistics_data.store,
-                   statistics_data.category_cycles[CLASS_STORE]);
-    print_category("分支指令", statistics_data.branch,
-                   statistics_data.category_cycles[CLASS_BRANCH]);
-    print_category("跳转指令", statistics_data.jump,
-                   statistics_data.category_cycles[CLASS_JUMP]);
-    print_category("CSR 指令", statistics_data.csr,
-                   statistics_data.category_cycles[CLASS_CSR]);
-    print_category("系统指令", statistics_data.system,
-                   statistics_data.category_cycles[CLASS_SYSTEM]);
+    if (statistics_data.compute != 0)
+        print_category("计算类指令", statistics_data.compute,
+                       statistics_data.category_cycles[CLASS_COMPUTE]);
+    if (statistics_data.load != 0)
+        print_category("载入指令", statistics_data.load,
+                       statistics_data.category_cycles[CLASS_LOAD]);
+    if (statistics_data.store != 0)
+        print_category("存储指令", statistics_data.store,
+                       statistics_data.category_cycles[CLASS_STORE]);
+    if (statistics_data.branch != 0)
+        print_category("分支指令", statistics_data.branch,
+                       statistics_data.category_cycles[CLASS_BRANCH]);
+    if (statistics_data.jump != 0)
+        print_category("跳转指令", statistics_data.jump,
+                       statistics_data.category_cycles[CLASS_JUMP]);
+    if (statistics_data.csr != 0)
+        print_category("CSR 指令", statistics_data.csr,
+                       statistics_data.category_cycles[CLASS_CSR]);
+    if (statistics_data.system != 0)
+        print_category("系统指令", statistics_data.system,
+                       statistics_data.category_cycles[CLASS_SYSTEM]);
     print_table_rule(category_widths, 4);
 
     if (decoded != statistics_data.committed) {

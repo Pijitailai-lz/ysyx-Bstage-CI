@@ -29,25 +29,32 @@ enum LsuObserveType {
     LSU_OBS_STORE = 2,
 };
 
+enum StageIndex {
+    STAGE_IF,
+    STAGE_ID,
+    STAGE_EX,
+    STAGE_LS,
+    STAGE_COUNT,
+};
+
+enum StageNoSendReason {
+    STAGE_NO_INPUT,
+    STAGE_REDIRECT,
+    STAGE_EXCEPTION,
+    STAGE_HAZARD,
+    STAGE_DOWNSTREAM,
+    STAGE_MEMORY,
+    STAGE_OTHER,
+    STAGE_REASON_COUNT,
+};
+
 typedef struct {
-    uint64_t ifu_fetch;
-    uint64_t ifu_no_fetch;
     uint64_t icache_hit;
     uint64_t icache_miss;
     uint64_t icache_bypass;
-    uint64_t ifu_ar_wait_cycles;
-    uint64_t ifu_r_wait_cycles;
-    uint64_t ifu_ar_fire_cycles;
-    uint64_t ifu_stall_cycles;
-    uint64_t icache_lookup_cycles;
-    uint64_t icache_hit_resp_cycles;
-    uint64_t icache_fill_resp_cycles;
-    uint64_t icache_bypass_resp_cycles;
     uint64_t icache_miss_wait_cycles;
-    uint64_t ifu_other_cycles;
+    uint64_t stage_no_send[STAGE_COUNT][STAGE_REASON_COUNT];
     uint64_t committed;
-    uint64_t lsu_load_data;
-    uint64_t lsu_store_done;
     uint64_t lsu_load_latency;
     uint64_t lsu_store_latency;
     uint64_t compute;
