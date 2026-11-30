@@ -87,9 +87,8 @@ module ysyx_25110284_EXU (
   wire ex_is_jal = idu_bundle.is_jal;
   wire ex_bpu_predictable = ex_is_branch || ex_is_jal;
 
-  //预测结果正确
+  //预测结果正确：任何指令出现taken预测时都需要在EX校验并纠正。
   wire ex_bpu_prediction_correct =
-      !ex_bpu_predictable ||
       ((id_to_ex_bits.bpu_taken == ex_jump_valid) &&
        (!ex_jump_valid ||
         (id_to_ex_bits.bpu_target == ex_jump_target)));
@@ -105,8 +104,8 @@ module ysyx_25110284_EXU (
   //分支重定向
   assign ex_redirect_valid =
       id_to_ex_valid &&
-      ((ex_bpu_predictable && !ex_bpu_prediction_correct) ||
-       (!ex_bpu_predictable && ex_jump_valid) ||
+      !id_to_ex_bits.exception.valid &&
+      (!ex_bpu_prediction_correct ||
        fence_icache_flush);
   assign ex_redirect_target =
       idu_bundle.is_fence_i ? (pc + 32'd4) :
