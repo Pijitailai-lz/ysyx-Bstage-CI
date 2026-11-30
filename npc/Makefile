@@ -6,6 +6,7 @@
 #   make run ARGS=... 直接跑仿真
 #   make hello        编译并运行 AM 的 hello
 #   make riscv-test   运行 riscv-tests-am 的 RV32E 测试
+#   make branchsim    运行静态分支预测性能模拟器
 #   make syn / sta    Yosys 综合 / 时序分析
 #   make clean
 #
@@ -50,6 +51,8 @@ TYPING_GAME_DIR := $(YSYX_HOME)/am-kernels/kernels/typing-game
 RTT_DIR         := $(YSYX_HOME)/rt-thread-am/bsp/abstract-machine
 CACHESIM_DIR    := ./sim/cachesim
 CACHESIM_ARGS   ?=
+BRANCHSIM_DIR   := ./sim/branchsim
+BRANCHSIM_ARGS  ?=
 PERF_MAINARGS   ?= train
 PERF_STA_FREQ   ?= 1000
 PERF_DIR        := $(abspath ./build/perf)
@@ -180,11 +183,11 @@ typing-game:
 	@$(MAKE) -C $(TYPING_GAME_DIR) ARCH=$(AM_ARCH) run
 
 cachesim:
-	@$(MAKE) -C $(CACHESIM_DIR)
-	@$(CACHESIM_DIR)/cachesim $(CACHESIM_ARGS)
-
-cachesim-dse:
 	@$(MAKE) -C $(CACHESIM_DIR) dse
+
+branchsim:
+	@$(MAKE) -C $(BRANCHSIM_DIR)
+	@NPC_HOME=$(abspath .) $(BRANCHSIM_DIR)/branchsim $(BRANCHSIM_ARGS)
 
 RTT:
 	@$(MAKE) -C $(RTT_DIR) ARCH=$(AM_ARCH) run
@@ -297,6 +300,6 @@ clean:
 	rm -rf $(BUILD_DIR)
 	rm -rf $(abspath ./include/generated)
 
-.PHONY: default run sim clean menuconfig hello coremark microbench riscv-test typing-game cachesim cachesim-dse RTT syn sta perf
+.PHONY: default run sim clean menuconfig hello coremark microbench riscv-test typing-game cachesim branchsim RTT syn sta perf
 
 include $(YSYX_HOME)/Makefile

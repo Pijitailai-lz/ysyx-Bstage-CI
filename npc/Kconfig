@@ -60,6 +60,14 @@ config ITRACE
     help
       Enable the instruction tracer to log every executed instruction.
 
+config BTRACE
+    bool "Write committed branch trace to build/btrace.txt"
+    default n
+    help
+      Record every committed conditional branch as:
+      pc, instruction, actual next pc, and taken.
+      The trace is written to build/btrace.txt.
+
 config MTRACE
     bool "Enable memory tracer (MTrace)"
     default n

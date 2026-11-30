@@ -34,6 +34,10 @@ void execute_once(Vysyx_25110284* top) {
     itrace(top); 
 #endif
 
+#ifdef CONFIG_BTRACE
+    btrace_sample(top);
+#endif
+
 #ifdef CONFIG_MTRACE
     mtrace(top);
 #endif

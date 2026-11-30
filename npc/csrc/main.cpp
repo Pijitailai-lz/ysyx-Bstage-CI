@@ -56,6 +56,9 @@ int main(int argc, char** argv) {
 #ifdef CONFIG_PC_TRACE
     pctrace_init();
 #endif
+#ifdef CONFIG_BTRACE
+    btrace_init();
+#endif
 
 #ifdef CONFIG_FST_WAVE
     Verilated::traceEverOn(true);
@@ -113,6 +116,9 @@ int main(int argc, char** argv) {
     delete top;
 #ifdef CONFIG_PC_TRACE
     pctrace_close();
+#endif
+#ifdef CONFIG_BTRACE
+    btrace_close();
 #endif
     return ret;
 }

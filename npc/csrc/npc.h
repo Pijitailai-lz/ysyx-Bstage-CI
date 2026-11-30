@@ -103,6 +103,11 @@ void pctrace_init();
 void pctrace_record(uint32_t pc);
 void pctrace_close();
 #endif
+#ifdef CONFIG_BTRACE
+void btrace_init();
+void btrace_sample(Vysyx_25110284* top);
+void btrace_close();
+#endif
 
 void mtrace(Vysyx_25110284* top);
 
