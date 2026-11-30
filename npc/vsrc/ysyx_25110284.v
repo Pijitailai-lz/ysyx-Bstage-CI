@@ -83,6 +83,10 @@ module ysyx_25110284 #(
   wire if_to_id_valid;
   wire id_to_if_stall;
   if_to_id_bundle_t if_to_id_bits;
+  wire [31:0] bpu_pc;
+  wire        bpu_hit;
+  wire        bpu_taken;
+  wire [31:0] bpu_target;
 
   // ---------------------------------------------------------------- ID ---
   inst_decode_bundle_t idu_bundle;
@@ -99,6 +103,10 @@ module ysyx_25110284 #(
   wire ex_redirect_valid;
   wire [31:0] ex_redirect_target;
   wire [31:0] ex_forward_data;
+  wire        ex_bpu_update_valid;
+  wire [31:0] ex_bpu_update_pc;
+  wire [31:0] ex_bpu_update_target;
+  wire        ex_bpu_update_taken;
 
   wire                ex_to_ls_valid;
   wire                ls_to_ex_stall;
@@ -147,6 +155,10 @@ module ysyx_25110284 #(
     .id_to_if_stall(id_to_if_stall),
     .if_to_id_valid(if_to_id_valid),
     .if_to_id_bits(if_to_id_bits),
+    .bpu_pc(bpu_pc),
+    .bpu_hit(bpu_hit),
+    .bpu_taken(bpu_taken),
+    .bpu_target(bpu_target),
     .axi_m2s(ifu_m2s),
     .axi_s2m(ifu_s2m)
 `ifndef YOSYS
@@ -156,6 +168,23 @@ module ysyx_25110284 #(
     .observe_cache_result(ifu_cache_result),
     .observe_miss_wait(ifu_miss_wait)
 `endif
+  );
+
+  // ================================================================ BPU ===
+  ysyx_25110284_BPU #(
+    .INDEX_BITS(4)
+  ) bpu_inst (
+    .clk(clock),
+    .rst(reset),
+    .flush(fence_icache_flush),
+    .lookup_pc(bpu_pc),
+    .lookup_hit(bpu_hit),
+    .lookup_predict_taken(bpu_taken),
+    .lookup_target(bpu_target),
+    .update_valid(ex_bpu_update_valid),
+    .update_pc(ex_bpu_update_pc),
+    .update_target(ex_bpu_update_target),
+    .update_predict_taken(ex_bpu_update_taken)
   );
 
   // ------------------------------------------------------- RegisterFile ---
@@ -235,6 +264,10 @@ module ysyx_25110284 #(
     .mepc_data(mepc_data),
     .ex_redirect_valid(ex_redirect_valid),
     .ex_redirect_target(ex_redirect_target),
+    .ex_bpu_update_valid(ex_bpu_update_valid),
+    .ex_bpu_update_pc(ex_bpu_update_pc),
+    .ex_bpu_update_target(ex_bpu_update_target),
+    .ex_bpu_update_taken(ex_bpu_update_taken),
     .fence_icache_flush(fence_icache_flush)
   );
 
@@ -378,6 +411,13 @@ module ysyx_25110284 #(
       id_to_ex_valid && !exception_valid && ex_to_ls_free;
   wire ls_to_wb_fire =
       ex_to_ls_valid && !ls_to_ex_stall && !exception_valid;
+
+  //BPU 统计：每个真正离开 EX 的条件分支只计数一次。
+  wire bpu_predict_eval = ex_bpu_update_valid;
+  wire bpu_predict_btb_hit =
+      bpu_predict_eval && id_to_ex_bits.bpu_hit;
+  wire bpu_predict_correct =
+      bpu_predict_eval && !ex_redirect_valid;
 
   wire [2:0] if_no_send_reason =
       redirect_valid ? `STAGE_REASON_REDIRECT :

@@ -7,8 +7,8 @@ module ysyx_25110284_ALU (
 
   output reg [31:0] alu_result,
   output reg [31:0] CSR_alu_result,
-  output reg        ex_redirect_inst_valid,
-  output reg [31:0] ex_redirect_inst_target
+  output reg        ex_jump_valid,
+  output reg [31:0] ex_jump_target
 );
 
   wire [31:0] pc = id_to_ex_bits.pc;
@@ -22,8 +22,8 @@ module ysyx_25110284_ALU (
   always @(*) begin
     alu_result = 32'h0;
     CSR_alu_result = 32'h0;
-    ex_redirect_inst_valid = 1'b0;
-    ex_redirect_inst_target = pc + 32'd4;
+    ex_jump_valid = 1'b0;
+    ex_jump_target = pc + 32'd4;
 
     case (1'b1)
       (idu_bundle.is_add || idu_bundle.is_sub):
@@ -56,50 +56,50 @@ module ysyx_25110284_ALU (
         alu_result = ($signed(rs1_data) < $signed(rs2_data)) ? 32'd1 : 32'd0;
 
       idu_bundle.is_beq: begin
-        ex_redirect_inst_valid = (rs1_data == rs2_data);
-        alu_result = ex_redirect_inst_valid ? branch_jal_target : (pc + 32'd4);
-        ex_redirect_inst_target = branch_jal_target;
+        ex_jump_valid = (rs1_data == rs2_data);
+        alu_result = ex_jump_valid ? branch_jal_target : (pc + 32'd4);
+        ex_jump_target = branch_jal_target;
       end
 
       idu_bundle.is_bne: begin
-        ex_redirect_inst_valid = (rs1_data != rs2_data);
-        alu_result = ex_redirect_inst_valid ? branch_jal_target : (pc + 32'd4);
-        ex_redirect_inst_target = branch_jal_target;
+        ex_jump_valid = (rs1_data != rs2_data);
+        alu_result = ex_jump_valid ? branch_jal_target : (pc + 32'd4);
+        ex_jump_target = branch_jal_target;
       end
 
       idu_bundle.is_bgeu: begin
-        ex_redirect_inst_valid = (rs1_data >= rs2_data);
-        alu_result = ex_redirect_inst_valid ? branch_jal_target : (pc + 32'd4);
-        ex_redirect_inst_target = branch_jal_target;
+        ex_jump_valid = (rs1_data >= rs2_data);
+        alu_result = ex_jump_valid ? branch_jal_target : (pc + 32'd4);
+        ex_jump_target = branch_jal_target;
       end
 
       idu_bundle.is_blt: begin
-        ex_redirect_inst_valid = ($signed(rs1_data) < $signed(rs2_data));
-        alu_result = ex_redirect_inst_valid ? branch_jal_target : (pc + 32'd4);
-        ex_redirect_inst_target = branch_jal_target;
+        ex_jump_valid = ($signed(rs1_data) < $signed(rs2_data));
+        alu_result = ex_jump_valid ? branch_jal_target : (pc + 32'd4);
+        ex_jump_target = branch_jal_target;
       end
 
       idu_bundle.is_bltu: begin
-        ex_redirect_inst_valid = (rs1_data < rs2_data);
-        alu_result = ex_redirect_inst_valid ? branch_jal_target : (pc + 32'd4);
-        ex_redirect_inst_target = branch_jal_target;
+        ex_jump_valid = (rs1_data < rs2_data);
+        alu_result = ex_jump_valid ? branch_jal_target : (pc + 32'd4);
+        ex_jump_target = branch_jal_target;
       end
 
       idu_bundle.is_bge: begin
-        ex_redirect_inst_valid = ($signed(rs1_data) >= $signed(rs2_data));
-        alu_result = ex_redirect_inst_valid ? branch_jal_target : (pc + 32'd4);
-        ex_redirect_inst_target = branch_jal_target;
+        ex_jump_valid = ($signed(rs1_data) >= $signed(rs2_data));
+        alu_result = ex_jump_valid ? branch_jal_target : (pc + 32'd4);
+        ex_jump_target = branch_jal_target;
       end
 
       idu_bundle.is_jal: begin
-        ex_redirect_inst_valid = 1'b1;
-        ex_redirect_inst_target = branch_jal_target;
+        ex_jump_valid = 1'b1;
+        ex_jump_target = branch_jal_target;
         alu_result = branch_jal_target;
       end
 
       idu_bundle.is_jalr: begin
-        ex_redirect_inst_valid = 1'b1;
-        ex_redirect_inst_target = jalr_target;
+        ex_jump_valid = 1'b1;
+        ex_jump_target = jalr_target;
         alu_result = jalr_target;
       end
 
@@ -150,15 +150,15 @@ module ysyx_25110284_ALU (
         alu_result = 32'b0;
 
       idu_bundle.is_mret: begin
-        ex_redirect_inst_valid = 1'b1;
-        ex_redirect_inst_target = mepc_data;
+        ex_jump_valid = 1'b1;
+        ex_jump_target = mepc_data;
       end
 
       default: begin
         alu_result = 32'h0;
         CSR_alu_result = 32'h0;
-        ex_redirect_inst_valid = 1'b0;
-        ex_redirect_inst_target = pc + 32'd4;
+        ex_jump_valid = 1'b0;
+        ex_jump_target = pc + 32'd4;
       end
     endcase
   end

@@ -145,6 +145,16 @@ void statistics_sample(VysyxSoCFull *top) {
     }
     if (CPU(ifu_miss_wait)) statistics_data.icache_miss_wait_cycles++;
 
+    if (CPU(bpu_predict_eval)) {
+        statistics_data.bpu_predictions++;
+        if (CPU(bpu_predict_btb_hit))
+            statistics_data.bpu_btb_hits++;
+        if (CPU(bpu_predict_correct))
+            statistics_data.bpu_correct++;
+        else
+            statistics_data.bpu_wrong++;
+    }
+
     if (CPU(inst_valid)) {
         InstClass current_class = classify_inst(top);
         uint64_t fetch_cycle = CPU(commit_fetch_cycle);
@@ -456,6 +466,69 @@ void statistics(void) {
     };
     print_table_row(amat_row, icache_widths, icache_right, 3);
     print_table_rule(icache_widths, 3);
+
+    double bpu_btb_hit_rate =
+        statistics_data.bpu_predictions == 0
+        ? 0.0
+        : 100.0 * statistics_data.bpu_btb_hits /
+          statistics_data.bpu_predictions;
+    double bpu_accuracy =
+        statistics_data.bpu_predictions == 0
+        ? 0.0
+        : 100.0 * statistics_data.bpu_correct /
+          statistics_data.bpu_predictions;
+    double bpu_error_rate =
+        statistics_data.bpu_predictions == 0
+        ? 0.0
+        : 100.0 * statistics_data.bpu_wrong /
+          statistics_data.bpu_predictions;
+
+    static const int bpu_widths[] = {17, 10, 10};
+    static const bool bpu_right[] = {false, true, true};
+    const char *bpu_headers[] = {"指标", "数值", "占比"};
+    print_table_header("BPU 统计", bpu_headers, bpu_widths, 3,
+                       ANSI_FG_BLUE);
+    char bpu_count_text[32];
+    char bpu_ratio_text[32];
+    const char *bpu_total_row[] = {
+        "条件分支总数",
+        (snprintf(bpu_count_text, sizeof(bpu_count_text), "%llu",
+                  (unsigned long long)statistics_data.bpu_predictions),
+         bpu_count_text),
+        "-"
+    };
+    print_table_row(bpu_total_row, bpu_widths, bpu_right, 3);
+    const char *bpu_hit_row[] = {
+        "BTB 命中",
+        (snprintf(bpu_count_text, sizeof(bpu_count_text), "%llu",
+                  (unsigned long long)statistics_data.bpu_btb_hits),
+         bpu_count_text),
+        (snprintf(bpu_ratio_text, sizeof(bpu_ratio_text), "%.2f%%",
+                  bpu_btb_hit_rate),
+         bpu_ratio_text)
+    };
+    print_table_row(bpu_hit_row, bpu_widths, bpu_right, 3);
+    const char *bpu_correct_row[] = {
+        "预测正确",
+        (snprintf(bpu_count_text, sizeof(bpu_count_text), "%llu",
+                  (unsigned long long)statistics_data.bpu_correct),
+         bpu_count_text),
+        (snprintf(bpu_ratio_text, sizeof(bpu_ratio_text), "%.2f%%",
+                  bpu_accuracy),
+         bpu_ratio_text)
+    };
+    print_table_row(bpu_correct_row, bpu_widths, bpu_right, 3);
+    const char *bpu_wrong_row[] = {
+        "预测错误",
+        (snprintf(bpu_count_text, sizeof(bpu_count_text), "%llu",
+                  (unsigned long long)statistics_data.bpu_wrong),
+         bpu_count_text),
+        (snprintf(bpu_ratio_text, sizeof(bpu_ratio_text), "%.2f%%",
+                  bpu_error_rate),
+         bpu_ratio_text)
+    };
+    print_table_row(bpu_wrong_row, bpu_widths, bpu_right, 3);
+    print_table_rule(bpu_widths, 3);
 
     double average_load = statistics_data.load == 0
                         ? 0.0

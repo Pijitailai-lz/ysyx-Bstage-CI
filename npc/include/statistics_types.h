@@ -53,6 +53,10 @@ typedef struct {
     uint64_t icache_miss;
     uint64_t icache_bypass;
     uint64_t icache_miss_wait_cycles;
+    uint64_t bpu_predictions;
+    uint64_t bpu_btb_hits;
+    uint64_t bpu_correct;
+    uint64_t bpu_wrong;
     uint64_t stage_no_send[STAGE_COUNT][STAGE_REASON_COUNT];
     uint64_t committed;
     uint64_t lsu_load_latency;

@@ -147,6 +147,9 @@ typedef struct packed {
     logic [31:0] pc;
     logic [31:0] inst;
     exception_bundle_t exception;
+    logic        bpu_hit;
+    logic        bpu_taken;
+    logic [31:0] bpu_target;
 `ifndef YOSYS
     logic [63:0] fetch_cycle;
 `endif
@@ -163,6 +166,9 @@ typedef struct packed {
     logic [31:0] rs1_data;
     logic [31:0] rs2_data;
     exception_bundle_t exception;
+    logic        bpu_hit;
+    logic        bpu_taken;
+    logic [31:0] bpu_target;
 `ifndef YOSYS
     logic [63:0] fetch_cycle;
 `endif
@@ -229,6 +235,12 @@ function automatic logic inst_uses_rs2(input inst_decode_bundle_t d);
         d.is_add || d.is_sub || d.is_sll || d.is_slt ||
         d.is_sltu || d.is_xor || d.is_srl || d.is_sra ||
         d.is_or || d.is_and ||
+        d.is_beq || d.is_bne || d.is_blt || d.is_bge ||
+        d.is_bltu || d.is_bgeu;
+endfunction
+
+function automatic logic inst_is_branch(input inst_decode_bundle_t d);
+    inst_is_branch =
         d.is_beq || d.is_bne || d.is_blt || d.is_bge ||
         d.is_bltu || d.is_bgeu;
 endfunction

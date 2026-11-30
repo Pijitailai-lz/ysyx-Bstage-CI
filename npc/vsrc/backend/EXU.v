@@ -31,6 +31,12 @@ module ysyx_25110284_EXU (
   output ex_redirect_valid,
   output [31:0] ex_redirect_target,
 
+  //BPU更新
+  output        ex_bpu_update_valid,
+  output [31:0] ex_bpu_update_pc,
+  output [31:0] ex_bpu_update_target,
+  output        ex_bpu_update_taken,
+
   //fence.i冲刷icache
   output fence_icache_flush
 );
@@ -44,8 +50,8 @@ module ysyx_25110284_EXU (
   //ALU结果和指令自身的重定向候选
   wire [31:0] alu_result;
   wire [31:0] CSR_alu_result;
-  wire        ex_redirect_inst_valid;
-  wire [31:0] ex_redirect_inst_target;
+  wire        ex_jump_valid;
+  wire [31:0] ex_jump_target;
 
   ysyx_25110284_ALU alu (
     .id_to_ex_bits(id_to_ex_bits),
@@ -53,8 +59,8 @@ module ysyx_25110284_EXU (
     .mepc_data(mepc_data),
     .alu_result(alu_result),
     .CSR_alu_result(CSR_alu_result),
-    .ex_redirect_inst_valid(ex_redirect_inst_valid),
-    .ex_redirect_inst_target(ex_redirect_inst_target)
+    .ex_jump_valid(ex_jump_valid),
+    .ex_jump_target(ex_jump_target)
   );
 
   //EX阶段可提供的最终写回结果；load结果此时尚未就绪。
@@ -76,18 +82,38 @@ module ysyx_25110284_EXU (
   assign fence_icache_flush =
       id_to_ex_valid && idu_bundle.is_fence_i && ex_to_ls_free;
 
+  //是分支指令
+  wire ex_is_branch = inst_is_branch(idu_bundle);
+
+  //预测结果正确
+  wire ex_bpu_prediction_correct =
+      !ex_is_branch ||
+      ((id_to_ex_bits.bpu_taken == ex_jump_valid) &&
+       (!ex_jump_valid ||
+        (id_to_ex_bits.bpu_target == ex_jump_target)));
+
+  //训练BPU
+  assign ex_bpu_update_valid =
+      ex_to_ls_fire && ex_is_branch && !id_to_ex_bits.exception.valid;
+  assign ex_bpu_update_pc = pc;
+  assign ex_bpu_update_target = ex_jump_target;
+  assign ex_bpu_update_taken = id_to_ex_bits.inst[31];
+
   //分支重定向
   assign ex_redirect_valid =
-      id_to_ex_valid && (ex_redirect_inst_valid || fence_icache_flush);
+      id_to_ex_valid &&
+      ((ex_is_branch && !ex_bpu_prediction_correct) ||
+       (!ex_is_branch && ex_jump_valid) ||
+       fence_icache_flush);
   assign ex_redirect_target =
-      (id_to_ex_valid && idu_bundle.is_fence_i)
-          ? (pc + 32'd4)
-          : ex_redirect_inst_target;
+      idu_bundle.is_fence_i ? (pc + 32'd4) :
+      ex_jump_valid          ? ex_jump_target :
+                               (pc + 32'd4);
 
   //仿真环境使用
   wire [31:0] next_pc =
       (id_to_ex_valid && idu_bundle.is_ebreak) ? pc :
-      ex_redirect_valid ? ex_redirect_target :
+      ex_jump_valid ? ex_jump_target :
       (pc + 32'd4);
 
   //EX/LS 流水寄存器
