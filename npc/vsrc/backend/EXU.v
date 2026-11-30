@@ -10,6 +10,8 @@ module ysyx_25110284_EXU (
 
   //阻塞IDU
   output ex_to_id_stall,
+  //转发给ID
+  output [31:0] ex_forward_data,
 
   //LSU阻塞
   input ls_to_ex_stall,
@@ -54,6 +56,12 @@ module ysyx_25110284_EXU (
     .ex_redirect_inst_valid(ex_redirect_inst_valid),
     .ex_redirect_inst_target(ex_redirect_inst_target)
   );
+
+  //EX阶段可提供的最终写回结果；load结果此时尚未就绪。
+  assign ex_forward_data =
+      (idu_bundle.is_jal || idu_bundle.is_jalr)
+          ? (id_to_ex_bits.pc + 32'd4)
+          : alu_result;
 
   //EX/LS寄存器可以接收新指令
   wire ex_to_ls_free = !ex_to_ls_valid || !ls_to_ex_stall;

@@ -200,8 +200,8 @@ typedef struct packed {
 `endif
 } ls_to_wb_bundle_t;
 
-function automatic logic ysyx_inst_writes_rd(input inst_decode_bundle_t d);
-    ysyx_inst_writes_rd =
+function automatic logic inst_writes_rd(input inst_decode_bundle_t d);
+    inst_writes_rd =
         d.is_add || d.is_addi || d.is_lui || d.is_load ||
         d.is_jalr || d.is_auipc || d.is_jal || d.is_sub ||
         d.is_sltiu || d.is_sltu || d.is_xor || d.is_or ||
@@ -211,8 +211,8 @@ function automatic logic ysyx_inst_writes_rd(input inst_decode_bundle_t d);
         d.is_csrrs || d.is_csrrw;
 endfunction
 
-function automatic logic ysyx_inst_uses_rs1(input inst_decode_bundle_t d);
-    ysyx_inst_uses_rs1 =
+function automatic logic inst_uses_rs1(input inst_decode_bundle_t d);
+    inst_uses_rs1 =
         d.is_load || d.is_store || d.is_jalr ||
         d.is_add || d.is_sub || d.is_sll || d.is_slt ||
         d.is_sltu || d.is_xor || d.is_srl || d.is_sra ||
@@ -223,8 +223,8 @@ function automatic logic ysyx_inst_uses_rs1(input inst_decode_bundle_t d);
         d.is_bltu || d.is_bgeu || d.is_csrrs || d.is_csrrw;
 endfunction
 
-function automatic logic ysyx_inst_uses_rs2(input inst_decode_bundle_t d);
-    ysyx_inst_uses_rs2 =
+function automatic logic inst_uses_rs2(input inst_decode_bundle_t d);
+    inst_uses_rs2 =
         d.is_store ||
         d.is_add || d.is_sub || d.is_sll || d.is_slt ||
         d.is_sltu || d.is_xor || d.is_srl || d.is_sra ||
@@ -233,11 +233,17 @@ function automatic logic ysyx_inst_uses_rs2(input inst_decode_bundle_t d);
         d.is_bltu || d.is_bgeu;
 endfunction
 
-function automatic logic ysyx_inst_is_csr(input inst_decode_bundle_t d);
+function automatic logic inst_is_csr(input inst_decode_bundle_t d);
     //ecall和mret也依赖CSR状态，需要参与CSR顺序冒险
-    ysyx_inst_is_csr =
+    inst_is_csr =
         d.is_csrrs || d.is_csrrw || d.is_ecall || d.is_mret;
 endfunction
+
+// ID 最终操作数来源。
+`define OPERAND_FROM_REG  2'd0
+`define OPERAND_FROM_EX   2'd1
+`define OPERAND_FROM_LS   2'd2
+`define OPERAND_FROM_WB   2'd3
 
 // 流水级未向下游发送时的原因编码。
 `define STAGE_REASON_NO_INPUT  3'd0

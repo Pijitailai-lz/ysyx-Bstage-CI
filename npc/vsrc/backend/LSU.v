@@ -9,6 +9,9 @@ module ysyx_25110284_LSU (
 
   //阻塞EXU
   output ls_to_ex_stall,
+  //转发给ID
+  output [31:0] ls_forward_data,
+  output        ls_forward_ready,
   input exception_valid,
 
   //输出到WBU
@@ -145,6 +148,17 @@ module ysyx_25110284_LSU (
   wire lsu_w_fire  = axi_m2s.wvalid  & axi_s2m.wready;
   wire lsu_r_fire  = axi_s2m.rvalid & axi_m2s.rready;
   wire lsu_b_fire  = axi_s2m.bvalid & axi_m2s.bready;
+
+  //load数据只在无错误的R通道握手时可用；其他指令的写回结果已经生成。
+  assign ls_forward_ready =
+      ex_to_ls_valid &&
+      (!idu_bundle.is_load ||
+       (lsu_r_fire && !axi_s2m.rresp[1]));
+  assign ls_forward_data =
+      idu_bundle.is_load ? load_data :
+      (idu_bundle.is_jal || idu_bundle.is_jalr)
+          ? (ex_to_ls_bits.pc + 32'd4)
+          : alu_result;
 
   // 本周期结束后，AW和W是否都已经完成握手。
   wire store_done =

@@ -98,6 +98,7 @@ module ysyx_25110284 #(
   wire fence_icache_flush;
   wire ex_redirect_valid;
   wire [31:0] ex_redirect_target;
+  wire [31:0] ex_forward_data;
 
   wire                ex_to_ls_valid;
   wire                ls_to_ex_stall;
@@ -106,6 +107,8 @@ module ysyx_25110284 #(
   // ---------------------------------------------------------------- LS ---
   wire                ls_to_wb_valid;
   ls_to_wb_bundle_t  ls_to_wb_bits;
+  wire [31:0]         ls_forward_data;
+  wire                ls_forward_ready;
 
   // ---------------------------------------------------------------- WB ---
   wire [31:0] wb_write_data;
@@ -155,6 +158,10 @@ module ysyx_25110284 #(
 `endif
   );
 
+  // ------------------------------------------------------- RegisterFile ---
+  wire [31:0] rf_rs1_data;
+  wire [31:0] rf_rs2_data;
+
   // ================================================================ ID ===
   ysyx_25110284_RegisterFile #(
     .ADDR_WIDTH(4),
@@ -166,8 +173,8 @@ module ysyx_25110284 #(
     .wdata(wb_write_data),
     .raddr1(if_to_id_bits.inst[18:15]),
     .raddr2(if_to_id_bits.inst[23:20]),
-    .rdata1(id_rs1_data),
-    .rdata2(id_rs2_data)
+    .rdata1(rf_rs1_data),
+    .rdata2(rf_rs2_data)
 `ifndef YOSYS
     , .rdata10(ebreak_code)
 `endif
@@ -183,7 +190,15 @@ module ysyx_25110284 #(
     .ex_to_ls_bits(ex_to_ls_bits),
     .ls_to_wb_valid(ls_to_wb_valid),
     .ls_to_wb_bits(ls_to_wb_bits),
-    .id_hazard(id_hazard)
+    .ls_forward_ready(ls_forward_ready),
+    .rf_rs1_data(rf_rs1_data),
+    .rf_rs2_data(rf_rs2_data),
+    .ex_forward_data(ex_forward_data),
+    .ls_forward_data(ls_forward_data),
+    .wb_forward_data(wb_write_data),
+    .id_hazard(id_hazard),
+    .id_rs1_data(id_rs1_data),
+    .id_rs2_data(id_rs2_data)
   );
 
   ysyx_25110284_IDU idu_inst (
@@ -209,6 +224,7 @@ module ysyx_25110284 #(
     .rst(reset),
     .id_to_ex_valid(id_to_ex_valid),
     .ex_to_id_stall(ex_to_id_stall),
+    .ex_forward_data(ex_forward_data),
     .id_to_ex_bits(id_to_ex_bits),
     .ls_to_ex_stall(ls_to_ex_stall),
     .exception_valid(exception_valid),
@@ -228,6 +244,8 @@ module ysyx_25110284 #(
     .rst(reset),
     .ex_to_ls_valid(ex_to_ls_valid),
     .ls_to_ex_stall(ls_to_ex_stall),
+    .ls_forward_data(ls_forward_data),
+    .ls_forward_ready(ls_forward_ready),
     .exception_valid(exception_valid),
     .ex_to_ls_bits(ex_to_ls_bits),
     .ls_to_wb_valid(ls_to_wb_valid),
