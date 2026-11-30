@@ -171,9 +171,7 @@ module ysyx_25110284 #(
   );
 
   // ================================================================ BPU ===
-  ysyx_25110284_BPU #(
-    .INDEX_BITS(4)
-  ) bpu_inst (
+  ysyx_25110284_BPU bpu_inst (
     .clk(clock),
     .rst(reset),
     .flush(fence_icache_flush),

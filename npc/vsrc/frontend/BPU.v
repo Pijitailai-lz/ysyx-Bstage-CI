@@ -1,8 +1,6 @@
 `include "NPC_defines.v"
 
-module ysyx_25110284_BPU #(
-  parameter integer INDEX_BITS = 4
-) (
+module ysyx_25110284_BPU (
   input clk,
   input rst,
   input flush,
@@ -20,8 +18,9 @@ module ysyx_25110284_BPU #(
   input        update_predict_taken
 );
 
-  localparam integer ENTRIES = 1 << INDEX_BITS;
-  localparam integer TAG_BITS = 32 - INDEX_BITS - 2;
+  localparam integer INDEX_BITS = 3;
+  localparam integer ENTRIES = 8;
+  localparam integer TAG_BITS = 16;
 
   //BTB表项
   reg        valid [0:ENTRIES-1];
@@ -30,13 +29,17 @@ module ysyx_25110284_BPU #(
   reg        predict_taken [0:ENTRIES-1];
 
   //预测索引
-  wire [INDEX_BITS-1:0] lookup_index = lookup_pc[INDEX_BITS+1:2];
-  //预测tag
-  wire [TAG_BITS-1:0] lookup_tag = lookup_pc[31:INDEX_BITS+2];
+  wire [INDEX_BITS-1:0] lookup_index = lookup_pc[4:2];
+  //预测tag：将未参与索引的27位PC异或折叠成固定16位。
+  wire [TAG_BITS-1:0] lookup_tag =
+      lookup_pc[20:5] ^
+      {5'b0, lookup_pc[31:21]};
   //更新索引
-  wire [INDEX_BITS-1:0] update_index = update_pc[INDEX_BITS+1:2];
-  //更新tag
-  wire [TAG_BITS-1:0] update_tag = update_pc[31:INDEX_BITS+2];
+  wire [INDEX_BITS-1:0] update_index = update_pc[4:2];
+  //更新tag：使用与查询相同的折叠方式。
+  wire [TAG_BITS-1:0] update_tag =
+      update_pc[20:5] ^
+      {5'b0, update_pc[31:21]};
 
   //预测命中
   assign lookup_hit =
