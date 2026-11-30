@@ -161,6 +161,7 @@ reg                    data_rd_en_q;
 reg [SDRAM_DQM_W-1:0]  dqm_q;
 reg                    cke_q;
 reg [SDRAM_BANK_W-1:0] bank_q;
+reg [SDRAM_RANK_W-1:0] rank_q;
 
 reg [SDRAM_DATA_W-1:0] read_data_q;
 
@@ -497,6 +498,7 @@ begin
     cke_q           <= 1'b0;
     dqm_q           <= {SDRAM_DQM_W{1'b0}};
     data_rd_en_q    <= 1'b1;
+    rank_q          <= {SDRAM_RANK_W{1'b0}};
 
     for (idx=0;idx<SDRAM_DEVICES;idx=idx+1)
         active_row_q[idx] <= {SDRAM_ROW_W{1'b0}};
@@ -563,6 +565,7 @@ begin
         command_q     <= CMD_ACTIVE;
         addr_q        <= addr_row_w;
         bank_q        <= addr_bank_w;
+        rank_q        <= addr_rank_w;
 
         active_row_q[addr_device_w]  <= addr_row_w;
         row_open_q[addr_device_w]    <= 1'b1;
@@ -586,6 +589,7 @@ begin
             command_q           <= CMD_PRECHARGE;
             addr_q[ALL_BANKS]   <= 1'b0;
             bank_q              <= addr_bank_w;
+            rank_q              <= addr_rank_w;
 
             row_open_q[addr_device_w] <= 1'b0;
         end
@@ -608,6 +612,7 @@ begin
         command_q   <= CMD_READ;
         addr_q      <= addr_col_w;
         bank_q      <= addr_bank_w;
+        rank_q      <= addr_rank_w;
 
         // Disable auto precharge (auto close of row)
         addr_q[AUTO_PRECHARGE]  <= 1'b0;
@@ -623,6 +628,7 @@ begin
         command_q       <= CMD_WRITE;
         addr_q          <= addr_col_w;
         bank_q          <= addr_bank_w;
+        rank_q          <= addr_rank_w;
         data_q          <= ram_write_data_w;
 
         // Disable auto precharge (auto close of row)
@@ -706,12 +712,13 @@ assign sdram_data_in_w       = sdram_data_input_i;
 assign sdram_cke_o  = cke_q;
 // Initialization and refresh commands apply to both ranks. Normal memory
 // accesses use the high word-address bit to select exactly one rank.
+// Chip select is active-low, so the selected rank bit must be zero.
 wire cs_both_ranks_w =
     (state_q == STATE_INIT) ||
     (state_q == STATE_REFRESH) ||
     (state_q == STATE_PRECHARGE && target_state_r == STATE_REFRESH);
 wire [SDRAM_RANKS-1:0] cs_access_w =
-    addr_rank_w ? {1'b1, 1'b0} : {1'b0, 1'b1};
+    rank_q ? {1'b0, 1'b1} : {1'b1, 1'b0};
 assign sdram_cs_o = cs_both_ranks_w ? {SDRAM_RANKS{1'b0}} : cs_access_w;
 assign sdram_ras_o  = command_q[2];
 assign sdram_cas_o  = command_q[1];
