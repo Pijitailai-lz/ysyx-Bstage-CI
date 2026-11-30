@@ -27,7 +27,7 @@ module ysyx_25110284_EXU (
   input [31:0] mtvec_data,
   input [31:0] mepc_data,
 
-  //分支重定向
+  //控制流重定向
   output ex_redirect_valid,
   output [31:0] ex_redirect_target,
 
@@ -82,28 +82,31 @@ module ysyx_25110284_EXU (
   assign fence_icache_flush =
       id_to_ex_valid && idu_bundle.is_fence_i && ex_to_ls_free;
 
-  //是分支指令
+  //可被BPU预测的控制流指令
   wire ex_is_branch = inst_is_branch(idu_bundle);
+  wire ex_is_jal = idu_bundle.is_jal;
+  wire ex_bpu_predictable = ex_is_branch || ex_is_jal;
 
   //预测结果正确
   wire ex_bpu_prediction_correct =
-      !ex_is_branch ||
+      !ex_bpu_predictable ||
       ((id_to_ex_bits.bpu_taken == ex_jump_valid) &&
        (!ex_jump_valid ||
         (id_to_ex_bits.bpu_target == ex_jump_target)));
 
   //训练BPU
   assign ex_bpu_update_valid =
-      ex_to_ls_fire && ex_is_branch && !id_to_ex_bits.exception.valid;
+      ex_to_ls_fire && ex_bpu_predictable && !id_to_ex_bits.exception.valid;
   assign ex_bpu_update_pc = pc;
   assign ex_bpu_update_target = ex_jump_target;
-  assign ex_bpu_update_taken = id_to_ex_bits.inst[31];
+  assign ex_bpu_update_taken =
+      ex_is_branch ? id_to_ex_bits.inst[31] : 1'b1;
 
   //分支重定向
   assign ex_redirect_valid =
       id_to_ex_valid &&
-      ((ex_is_branch && !ex_bpu_prediction_correct) ||
-       (!ex_is_branch && ex_jump_valid) ||
+      ((ex_bpu_predictable && !ex_bpu_prediction_correct) ||
+       (!ex_bpu_predictable && ex_jump_valid) ||
        fence_icache_flush);
   assign ex_redirect_target =
       idu_bundle.is_fence_i ? (pc + 32'd4) :

@@ -57,6 +57,18 @@ typedef struct {
     uint64_t bpu_btb_hits;
     uint64_t bpu_correct;
     uint64_t bpu_wrong;
+    uint64_t bpu_branch_predictions;
+    uint64_t bpu_branch_btb_hits;
+    uint64_t bpu_branch_correct;
+    uint64_t bpu_branch_wrong;
+    uint64_t bpu_jal_predictions;
+    uint64_t bpu_jal_btb_hits;
+    uint64_t bpu_jal_correct;
+    uint64_t bpu_jal_wrong;
+    uint64_t bpu_jalr_predictions;
+    uint64_t bpu_jalr_btb_hits;
+    uint64_t bpu_jalr_correct;
+    uint64_t bpu_jalr_wrong;
     uint64_t stage_no_send[STAGE_COUNT][STAGE_REASON_COUNT];
     uint64_t committed;
     uint64_t lsu_load_latency;

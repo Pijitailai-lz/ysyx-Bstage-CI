@@ -412,12 +412,23 @@ module ysyx_25110284 #(
   wire ls_to_wb_fire =
       ex_to_ls_valid && !ls_to_ex_stall && !exception_valid;
 
-  //BPU 统计：每个真正离开 EX 的条件分支只计数一次。
-  wire bpu_predict_eval = ex_bpu_update_valid;
+  //BPU 统计：JALR 按默认不跳转口径计入，但不训练 BPU。
+  wire bpu_predict_eval =
+      ex_to_ls_fire &&
+      !id_to_ex_bits.exception.valid &&
+      (inst_is_branch(id_to_ex_bits.idu_bundle) ||
+       id_to_ex_bits.idu_bundle.is_jal ||
+       id_to_ex_bits.idu_bundle.is_jalr);
   wire bpu_predict_btb_hit =
       bpu_predict_eval && id_to_ex_bits.bpu_hit;
   wire bpu_predict_correct =
       bpu_predict_eval && !ex_redirect_valid;
+  wire bpu_predict_is_branch =
+      bpu_predict_eval && inst_is_branch(id_to_ex_bits.idu_bundle);
+  wire bpu_predict_is_jal =
+      bpu_predict_eval && id_to_ex_bits.idu_bundle.is_jal;
+  wire bpu_predict_is_jalr =
+      bpu_predict_eval && id_to_ex_bits.idu_bundle.is_jalr;
 
   wire [2:0] if_no_send_reason =
       redirect_valid ? `STAGE_REASON_REDIRECT :
