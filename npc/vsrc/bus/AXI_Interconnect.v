@@ -31,7 +31,8 @@ module ysyx_25110284_AXI_Interconnect (
     begin
       is_mem_addr =
           (addr >= 32'h8000_0000) |     //ROM
-          (addr == 32'h1000_0000) |     //UART: handled by pmem_write_dpi
+          ((addr >= 32'h1000_0000) &&   //UART: handled by pmem DPI
+           (addr <  32'h1000_0010)) |
           (addr == 32'h1000_0100) |     //VGA
           (addr == 32'h1000_0104);
     end

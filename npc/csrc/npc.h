@@ -61,6 +61,8 @@ void vga_update_screen();
 void init_i8042();
 void send_key(uint8_t scancode, bool is_keydown);
 uint32_t key_dequeue();
+bool uart_rx_available();
+uint32_t uart_rx_read();
 
 void init_keymap() ;
 extern uint32_t *vga_vmem ;

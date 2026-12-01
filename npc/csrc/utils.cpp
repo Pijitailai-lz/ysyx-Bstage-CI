@@ -75,6 +75,13 @@ extern "C" int pmem_read_dpi(int raddr) {
 
     int rdata = 0;
 
+    if (addr == UART_ADDR + 5) {
+        return uart_rx_available() ? 0x01010101 : 0;
+    }
+    if (addr == UART_ADDR) {
+        return (int)uart_rx_read();
+    }
+
     if (addr == KBD_ADDR) {
         return (int)i8042_data_port_base;
     }
