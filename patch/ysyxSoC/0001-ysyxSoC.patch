@@ -1,79 +1,34 @@
-diff --git a/Makefile b/Makefile
-index c30262e..42ab8db 100644
---- a/Makefile
-+++ b/Makefile
-@@ -15,14 +15,69 @@ $(V_FILE_FINAL): $(SCALA_FILES)
- 	mv $(V_FILE_GEN) $@
- 	sed -i -e 's/_\(aw\|ar\|w\|r\|b\)_\(\|bits_\)/_\1/g' $@
- 	sed -i '/firrtl_black_box_resource_files.f/, $$d' $@
-+	@set -eu; \
-+	  test "$$(grep -Fc '                sdram_bundle_dqm,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '                sdram_bundle_cs,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '                sdram_bundle_ras,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '                sdram_bundle_cas,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '                sdram_bundle_we,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '  inout  [15:0] sdram_bundle_dq' $@)" -eq 1; \
-+	  test "$$(grep -Fc '                sdram_dqm,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '                sdram_cs,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '                sdram_ras,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '                sdram_cas,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '                sdram_we,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '  inout  [15:0] sdram_dq,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '  wire        _asic_sdram_cs;' $@)" -eq 1; \
-+	  test "$$(grep -Fc '  wire [1:0]  _asic_sdram_dqm;' $@)" -eq 1; \
-+	  test "$$(grep -Fc '  wire [15:0] _dq_wire;' $@)" -eq 1; \
-+	  sed -i \
-+	    -e 's/^                sdram_bundle_dqm,\(.*\)$$/  output [3:0]  sdram_bundle_dqm,\1/' \
-+	    -e 's/^                sdram_bundle_cs,\(.*\)$$/  output [1:0]  sdram_bundle_cs,\1/' \
-+	    -e 's/^                sdram_bundle_ras,\(.*\)$$/  output        sdram_bundle_ras,\1/' \
-+	    -e 's/^                sdram_bundle_cas,\(.*\)$$/  output        sdram_bundle_cas,\1/' \
-+	    -e 's/^                sdram_bundle_we,\(.*\)$$/  output        sdram_bundle_we,\1/' \
-+	    -e 's/^  inout  \[15:0\] sdram_bundle_dq\(.*\)$$/  inout  [31:0] sdram_bundle_dq\1/' \
-+	    -e 's/^                sdram_dqm,\(.*\)$$/  output [3:0]  sdram_dqm,\1/' \
-+	    -e 's/^                sdram_cs,\(.*\)$$/  output [1:0]  sdram_cs,\1/' \
-+	    -e 's/^                sdram_ras,\(.*\)$$/  output        sdram_ras,\1/' \
-+	    -e 's/^                sdram_cas,\(.*\)$$/  output        sdram_cas,\1/' \
-+	    -e 's/^                sdram_we,\(.*\)$$/  output        sdram_we,\1/' \
-+	    -e 's/^  inout  \[15:0\] sdram_dq,\(.*\)$$/  inout  [31:0] sdram_dq,\1/' \
-+	    -e 's/^  wire        _asic_sdram_cs;\(.*\)$$/  wire [1:0]  _asic_sdram_cs;\1/' \
-+	    -e 's/^  wire \[1:0\]  _asic_sdram_dqm;\(.*\)$$/  wire [3:0]  _asic_sdram_dqm;\1/' \
-+	    -e 's/^  wire \[15:0\] _dq_wire;\(.*\)$$/  wire [31:0] _dq_wire;\1/' \
-+	    $@; \
-+	  test "$$(grep -Fc '  output [3:0]  sdram_bundle_dqm,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '  output [1:0]  sdram_bundle_cs,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '  output        sdram_bundle_ras,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '  output        sdram_bundle_cas,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '  output        sdram_bundle_we,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '  inout  [31:0] sdram_bundle_dq' $@)" -eq 1; \
-+	  test "$$(grep -Fc '  output [3:0]  sdram_dqm,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '  output [1:0]  sdram_cs,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '  output        sdram_ras,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '  output        sdram_cas,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '  output        sdram_we,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '  inout  [31:0] sdram_dq,' $@)" -eq 1; \
-+	  test "$$(grep -Fc '  wire [1:0]  _asic_sdram_cs;' $@)" -eq 1; \
-+	  test "$$(grep -Fc '  wire [3:0]  _asic_sdram_dqm;' $@)" -eq 1; \
-+	  test "$$(grep -Fc '  wire [31:0] _dq_wire;' $@)" -eq 1
- 
- verilog: $(V_FILE_FINAL)
- 
- clean:
- 	-rm -rf build/
- 
-+# 固定 ysyxSoC 所依赖的 rocket-chip 版本，保证新环境可复现
-+ROCKET_CHIP_COMMIT = d0c6b50fdefcdbe121e9788433ea51f7efaf1d32
-+
- dev-init:
--	git submodule update --init --recursive
--	cd rocket-chip && git apply ../patch/rocket-chip.patch
-+	test -d rocket-chip || git clone https://github.com/chipsalliance/rocket-chip.git rocket-chip
-+	cd rocket-chip && git fetch origin $(ROCKET_CHIP_COMMIT) 2>/dev/null || true
-+	cd rocket-chip && git checkout $(ROCKET_CHIP_COMMIT)
-+	cd rocket-chip && git submodule update --init --recursive
-+	cd rocket-chip && (git apply --check ../patch/rocket-chip.patch 2>/dev/null && git apply ../patch/rocket-chip.patch) || true
-+	@./patch/update-firtool.sh $(FIRTOOL_VERSION) $(FIRTOOL_PATCH_DIR)
- 
- .PHONY: verilog clean dev-init
+From f85e54d5e7d9c03794630a4b1acaa84f14f1b314 Mon Sep 17 00:00:00 2001
+From: 202401201147-LiZhe <2315935583@qq.com>
+Date: Fri, 4 Dec 2026 00:43:51 +0800
+Subject: [PATCH] =?UTF-8?q?=E9=80=82=E9=85=8D=E5=8F=8C=20rank=20SDRAM=20?=
+ =?UTF-8?q?=E5=B9=B6=E6=9B=B4=E6=96=B0=E5=A4=96=E8=AE=BE=E6=8E=A5=E5=8F=A3?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ perip/amba/apb_delayer.v                     | 104 ++++++-
+ perip/amba/axi4_delayer.v                    | 185 ++++++++++++-
+ perip/bitrev/bitrev.v                        |  31 ++-
+ perip/gpio/gpio_top_apb.v                    |  92 +++++++
+ perip/ps2/ps2_top_apb.v                      |  95 +++++++
+ perip/psram/efabless/EF_PSRAM_CTRL.v         |  68 +++--
+ perip/psram/efabless/EF_PSRAM_CTRL_wb.v      |  86 ++++--
+ perip/psram/psram.v                          | 149 +++++++++-
+ perip/sdram/core_sdram_axi4/sdram_axi.v      |   8 +-
+ perip/sdram/core_sdram_axi4/sdram_axi_core.v | 105 +++----
+ perip/sdram/sdram.v                          | 271 ++++++++++++++++++-
+ perip/sdram/sdram_top_apb.v                  |  10 +-
+ perip/sdram/sdram_top_axi.v                  |  10 +-
+ perip/spi/rtl/spi_top_apb.v                  | 168 +++++++++++-
+ perip/vga/vga_top_apb.v                      |  82 ++++++
+ src/CPU.scala                                |   4 +-
+ src/SoC.scala                                |   2 +-
+ src/Top.scala                                |   2 +-
+ src/device/SDRAM.scala                       |   6 +-
+ 19 files changed, 1316 insertions(+), 162 deletions(-)
+
 diff --git a/perip/amba/apb_delayer.v b/perip/amba/apb_delayer.v
 index c0d2076..0a798f4 100644
 --- a/perip/amba/apb_delayer.v
@@ -2023,3 +1978,28 @@ index c00378a..2913155 100644
  }
  
  class ysyxSoCTop extends Module {
+diff --git a/src/device/SDRAM.scala b/src/device/SDRAM.scala
+index a823c71..bf86939 100644
+--- a/src/device/SDRAM.scala
++++ b/src/device/SDRAM.scala
+@@ -13,14 +13,14 @@ import freechips.rocketchip.util._
+ class SDRAMIO extends Bundle {
+   val clk = Output(Bool())
+   val cke = Output(Bool())
+-  val cs  = Output(Bool())
++  val cs  = Output(UInt(2.W))
+   val ras = Output(Bool())
+   val cas = Output(Bool())
+   val we  = Output(Bool())
+   val a   = Output(UInt(13.W))
+   val ba  = Output(UInt(2.W))
+-  val dqm = Output(UInt(2.W))
+-  val dq  = Analog(16.W)
++  val dqm = Output(UInt(4.W))
++  val dq  = Analog(32.W)
+ }
+ 
+ class sdram_top_axi extends BlackBox {
+-- 
+2.53.0
+
