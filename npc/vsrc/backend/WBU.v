@@ -10,8 +10,10 @@ module ysyx_25110284_WBU (
 
   //仿真
 `ifndef YOSYS
+`ifndef IVERILOG
   input [31:0] ebreak_code,
   input [31:0] mtvec,
+`endif
 `endif
 
   //写回结果
@@ -26,7 +28,7 @@ module ysyx_25110284_WBU (
   output [31:0] exception_pc
 );
 `ifndef YOSYS
-`ifndef __ICARUS__
+`ifndef IVERILOG
   import "DPI-C" function void notify_ebreak(input int ebreak_code, input int pc);
 `endif
 `endif
@@ -65,7 +67,7 @@ module ysyx_25110284_WBU (
         (ls_to_wb_bits.inst[19:15] != 5'd0)));
 
 `ifndef YOSYS
-`ifndef __ICARUS__
+`ifndef IVERILOG
   //仿真结束
   always @(posedge clk or posedge rst) begin
     if (!rst && wb_fire && ls_to_wb_bits.idu_bundle.is_ebreak &&

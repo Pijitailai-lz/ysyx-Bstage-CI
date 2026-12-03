@@ -25,7 +25,7 @@ module ysyx_25110284_IFU #(
   input [31:0] bpu_target,
 
   //统计
-`ifdef ysyx_25110284_SIM_STATS
+`ifdef CONFIG_STATISTICS
   output [31:0] fetch_pc,
   output reg [3:0] observe_status,
   output [1:0] observe_cache_result,
@@ -42,7 +42,7 @@ module ysyx_25110284_IFU #(
 `endif
 
   //统计
-`ifdef ysyx_25110284_SIM_STATS
+`ifdef CONFIG_STATISTICS
   assign fetch_pc = if_to_id_bits.pc;
 
   wire cache_hit_event;
@@ -220,7 +220,7 @@ module ysyx_25110284_IFU #(
     .resp_inst(cache_resp_inst),
     .resp_error(cache_resp_error),
 
-`ifdef ysyx_25110284_SIM_STATS
+`ifdef CONFIG_STATISTICS
     .hit_event(cache_hit_event),
     .miss_event(cache_miss_event),
     .bypass_event(cache_bypass_event),

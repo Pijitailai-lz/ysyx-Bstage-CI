@@ -165,7 +165,7 @@ module ysyx_25110284 #(
     .bpu_target(bpu_target),
     .axi_m2s(ifu_m2s),
     .axi_s2m(ifu_s2m)
-`ifdef ysyx_25110284_SIM_STATS
+`ifdef CONFIG_STATISTICS
     ,
     .fetch_pc(fetch_pc),
     .observe_status(ifu_observe_status),
@@ -285,7 +285,7 @@ module ysyx_25110284 #(
     .ex_to_ls_bits(ex_to_ls_bits),
     .ls_to_wb_valid(ls_to_wb_valid),
     .ls_to_wb_bits(ls_to_wb_bits)
-`ifdef ysyx_25110284_SIM_STATS
+`ifdef CONFIG_STATISTICS
     ,
     .observe_access_type(lsu_access_type),
     .observe_complete(lsu_complete),
@@ -308,9 +308,11 @@ module ysyx_25110284 #(
     .ls_to_wb_valid(ls_to_wb_valid),
     .ls_to_wb_bits(ls_to_wb_bits)
 `ifndef YOSYS
+`ifndef IVERILOG
     ,
     .ebreak_code(ebreak_code),
     .mtvec(mtvec_data)
+`endif
 `endif
     ,
     .write_data(wb_write_data),
@@ -400,7 +402,7 @@ module ysyx_25110284 #(
   );
 
   // ============================================================ 统计 ===
-`ifdef ysyx_25110284_SIM_STATS
+`ifdef CONFIG_STATISTICS
   wire if_to_id_fire =
       if_to_id_valid && !id_to_if_stall;
   wire id_to_ex_free =

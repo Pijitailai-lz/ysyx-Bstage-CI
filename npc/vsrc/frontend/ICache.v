@@ -21,7 +21,7 @@ module ysyx_25110284_ICache #(
   output       resp_error,
 
   //统计
-`ifdef ysyx_25110284_SIM_STATS
+`ifdef CONFIG_STATISTICS
   output       hit_event,
   output       miss_event,
   output       bypass_event,
@@ -166,7 +166,7 @@ module ysyx_25110284_ICache #(
                     : response_error;
 
 
-`ifdef ysyx_25110284_SIM_STATS
+`ifdef CONFIG_STATISTICS
   //统计事件
   wire request_accept = req_valid && req_ready && !cancel;
   assign hit_event = request_accept && lookup_hit;

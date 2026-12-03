@@ -136,6 +136,9 @@ endif
 
 MY_LDFLAGS += $(SDL2_LDFLAGS)
 
+STAT_DEFINE = $(if $(filter y,$(CONFIG_STATISTICS) $(CONFIG_SOC_STATISTICS)),-DCONFIG_STATISTICS)
+VERILATOR_CFLAGS += $(STAT_DEFINE)
+
 # FST 波形 (NPC 侧)
 ifeq ($(CONFIG_FST_WAVE), y)
 VERILATOR_CFLAGS += --trace-fst
@@ -195,10 +198,10 @@ verilog:
 
 lint: verilog
 	@$(VERILATOR) --lint-only --top-module ysyx_25110284 \
-	    -DSOC_TARGET -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
+	    -DSOC_TARGET $(STAT_DEFINE) -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
 	    $(VERILOG_FILE)
 	@$(VERILATOR) --lint-only --top-module ysyx_25110284 \
-	    -DNPC_TARGET -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
+	    -DNPC_TARGET $(STAT_DEFINE) -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
 	    $(VERILOG_FILE)
 
 iverilog: verilog

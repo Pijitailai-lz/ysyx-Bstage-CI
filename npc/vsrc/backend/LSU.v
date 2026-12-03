@@ -19,7 +19,7 @@ module ysyx_25110284_LSU (
   output var ls_to_wb_bundle_t ls_to_wb_bits,
 
   //统计
-`ifdef ysyx_25110284_SIM_STATS
+`ifdef CONFIG_STATISTICS
   output [1:0] observe_access_type,
   output [1:0] observe_complete,
   output       observe_stalled,
@@ -34,7 +34,7 @@ module ysyx_25110284_LSU (
   input  axi_s2m_bundle_t axi_s2m
 );
 
-`ifdef ysyx_25110284_SIM_STATS
+`ifdef CONFIG_STATISTICS
   //统计
   localparam [1:0] OBS_NONE  = 2'd0;
   localparam [1:0] OBS_LOAD  = 2'd1;
