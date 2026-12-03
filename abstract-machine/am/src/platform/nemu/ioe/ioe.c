@@ -21,8 +21,10 @@ void __am_disk_blkio(AM_DISK_BLKIO_T *io);
 static void __am_timer_config(AM_TIMER_CONFIG_T *cfg) { cfg->present = true; cfg->has_rtc = true; }
 static void __am_input_config(AM_INPUT_CONFIG_T *cfg) { cfg->present = true;  }
 static void __am_uart_config(AM_UART_CONFIG_T *cfg)   { cfg->present = true; }
+//为运行RTT
 static void __am_uart_tx(AM_UART_TX_T *tx)            { putch(tx->data); }
 static void __am_uart_rx(AM_UART_RX_T *rx)            { rx->data = (char)0xff; }
+
 static void __am_net_config (AM_NET_CONFIG_T *cfg)    { cfg->present = false; }
 
 typedef void (*handler_t)(void *buf);
