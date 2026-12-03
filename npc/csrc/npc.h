@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <SDL2/SDL.h>
+#include "../include/statistics_types.h"
 
 using namespace std;
 
@@ -32,8 +33,10 @@ using namespace std;
 #define KBD_ADDR  0xa0000060
 #define KEYDOWN_MASK 0x8000
 #define MAP(c, f) c(f)
+#define NPC_OBS(name) \
+  (g_top->rootp->ysyx_25110284__DOT__##name)
 typedef struct {
-    uint32_t gpr[32]; 
+    uint32_t gpr[16];
     uint32_t pc;
     uint32_t mstatus;
     uint32_t mtvec;
@@ -58,6 +61,8 @@ void vga_update_screen();
 void init_i8042();
 void send_key(uint8_t scancode, bool is_keydown);
 uint32_t key_dequeue();
+bool uart_rx_available();
+uint32_t uart_rx_read();
 
 void init_keymap() ;
 extern uint32_t *vga_vmem ;
@@ -67,11 +72,12 @@ extern SDL_Texture *texture ;
 extern uint32_t i8042_data_port_base;
 
 extern NPCState npc_state;
-extern uint64_t total_steps;
 extern bool is_skip_difftest;
 extern uint64_t boot_time_us;
+extern uint64_t total_exec_cycles;
 extern vector<uint32_t> pmem;
 extern Vysyx_25110284* g_top;
+extern StatisticsData statistics_data;
 #ifdef CONFIG_FST_WAVE
 extern VerilatedFstC* tfp;
 extern uint64_t sim_time;
@@ -81,19 +87,29 @@ extern "C" int pmem_read_dpi(int raddr);
 extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask);
 void reset(Vysyx_25110284* top) ;
 void notify_illegal_inst(Vysyx_25110284* top);
-
 void npc_to_nemu_state(CPU_state *s);
 extern void (*ref_difftest_memcpy)(uint32_t addr, void *buf, size_t n, bool direction);
 extern void (*ref_difftest_regcpy)(void *dut, bool direction);
 extern void (*ref_difftest_exec)(uint64_t n);
 extern void (*ref_difftest_init)(int port);
+extern uint32_t commit_pc;
 void init_difftest(char *ref_so_file, long img_size);
-void difftest();
+void difftest(uint32_t dut_pc);
 void difftest_skip_ref();
 
 void itrace(Vysyx_25110284* top);
 void init_disasm();
 void disassemble(char *str, int size, uint64_t pc, uint8_t *code, int nbyte) ;
+#ifdef CONFIG_PC_TRACE
+void pctrace_init();
+void pctrace_record(uint32_t pc);
+void pctrace_close();
+#endif
+#ifdef CONFIG_BTRACE
+void btrace_init();
+void btrace_sample(Vysyx_25110284* top);
+void btrace_close();
+#endif
 
 void mtrace(Vysyx_25110284* top);
 
@@ -106,6 +122,10 @@ uint64_t get_time_us();
 long load_binary(const char *filename);
 void execute_once(Vysyx_25110284* top);
 void execute_n_times(Vysyx_25110284* top, uint64_t n);
+#ifdef CONFIG_STATISTICS
+void statistics_sample(Vysyx_25110284* top);
+void statistics();
+#endif
 void sdb_mainloop();
 
 #endif // __NPC_H__

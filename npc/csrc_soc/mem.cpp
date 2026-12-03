@@ -1,13 +1,11 @@
 #include "soc.h"
 
-// SoC 仿真的存储器后端: 把程序镜像映射到地址空间上。
-// ysyxSoC 里 flash(0x30000000) 和 MROM(0x20000000) 是只读设备,
-// 分别通过 DPI-C 的 flash_read / mrom_read 取数, 这里统一由镜像回答。
+// SoC 仿真的存储器后端: 把程序镜像映射到地址空间上
+// ysyxSoC 里 flash(0x30000000) 和 MROM(0x20000000) 是只读设备
+// 分别通过 DPI-C 的 flash_read / mrom_read 取数
 
-std::vector<uint8_t> g_img;
-uint64_t g_mrom_reads = 0;
-uint64_t g_flash_reads = 0;
-uint32_t g_first_read_addr = 0;
+std::vector<uint8_t> mrom;
+std::vector<uint8_t> flash;
 
 long soc_load_image(const char *filename) {
     FILE *fp = fopen(filename, "rb");
@@ -16,37 +14,53 @@ long soc_load_image(const char *filename) {
         exit(1);
     }
     fseek(fp, 0, SEEK_END);
-    g_img.resize(ftell(fp));
+    long size = ftell(fp);
+    if (size <= 0 || size > FLASH_SIZE) {
+        fprintf(stderr, "Error: image size %ld is invalid (flash capacity: %d bytes)\n",
+                size, FLASH_SIZE);
+        fclose(fp);
+        exit(1);
+    }
+    flash.assign(FLASH_SIZE, 0xff);
     fseek(fp, 0, SEEK_SET);
-    size_t bytes_read = fread(g_img.data(), 1, g_img.size(), fp);
+    size_t bytes_read = fread(flash.data(), 1, (size_t)size, fp);
     fclose(fp);
-    printf("\033[1;34mLoaded %zu bytes from %s\033[0m\n", bytes_read, filename);
+    if (bytes_read != (size_t)size) {
+        fprintf(stderr, "Error: failed to read complete image %s\n", filename);
+        exit(1);
+    }
+    printf("\033[1;34mLoaded %zu bytes into flash at 0x%08x from %s\033[0m\n",
+           bytes_read, FLASH_BASE, filename);
     return (long)bytes_read;
 }
 
-extern "C" void flash_read(int32_t addr, int32_t *data) { assert(0); }
-extern "C" void mrom_read(int32_t addr, int32_t *data) {
-    static uint32_t last_addr = 0;
-    static int has_last = 0;
-    if (!has_last || last_addr != (uint32_t)addr) {
-        has_last = 1;
-        last_addr = (uint32_t)addr;
-        if (g_mrom_reads == 0) g_first_read_addr = (uint32_t)addr;
-        g_mrom_reads++;
-    }
-    *data = (int32_t)soc_read_word((uint32_t)addr);
+extern "C" void flash_read(int32_t addr, int32_t *data){ 
+    *data = (int32_t)soc_read_word_flash((uint32_t)addr);
     return;
 }
 
-// 从镜像里取一个 32 位小端字; 镜像没覆盖的地址读 0。
-uint32_t soc_read_word(uint32_t addr) {
-    // 必须按 4 字节对齐: 真实存储器返回的是包含 addr 的那个字,
-    // 再由 LSU 用 addr[1:0] 挑字节; 不取对齐会让 lb/lh 读错字节。
+extern "C" void mrom_read(int32_t addr, int32_t *data) {
+    *data = (int32_t)soc_read_word_mrom((uint32_t)addr);
+    return;
+}
+
+uint32_t soc_read_word_mrom(uint32_t addr) {
     int64_t off = (int64_t)(addr & ~3u) - (int64_t)MROM_BASE;
     uint32_t data = 0;
     for (int i = 0; i < 4; i++) {
         int64_t idx = off + i;
-        uint8_t byte = (idx >= 0 && idx < (int64_t)g_img.size()) ? g_img[idx] : 0;
+        uint8_t byte = (idx >= 0 && idx < (int64_t)mrom.size()) ? mrom[idx] : 0;
+        data |= (uint32_t)byte << (8 * i);
+    }
+    return data;
+}
+
+uint32_t soc_read_word_flash(uint32_t addr) {
+    int64_t off = (int64_t)(addr & ~3u);
+    uint32_t data = 0;
+    for (int i = 0; i < 4; i++) {
+        int64_t idx = off + i;
+        uint8_t byte = (idx >= 0 && idx < (int64_t)flash.size()) ? flash[idx] : 0xff;
         data |= (uint32_t)byte << (8 * i);
     }
     return data;

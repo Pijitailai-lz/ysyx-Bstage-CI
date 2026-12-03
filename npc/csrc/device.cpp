@@ -14,7 +14,10 @@ void device_update() {
         switch (event.type) {
             case SDL_KEYDOWN: send_key(event.key.keysym.scancode, true);  break;
             case SDL_KEYUP:   send_key(event.key.keysym.scancode, false); break;
-            case SDL_QUIT:    npc_state.state = NPC_END; npc_state.halt_pc = g_top->pc;break;
+            case SDL_QUIT:
+                npc_state.state = NPC_END;
+                npc_state.halt_pc = NPC_OBS(pc);
+                break;
             default: break;
         }
     }

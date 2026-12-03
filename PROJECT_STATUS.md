@@ -200,8 +200,8 @@ verilator 每对一个组合块求值一次就调一次 DPI，所以一笔读会
 
 | 位置 | 现状 | 性质 |
 |---|---|---|
-| `soc_read_word`（soc.h 声明 / mem.cpp 定义） | 声明是活的，定义与调用都在注释里 | 悬空声明 |
-| `IMG_BASE`（soc.h:24） | 唯一用处在被注释的 `soc_read_word` 里 | 同上 |
+| `soc_read_word_mrom`（soc.h 声明 / mem.cpp 定义） | 声明是活的，定义与调用都在注释里 | 悬空声明 |
+| `IMG_BASE`（soc.h:24） | 唯一用处在被注释的 `soc_read_word_mrom` 里 | 同上 |
 | `UART_BASE`/`MROM_BASE`/`PSRAM_BASE`/`SDRAM_BASE` | 出现次数 = 1，只有 `#define` 自身 | 纯文档，下一题马上要用，建议留着 |
 | `g_flash_reads` | 定义和打印是活的，但 `flash_read` 还 `assert(0)` | 恒为 0 |
 | `g_mrom_reads` / `g_first_read_addr` | ✅ 已在 `mrom_read` 里真正赋值 | 正常 |

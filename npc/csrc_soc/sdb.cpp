@@ -1,10 +1,5 @@
 #include "soc.h"
 
-#include "VysyxSoCFull___024root.h"
-
-#include <readline/readline.h>
-#include <readline/history.h>
-
 // verilator 用 --public-flat-rw 编译的,
 // 可以直接按层级名读 CPU 内部信号。
 // 注意: 这些名字由 ysyxSoCFull.v 的层级结构决定, 重新生成后可能变化。
@@ -17,7 +12,7 @@ static int cmd_q(char *args) {
 }
 
 static int cmd_si(char *args) {
-    if (g_trap != 0) {
+    if (SoC_state.state == SoC_END || SoC_state.state == SoC_ABORT) {
         printf("\033[1;33m[soc] The simulation has already halted. Command ignored.\033[0m\n");
         return 0;
     }
@@ -25,6 +20,7 @@ static int cmd_si(char *args) {
     int n = (arg == NULL) ? 1 : atoi(arg);
     if (n <= 0) n = 1;
 
+    SoC_state.state = SoC_RUNNING;
     for (int i = 0; i < n; i++) {
         uint32_t pc = cpu_pc(g_top);
         soc_tick(g_top);
@@ -32,24 +28,21 @@ static int cmd_si(char *args) {
             printf("[soc] step %llu: PC [0x%08x -> 0x%08x]\n",
                    (unsigned long long)g_cycle, pc, cpu_pc(g_top));
         }
-        if (g_trap != 0) break;
+        if (SoC_state.state != SoC_RUNNING) break;
     }
+    if (SoC_state.state == SoC_RUNNING) SoC_state.state = SoC_STOP;
     printf("[soc] cycle %llu, PC = 0x%08x\n",
            (unsigned long long)g_cycle, cpu_pc(g_top));
     return 0;
 }
 
-// c: 一直跑到撞上 trap 或跑满 MAX_CYCLES
+// c: 持续运行，直到 ebreak、Difftest 失败或用户关闭 NVBoard。
 static int cmd_c(char *args) {
-    if (g_trap != 0) {
+    if (SoC_state.state == SoC_END || SoC_state.state == SoC_ABORT) {
         printf("\033[1;33m[soc] The simulation has already halted. Command ignored.\033[0m\n");
         return 0;
     }
-    uint64_t start = g_cycle;
-    soc_execute_n_times(g_top, MAX_CYCLES);
-    printf("[soc] ran %llu cycles, total %llu, PC = 0x%08x\n",
-           (unsigned long long)(g_cycle - start),
-           (unsigned long long)g_cycle, cpu_pc(g_top));
+    soc_execute(g_top);
     return 0;
 }
 

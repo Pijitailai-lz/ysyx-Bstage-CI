@@ -32,6 +32,26 @@ void reset(Vysyx_25110284* top) {
 #endif
 }
 
+void notify_illegal_inst(Vysyx_25110284* top) {
+    uint32_t mtvec =
+        top->rootp->ysyx_25110284__DOT__csr_inst__DOT__mtvec;
+
+    bool unhandled_illegal =
+        NPC_OBS(inst_valid) &&
+        NPC_OBS(exception_valid) &&
+        (NPC_OBS(exception_cause) == 2) &&
+        (mtvec == 0);
+
+    if (!unhandled_illegal) return;
+
+    printf("\033[1;31m[Runtime Error] Unhandled illegal instruction "
+           "0x%08x at PC = 0x%08x (mtvec = 0)\033[0m\n",
+           NPC_OBS(inst), NPC_OBS(pc));
+    itrace(top);
+    npc_state.state = NPC_ABORT;
+    npc_state.halt_pc = NPC_OBS(pc);
+}
+
 long load_binary(const char *filename) {
     FILE *file = fopen(filename, "rb");
     if (!file) {
@@ -52,24 +72,28 @@ extern "C" void notify_ebreak(int ebreak_code, int pc) {
 
 extern "C" int pmem_read_dpi(int raddr) {
     uint32_t addr = (uint32_t)raddr;
-    static uint64_t latch_uptime = 0;
 
     int rdata = 0;
 
+    if (addr == UART_ADDR + 5) {
+        return uart_rx_available() ? 0x01010101 : 0;
+    }
+    if (addr == UART_ADDR) {
+        return (int)uart_rx_read();
+    }
+
     if (addr == KBD_ADDR) {
-        difftest_skip_ref();
         return (int)i8042_data_port_base;
     }
 
     if (addr == VGACTL_ADDR) {
-        difftest_skip_ref();
         return (int)vga_ctl[0]; 
     }
     if (addr == VGACTL_ADDR + 4) {
-        difftest_skip_ref();
         return (int)vga_ctl[1];
     }
 
+/*
     if (addr == UPTIME_LO_ADDR) {
         difftest_skip_ref();
         latch_uptime = get_time_us() - boot_time_us;
@@ -79,6 +103,7 @@ extern "C" int pmem_read_dpi(int raddr) {
         difftest_skip_ref();
         rdata = (int)(latch_uptime >> 32);
     }
+*/
     if (addr >= PMEM_BASE) {
         uint32_t offset = addr - PMEM_BASE;
         if ((offset >> 2) < pmem.size()) {
@@ -93,20 +118,17 @@ extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask) {
 
 
     if (addr == VGACTL_ADDR + 4) {
-        difftest_skip_ref();
         vga_ctl[1] = (uint32_t)wdata;
         return;
     }
 
     if (addr >= FB_ADDR && addr < FB_ADDR + SCREEN_W * SCREEN_H * sizeof(uint32_t)) {
-        difftest_skip_ref();
         uint32_t offset = (addr - FB_ADDR) >> 2;
         vga_vmem[offset] = (uint32_t)wdata; 
         return;
     }
 
     if (addr == UART_ADDR) {
-        difftest_skip_ref();
         for (int i = 0; i < 4; i++) {
             if (wmask & (1 << i)) {
                 char ch = (wdata >> (i * 8)) & 0xFF;
@@ -131,23 +153,26 @@ extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask) {
 void itrace(Vysyx_25110284* top) {
     if(!top->reset){
     char buf[128];
-    disassemble(buf, sizeof(buf), (uint64_t)(uint32_t)top->pc, (uint8_t *)&top->inst, 4);
-    uint8_t *byte = (uint8_t *)&top->inst;
+    uint32_t pc = NPC_OBS(pc);
+    uint32_t inst = NPC_OBS(inst);
+    disassemble(buf, sizeof(buf), (uint64_t)pc, (uint8_t *)&inst, 4);
+    uint8_t *byte = (uint8_t *)&inst;
     printf("\033[1;33m[Itrace]\033[0m 0x%08x:  %02x %02x %02x %02x    \033[1;33m%-20s\033[0m\n", 
-        (uint32_t)top->pc, byte[0], byte[1], byte[2], byte[3], buf);
+        pc, byte[0], byte[1], byte[2], byte[3], buf);
     }
 }
 
 void mtrace(Vysyx_25110284* top) {
     if (!top->reset) {
-        if (top->mem_ren) {
+        if (NPC_OBS(lsu_complete) == LSU_OBS_LOAD) {
             printf("\033[1;36m[mtrace]\033[0m read  at 0x%08x\n",
-                   (uint32_t)top->lsu_axi_araddr);
+                   (uint32_t)NPC_OBS(lsu_axi_addr));
         }
-        if (top->mem_wen) {
+        if (NPC_OBS(lsu_complete) == LSU_OBS_STORE) {
             printf("\033[1;35m[mtrace]\033[0m write at 0x%08x, data: 0x%08x, mask: 0x%02x\n",
-                   (uint32_t)top->lsu_axi_awaddr, (uint32_t)top->mem_wdata,
-                   (uint8_t)top->mem_wmask);
+                   (uint32_t)NPC_OBS(lsu_axi_addr),
+                   (uint32_t)NPC_OBS(ls_wdata),
+                   (uint8_t)NPC_OBS(ls_wmask));
         }
     }
 }
@@ -157,27 +182,16 @@ void isa_reg_display() {
         printf("Error: g_top_ptr is NULL\n");
         return;
     }
-    const char *reg_name[32] = {
+    const char *reg_name[16] = {
         "$0", "ra", "sp", "gp", "tp", "t0", "t1", "t2",
-        "s0", "s1", "a0", "a1", "a2", "a3", "a4", "a5",
-        "a6", "a7", "s2", "s3", "s4", "s5", "s6", "s7",
-        "s8", "s9", "s10", "s11", "t3", "t4", "t5", "t6"
+        "s0", "s1", "a0", "a1", "a2", "a3", "a4", "a5"
     };
     printf("\n------------------ Register File ------------------\n");
-    for (int i = 0; i < 32; i++) {
+    for (int i = 0; i < 16; i++) {
         uint32_t val = g_top->rootp->ysyx_25110284__DOT__regfile_inst__DOT__rf[i];
         printf("%-3s: 0x%08x  ", reg_name[i], val);
         // 每 4 个换一行
         if ((i + 1) % 4 == 0) printf("\n");
     }
     printf("---------------------------------------------------\n");
-}
-
-void notify_illegal_inst(Vysyx_25110284* top) {
-    if(top->inst_valid && top->illegal_inst){
-    printf("\033[1;31m[Runtime Error] Illegal instruction 0x%08x at PC = 0x%08x\033[0m\n", top->inst, top->pc);
-    itrace(top);
-    npc_state.state = NPC_ABORT;
-    npc_state.halt_pc = top->pc;
-    }
 }

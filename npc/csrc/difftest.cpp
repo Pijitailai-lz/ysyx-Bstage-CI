@@ -14,8 +14,8 @@ void (*ref_difftest_exec)(uint64_t n) = NULL;
 void (*ref_difftest_init)(int port) = NULL;
 
 void npc_to_nemu_state(CPU_state *s) {
-    s->pc = g_top->pc; 
-    for (int i = 0; i < 32; i++) {
+    s->pc = NPC_OBS(next_pc);
+    for (int i = 0; i < 16; i++) {
         s->gpr[i] = g_top->rootp->ysyx_25110284__DOT__regfile_inst__DOT__rf[i];
     }
      s -> mstatus = g_top->rootp->ysyx_25110284__DOT__csr_inst__DOT__mstatus;
@@ -45,17 +45,19 @@ void init_difftest(char *ref_so_file, long img_size) {
 
     CPU_state cpu;
     npc_to_nemu_state(&cpu);
+    cpu.pc = PMEM_BASE;
     ref_difftest_regcpy(&cpu, true);
 
     printf("\033[1;32m[Difftest] Initialized with %s\033[0m\n", ref_so_file);
 }
 
-void difftest() {
+void difftest(uint32_t dut_pc) {
     CPU_state ref_regs;
     CPU_state dut_regs;
 
     if (is_skip_difftest) {
         npc_to_nemu_state(&dut_regs);
+        dut_regs.pc = dut_pc;
         ref_difftest_regcpy(&dut_regs, true);
         is_skip_difftest = false;
         return;
@@ -64,20 +66,21 @@ void difftest() {
     ref_difftest_regcpy(&ref_regs, false);
 
     npc_to_nemu_state(&dut_regs);
+    dut_regs.pc = dut_pc;
 
     if (dut_regs.pc != ref_regs.pc) {
         printf("\033[1;31m[Difftest] PC Mismatch!  \033[0m");
         printf("Expected: 0x%08x, Actual: 0x%08x\n", ref_regs.pc, dut_regs.pc);
         npc_state.state = NPC_ABORT;
-        npc_state.halt_pc = dut_regs.pc;
+        npc_state.halt_pc = commit_pc;
         return;
     }
     for (int i = 0; i < 16; i++) {
         if (dut_regs.gpr[i] != ref_regs.gpr[i]) {
-            printf("\033[1;31m[Difftest] GPR[%d] Mismatch at PC 0x%08x!\033[0m\n", i, dut_regs.pc);
+            printf("\033[1;31m[Difftest] GPR[%d] Mismatch at PC 0x%08x!\033[0m\n", i, commit_pc);
             printf("Expected: 0x%08x, Actual: 0x%08x\n", ref_regs.gpr[i], dut_regs.gpr[i]);
             npc_state.state = NPC_ABORT;
-            npc_state.halt_pc = dut_regs.pc;
+            npc_state.halt_pc = commit_pc;
             return;
         }
     }

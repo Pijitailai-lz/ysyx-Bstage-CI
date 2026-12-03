@@ -3,6 +3,9 @@
 
 // There is no need to update TX too frequently
 #define UART_TX_FPS 5
+// UART16550 uses 16x oversampling. With DLL=1 and DLM=0,
+// one serial bit occupies 16 CPU cycles in this simulation.
+#define UART_DIVISOR 16
 
 static UART* uart = NULL;
 int16_t uart_divisor_cnt = 0;
@@ -10,7 +13,7 @@ bool is_uart_rx_idle = true;
 
 UART::UART(SDL_Renderer *rend, int cnt, int init_val, int ct, int x, int y, int w, int h):
     Component(rend, cnt, init_val, ct),
-    tx_state(0), rx_state(0), divisor(16), need_update_gui(false) {
+    tx_state(0), rx_state(0), divisor(UART_DIVISOR), need_update_gui(false) {
   term = new Term(rend, x, y, w, h);
 
   SDL_Rect *rect_ptr = new SDL_Rect;

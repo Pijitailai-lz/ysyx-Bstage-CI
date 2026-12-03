@@ -5,9 +5,12 @@
 !*.mk
 !*.[cSh]
 !*.v
+!*.tcl
 !*.cc
 !*.cpp
+!scripts/*.py
 !.gitignore
 !README.md
 !Kconfig
+!perf/*.md
 build/

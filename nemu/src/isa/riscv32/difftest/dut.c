@@ -18,7 +18,7 @@
 #include "../local-include/reg.h"
 
 bool isa_difftest_checkregs(CPU_state *ref_r, vaddr_t pc) {//
-  for (int i = 0; i < 32; i++) {
+  for (int i = 0; i < ARRLEN(cpu.gpr); i++) {
     if (ref_r->gpr[i] != cpu.gpr[i]) {
       // 使用 ANSI_FG_RED 宏，并确保在结尾使用 ANSI_NONE 重置颜色
       printf(ANSI_FG_RED "[DiffTest] Check failed at Instruction PC = 0x%08x" ANSI_NONE "\n", pc); 

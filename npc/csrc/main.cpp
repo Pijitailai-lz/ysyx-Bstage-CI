@@ -53,6 +53,12 @@ int main(int argc, char** argv) {
         printf("Error: bin file is required!\n");
         return -1;
     }
+#ifdef CONFIG_PC_TRACE
+    pctrace_init();
+#endif
+#ifdef CONFIG_BTRACE
+    btrace_init();
+#endif
 
 #ifdef CONFIG_FST_WAVE
     Verilated::traceEverOn(true);
@@ -98,6 +104,9 @@ int main(int argc, char** argv) {
 #else
     sdb_mainloop();
 #endif
+#ifdef CONFIG_STATISTICS
+    statistics();
+#endif
     int ret = (npc_state.state == NPC_END && npc_state.halt_ret == 0) ? 0 : 1;
 
 #ifdef CONFIG_FST_WAVE
@@ -105,5 +114,11 @@ int main(int argc, char** argv) {
     delete tfp;
 #endif
     delete top;
+#ifdef CONFIG_PC_TRACE
+    pctrace_close();
+#endif
+#ifdef CONFIG_BTRACE
+    btrace_close();
+#endif
     return ret;
 }

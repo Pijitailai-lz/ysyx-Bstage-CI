@@ -39,8 +39,11 @@ module EF_PSRAM_CTRL_wb (
     output  wire [3:0]      douten
 );
 
-    localparam  ST_IDLE = 1'b0,
-                ST_WAIT = 1'b1;
+    localparam  ST_BOOT = 3'd0,
+                ST_IDLE = 3'd1,
+                ST_WAIT = 3'd2;
+
+    localparam [7:0] CMD_ENTER_QPI = 8'h35;
 
     wire        mr_sck;
     wire        mr_ce_n;
@@ -68,28 +71,48 @@ module EF_PSRAM_CTRL_wb (
     wire        wb_re           =   ~we_i & wb_valid;
     //wire[3:0]   wb_byte_sel     =   sel_i & {4{wb_we}};
 
-    // The FSM
-    reg         state, nstate;
-    always @ (posedge clk_i or posedge rst_i)
-        if(rst_i)
-            state <= ST_IDLE;
-        else
-            state <= nstate;
+    reg [2:0] state;
+    reg [4:0] boot_counter;
+    reg       boot_sck;
+    reg       boot_ce_n;
+    wire [3:0] boot_dout =
+        (boot_counter < 5'd8) ?
+        {3'b0, CMD_ENTER_QPI[7 - boot_counter]} : 4'b0;
+    wire boot_douten = ~boot_ce_n;
 
-    always @* begin
-        case(state)
-            ST_IDLE :
-                if(wb_valid)
-                    nstate = ST_WAIT;
-                else
-                    nstate = ST_IDLE;
+    always @ (posedge clk_i or posedge rst_i) begin
+        if(rst_i) begin
+            state       <= ST_BOOT;
+            boot_counter <= 5'b0;
+            boot_sck    <= 1'b0;
+            boot_ce_n   <= 1'b1;
+        end else begin
+            case(state)
+                ST_BOOT: begin
+                    if(boot_counter < 5'd8) begin
+                        boot_ce_n <= 1'b0;
+                        boot_sck  <= ~boot_sck;
+                        if(boot_sck)
+                            boot_counter <= boot_counter + 5'b1;
+                    end else begin
+                        boot_ce_n <= 1'b1;
+                        boot_sck  <= 1'b0;
+                        state     <= ST_IDLE;
+                    end
+                end
 
-            ST_WAIT :
-                if((mw_done & wb_we) | (mr_done & wb_re))
-                    nstate = ST_IDLE;
-                else
-                    nstate = ST_WAIT;
-        endcase
+                ST_IDLE:
+                    if(wb_valid)
+                        state <= ST_WAIT;
+
+                ST_WAIT:
+                    if((mw_done & wb_we) | (mr_done & wb_re))
+                        state <= ST_IDLE;
+
+                default:
+                    state <= ST_BOOT;
+            endcase
+        end
     end
 
     wire [2:0]  size =  (sel_i == 4'b0001) ? 1 :
@@ -161,12 +184,17 @@ module EF_PSRAM_CTRL_wb (
         .douten(mw_doe)
     );
 
-    assign sck  = wb_we ? mw_sck  : mr_sck;
-    assign ce_n = wb_we ? mw_ce_n : mr_ce_n;
-    assign dout = wb_we ? mw_dout : mr_dout;
-    assign douten  = wb_we ? {4{mw_doe}}  : {4{mr_doe}};
+    assign sck    = (state == ST_BOOT) ? boot_sck :
+                    wb_we ? mw_sck : mr_sck;
+    assign ce_n   = (state == ST_BOOT) ? boot_ce_n :
+                    wb_we ? mw_ce_n : mr_ce_n;
+    assign dout   = (state == ST_BOOT) ? boot_dout :
+                    wb_we ? mw_dout : mr_dout;
+    assign douten = (state == ST_BOOT) ? {4{boot_douten}} :
+                    wb_we ? {4{mw_doe}} : {4{mr_doe}};
 
     assign mw_din = din;
     assign mr_din = din;
-    assign ack_o = wb_we ? mw_done :mr_done ;
+    assign ack_o = (state == ST_WAIT) &&
+                   ((wb_we & mw_done) | (wb_re & mr_done));
 endmodule

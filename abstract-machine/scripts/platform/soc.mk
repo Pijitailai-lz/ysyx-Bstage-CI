@@ -1,6 +1,8 @@
 AM_SRCS := riscv/soc/start.S \
            riscv/soc/trm.c \
            riscv/soc/ioe.c \
+           riscv/soc/input.c \
+           riscv/soc/gpu.c \
            riscv/soc/timer.c \
            riscv/soc/cte.c \
            riscv/soc/trap.S \
@@ -9,7 +11,7 @@ AM_SRCS := riscv/soc/start.S \
 
 CFLAGS    += -fdata-sections -ffunction-sections
 LDSCRIPTS += $(AM_HOME)/scripts/linker_soc.ld
-LDFLAGS   += --defsym=_pmem_start=0x20000000 --defsym=_entry_offset=0x0
+#LDFLAGS   += --defsym=_pmem_start=0x20000000 --defsym=_entry_offset=0x0
 LDFLAGS   += --gc-sections -e _start
 
 MAINARGS_MAX_LEN = 64
@@ -22,14 +24,11 @@ insert-arg: image
 image: image-dep
 	@$(OBJDUMP) -d $(IMAGE).elf > $(IMAGE).txt
 	@echo + OBJCOPY "->" $(IMAGE_REL).bin
-	@$(OBJCOPY) -S --set-section-flags .bss=alloc,contents -O binary $(IMAGE).elf $(IMAGE).bin
+	@$(OBJCOPY) -S -O binary $(IMAGE).elf $(IMAGE).bin
 	
-SOC_EXEC = $(NPC_HOME)/build/ysyxSoCFull
 NEMU_SO = $(NEMU_HOME)/build/riscv32-nemu-interpreter-so
 
 run: insert-arg
-	@echo "--- Checking/Building SoC---"
-	$(MAKE) -C $(NPC_HOME)
-	@echo "--- Running SoC Simulation ---"
-	$(SOC_EXEC) $(IMAGE).bin $(IMAGE).elf --diff $(NEMU_SO)
+	$(MAKE) -C $(NPC_HOME) run \
+	    ARGS="$(IMAGE).bin $(IMAGE).elf --diff $(NEMU_SO)"
 .PHONY: insert-arg

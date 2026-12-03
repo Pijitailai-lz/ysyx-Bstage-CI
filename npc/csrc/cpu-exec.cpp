@@ -1,10 +1,41 @@
 #include "npc.h"
 
-uint64_t total_steps= 1;
+uint32_t commit_pc = 0;
+
+#ifdef CONFIG_DIFFTEST
+static bool dev_access = false;
+
+static inline bool difftest_memory_addr(uint32_t addr) {
+    return addr >= PMEM_BASE &&
+           (uint64_t)(addr - PMEM_BASE) <
+               (uint64_t)pmem.size() * sizeof(pmem[0]);
+}
+#endif
+
+uint64_t total_exec_cycles = 0;
 
 void execute_once(Vysyx_25110284* top) {
+    bool committing = NPC_OBS(inst_valid);
+    uint32_t commit_pc_current = NPC_OBS(pc);
+    uint32_t commit_next_pc_current = NPC_OBS(next_pc);
+
+    notify_illegal_inst(top);
+    if (npc_state.state != NPC_RUNNING) return;
+
+#ifdef CONFIG_PC_TRACE
+    if (NPC_OBS(ifu_observe_status) == IFU_OBS_LOOKUP) {
+        pctrace_record(NPC_OBS(fetch_pc));
+    }
+#endif
+#ifdef CONFIG_STATISTICS
+    statistics_sample(top);
+#endif
 #ifdef CONFIG_ITRACE
     itrace(top); 
+#endif
+
+#ifdef CONFIG_BTRACE
+    btrace_sample(top);
 #endif
 
 #ifdef CONFIG_MTRACE
@@ -29,20 +60,24 @@ void execute_once(Vysyx_25110284* top) {
     tfp->dump(sim_time++);
 #endif
 
-    notify_illegal_inst(top);
-    if (npc_state.state != NPC_RUNNING) return;
+    total_exec_cycles++;
 
 #ifdef CONFIG_DIFFTEST
-    if (ref_difftest_exec != NULL) {
-        if (top->inst_valid == 1) {
-            difftest_skip_ref();
-        } else {
-            difftest();
-        }
+    if (committing && ref_difftest_exec != NULL) {
+        commit_pc = commit_pc_current;
+        if (dev_access) difftest_skip_ref();
+        difftest(commit_next_pc_current);
+        dev_access = false;
+    }
+    if (npc_state.state != NPC_RUNNING) return;
+
+    uint32_t addr = (uint32_t)NPC_OBS(alu_result);
+    if (NPC_OBS(inst_valid) && (NPC_OBS(ls_ren) || NPC_OBS(ls_wen)) &&
+        !difftest_memory_addr(addr)) {
+        dev_access = true;
     }
 #endif
 
-    total_steps++;
 }
 
 void execute_n_times(Vysyx_25110284* top, uint64_t n) {
@@ -53,7 +88,9 @@ void execute_n_times(Vysyx_25110284* top, uint64_t n) {
     npc_state.state = NPC_RUNNING;
     for (uint64_t i = 0; i < n ; i++) {
         if(n <= 10){
-            printf("step %lu: PC [0x%08x -> 0x%08x]\n",total_steps , top->pc, top->next_pc);
+            printf("step %llu: PC [0x%08x -> 0x%08x]\n",
+                   (unsigned long long)(total_exec_cycles + 1),
+                   NPC_OBS(pc), NPC_OBS(next_pc));
             
         }
         execute_once(top);
@@ -72,7 +109,6 @@ void execute_n_times(Vysyx_25110284* top, uint64_t n) {
                 printf("\033[1;31mHIT BAD TRAP\033[0m at PC = 0x%08x, code: %d\n",
                        npc_state.halt_pc, npc_state.halt_ret);
             }
-            printf("Total cycles: %lu\n", total_steps);
             break;
 
         case NPC_ABORT:
