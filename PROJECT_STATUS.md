@@ -27,7 +27,7 @@ CPU 顶层模块名 / 文件名统一为 **`ysyx_25110284`**（按官方命名�
 | 目录 | 说明 | 是否入库 |
 |---|---|---|
 | `npc/` | ⭐ 自研处理器 RTL + Verilator 仿真测试台 | 内联（源码） |
-| `ysyxSoC/` | ⭐ SoC 框架（设计源码 + 外设 RTL） | 内联（源码） |
+| `ysyxSoC/` | ⭐ SoC 框架（本地工作副本） | 上游源码 + `patch/ysyxSoC` |
 | `nemu/` | NEMU 模拟器（difftest 参考模型） | 内联 |
 | `abstract-machine/` | AM 抽象机（程序运行环境） | 内联 |
 | `am-kernels/` | 测试程序（hello / cpu-tests / microbench…） | 内联 |
@@ -40,7 +40,7 @@ CPU 顶层模块名 / 文件名统一为 **`ysyx_25110284`**（按官方命名�
 ## 三、已经做了什么
 
 ### 1. 仓库整理
-- 把 `am-kernels` / `nvboard` / `ysyxSoC` 等**内联进仓库**（源码入库），大依赖（rocket-chip、firtool、yosys-sta 等）保持 gitignore。
+- 把 `am-kernels` / `nvboard` 等内联进仓库；`ysyxSoC` 和 `rt-thread-am` 的修改改用 `patch/` 补丁保存。
 - 整理 `E/` 目录、更新 `README.md`、适配 `setup.sh`（新电脑 `clone + source setup.sh` 即可开工）。
 
 ### 2. CPU 集成进 ysyxSoC

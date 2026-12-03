@@ -90,7 +90,7 @@ fi
 # am-kernels / nvboard 现已内联进主仓库(源码跟踪、无 .git)，改为校验目录存在
 [[ -d "${YSYX_HOME}/am-kernels/benchmarks" ]] || _ysyx_missing_repos+=(am-kernels)
 [[ -d "${NVBOARD_HOME}/src" ]] || _ysyx_missing_repos+=(nvboard)
-# ysyxSoC 设计源码随主仓库，但 rocket-chip / firtool 由 make dev-init 补齐
+# ysyxSoC 使用上游源码加 patch/ysyxSoC 中的补丁
 [[ -d "${YSYX_HOME}/ysyxSoC/src" ]] || _ysyx_missing_repos+=(ysyxSoC)
 [[ -d "${YSYX_HOME}/yosys-sta/.git" ]] || _ysyx_missing_repos+=(yosys-sta)
 [[ -f "${NEMU_HOME}/tools/capstone/repo/libcapstone.so.5" ]] || _ysyx_missing_repos+=(capstone)
@@ -183,15 +183,34 @@ _ysyx_clone_latest_branch() {
     "${repo_url}" "${destination}" || return 1
 }
 
+_ysyx_apply_patches() {
+  local repo_dir="$1" patch_dir="$2" patch_file
+  [[ -e "${repo_dir}/.git" ]] || return 0
+  for patch_file in "${patch_dir}"/*.patch; do
+    [[ -e "${patch_file}" ]] || continue
+    if git -C "${repo_dir}" apply --check "${patch_file}" 2>/dev/null; then
+      git -C "${repo_dir}" apply "${patch_file}" || return 1
+    elif ! git -C "${repo_dir}" apply --reverse --check "${patch_file}" 2>/dev/null; then
+      echo "Cannot apply ${patch_file} to ${repo_dir}" >&2
+      return 1
+    fi
+  done
+}
+
 _ysyx_clone_latest_branch https://github.com/NJU-ProjectN/am-kernels.git ics2021 \
   "${YSYX_HOME}/am-kernels" || return 1
 _ysyx_clone_latest_branch https://github.com/NJU-ProjectN/nvboard.git master \
   "${NVBOARD_HOME}" || return 1
 _ysyx_clone_latest_branch https://github.com/OSCPU/yosys-sta.git master \
   "${YSYX_HOME}/yosys-sta" || return 1
+_ysyx_clone_latest_branch https://github.com/OSCPU/ysyxSoC.git master \
+  "${YSYX_HOME}/ysyxSoC" || return 1
 # NPC 的 RTT 目标依赖 rt-thread-am
 _ysyx_clone_latest_branch https://github.com/NJU-ProjectN/rt-thread-am.git master \
   "${YSYX_HOME}/rt-thread-am" || return 1
+
+_ysyx_apply_patches "${YSYX_HOME}/ysyxSoC" "${YSYX_HOME}/patch/ysyxSoC" || return 1
+_ysyx_apply_patches "${YSYX_HOME}/rt-thread-am" "${YSYX_HOME}/patch/rt-thread-am" || return 1
 
 if [[ ! -x "${YSYX_HOME}/yosys-sta/bin/iEDA" ]] &&
     [[ ! -e "${YSYX_HOME}/yosys-sta/pdk/icsprout55" ]]; then
@@ -239,7 +258,7 @@ if [[ ! -d "${YSYX_HOME}/rt-thread-am" ]]; then
   echo "Warning: rt-thread-am is not in the main repository; the NPC RTT target is unavailable." >&2
 fi
 
-# ysyxSoC 设计源码已随主仓库，但 rocket-chip / firtool 被 gitignore；
+# ysyxSoC 由上游仓库加本地补丁得到，但 rocket-chip / firtool 被 gitignore；
 # 缺失时自动执行 make dev-init 补齐(需联网)。
 if [[ -d "${YSYX_HOME}/ysyxSoC/src" ]] && [[ ! -d "${YSYX_HOME}/ysyxSoC/rocket-chip" ]]; then
   echo "ysyxSoC 缺少 rocket-chip / firtool(已 gitignore)，正在执行 make dev-init 补齐 ..." >&2
