@@ -42,6 +42,8 @@ NETLIST_SYN   := $(abspath $(BUILD_DIR)/ysyx_25110284-1000MHz/ysyx_25110284.netl
 NETLIST_EXE   := $(NETLIST_BUILD_DIR)/npc_sim
 NETLIST_CELLS  = $(YOSYS_STA)/pdk/nangate45/sim/cells.v
 NETLIST_HEX   := $(NETLIST_BUILD_DIR)/microbench.hex
+PERF_SOC_CONFIG := $(abspath $(BUILD_DIR)/perf/soc.config)
+PERF_SOC_AUTOCONF := $(abspath $(BUILD_DIR)/perf/include/autoconf.h)
 YSYX_HOME    ?= $(abspath $(CURDIR)/..)
 YSYXSOC_PERIP := $(YSYX_HOME)/ysyxSoC/perip
 YSYXSOC_FULL  := $(YSYX_HOME)/ysyxSoC/build/ysyxSoCFull.v
@@ -49,7 +51,7 @@ YOSYS_STA     := $(YSYX_HOME)/yosys-sta
 YOSYS_STA_COMPAT := $(abspath ./scripts/yosys-sta)
 YOSYS_INCLUDE_DIRS := $(abspath ./vsrc)
 CLK_FREQ_MHZ  ?= 1000
-YOSYS_DEFINES ?= SOC_TARGET YOSYS
+SYNTH_DEFINES ?= SOC_TARGET YOSYS
 
 VERILATOR     ?= verilator
 IVERILOG      ?= iverilog
@@ -140,11 +142,6 @@ VERILATOR_CFLAGS += --trace-fst
 MY_LDFLAGS += -llz4
 endif
 
-# Yosys 综合模式
-ifeq ($(CONFIG_YOSYS), y)
-VERILATOR_CFLAGS += -DYOSYS
-endif
-
 # ------------------------------------------------------------- 构建规则 ---
 $(shell mkdir -p $(BUILD_DIR))
 
@@ -166,7 +163,8 @@ $(LIBCAPSTONE):
 $(AUTOCONF_H): $(KCONFIG_CONFIG) Kconfig
 	@mkdir -p $(dir $@)
 	@$(MAKE) -s -C $(KCONFIG_PATH) conf NAME=conf
-	$(CONF) --syncconfig Kconfig
+	KCONFIG_CONFIG="$(KCONFIG_CONFIG)" KCONFIG_AUTOHEADER="$(AUTOCONF_H)" \
+	    $(CONF) --syncconfig Kconfig
 
 menuconfig:
 	@$(MAKE) -s -C $(KCONFIG_PATH) mconf NAME=mconf
@@ -204,8 +202,6 @@ lint: verilog
 	    $(VERILOG_FILE)
 
 iverilog: verilog
-	@test "$(CONFIG_IVERILOG)" = "y" || \
-	    (echo "make iverilog requires CONFIG_IVERILOG=y"; exit 1)
 	@mkdir -p $(IVERILOG_BUILD_DIR)
 	@AM_HOME=$(YSYX_HOME)/abstract-machine NEMU_HOME=$(NEMU_HOME) \
 	    $(MAKE) -C $(MICROBENCH_DIR) \
@@ -220,7 +216,7 @@ iverilog: verilog
 
 netlist: verilog
 	@$(MAKE) -B syn PDK=nangate45 \
-	    YOSYS_DEFINES="NPC_TARGET YOSYS"
+	    SYNTH_DEFINES="NPC_TARGET YOSYS"
 	@mkdir -p $(NETLIST_BUILD_DIR)
 	@$(IVERILOG) -g2012 -DNPC_TARGET -DIVERILOG -s tb \
 	    -I $(abspath ./vsrc) \
@@ -245,9 +241,19 @@ branchsim:
 RTT:
 	@$(MAKE) -C $(RTT_DIR) ARCH=$(AM_ARCH) run
 
-perf: $(BIN)
+perf:
+	@python3 scripts/prepare_perf_config.py $(PERF_SOC_CONFIG)
+	@$(MAKE) \
+	    KCONFIG_CONFIG="$(PERF_SOC_CONFIG)" \
+	    AUTOCONF_H="$(PERF_SOC_AUTOCONF)" \
+	    CONFIG_TARGET_SOC=y \
+	    CONFIG_TARGET_NPC=n \
+	    CONFIG_SOC_BATCH=y \
+	    CONFIG_SOC_STATISTICS=y \
+	    CONFIG_SOC_NVBOARD=n \
+	    $(BUILD_DIR)/ysyxSoCFull
 	@NEMU_HOME="$(NEMU_HOME)" \
-	YOSYS_DEFINES="$(YOSYS_DEFINES)" \
+	SYNTH_DEFINES="$(SYNTH_DEFINES)" \
 	YOSYS_INCLUDE_DIRS="$(YOSYS_INCLUDE_DIRS)" \
 	python3 scripts/run_perf.py
 
@@ -263,7 +269,7 @@ SYN_TOPNAME := ysyx_25110284
 syn:
 	YSYX_YOSYS_SCRIPT_DIR=$(YOSYS_STA)/scripts \
 	VERILOG_INCLUDE_DIRS="$(YOSYS_INCLUDE_DIRS)" \
-	VERILOG_DEFINES="$(YOSYS_DEFINES)" \
+	VERILOG_DEFINES="$(SYNTH_DEFINES)" \
 	$(MAKE) -C $(YOSYS_STA) syn \
 	    DESIGN=$(SYN_TOPNAME) RTL_FILES="$(SYN_VSRCS)" \
 	    SCRIPT_DIR=$(YOSYS_STA_COMPAT) \
@@ -275,7 +281,7 @@ syn:
 sta:
 	YSYX_YOSYS_SCRIPT_DIR=$(YOSYS_STA)/scripts \
 	VERILOG_INCLUDE_DIRS="$(YOSYS_INCLUDE_DIRS)" \
-	VERILOG_DEFINES="$(YOSYS_DEFINES)" \
+	VERILOG_DEFINES="$(SYNTH_DEFINES)" \
 	$(MAKE) -C $(YOSYS_STA) sta \
 	    DESIGN=$(SYN_TOPNAME) RTL_FILES="$(SYN_VSRCS)" \
 	    SCRIPT_DIR=$(YOSYS_STA_COMPAT) \

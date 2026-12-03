@@ -52,18 +52,6 @@ def apb_delayer_config(ysyx_home: Path) -> str:
     return " ".join(" ".join(line.split()) for line in lines)
 
 
-def read_kconfig(npc_home: Path) -> dict[str, str]:
-    path = npc_home / ".config"
-    values = {}
-    for raw_line in path.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        name, value = line.split("=", 1)
-        values[name] = value
-    return values
-
-
 def run_simulation(binary: Path, microbench_dir: Path, am_arch: str,
                    nemu_home: Path, raw_path: Path) -> None:
     command = [
@@ -162,15 +150,6 @@ def write_summary(raw_path: Path, summary_path: Path,
 def main() -> int:
     npc_home = Path(__file__).resolve().parents[1]
     ysyx_home = npc_home.parent
-    config = read_kconfig(npc_home)
-    for name in (
-        "CONFIG_TARGET_SOC",
-        "CONFIG_SOC_BATCH",
-        "CONFIG_SOC_STATISTICS",
-    ):
-        if config.get(name) != "y":
-            raise PerfError(f"make perf requires {name}=y")
-
     microbench_dir = ysyx_home / "am-kernels/benchmarks/microbench"
     nemu_home = Path(os.environ.get("NEMU_HOME") or ysyx_home / "nemu")
     yosys_sta = ysyx_home / "yosys-sta"
@@ -205,8 +184,7 @@ def main() -> int:
         f"commit  = {git_value(ysyx_home, ['rev-parse', '--short=12', 'HEAD'])}\n"
         f"tree    = {'dirty' if git_value(ysyx_home, ['status', '--porcelain', '--untracked-files=normal', '--', 'npc', 'ysyxSoC', 'abstract-machine', 'am-kernels'], '') else 'clean'}\n"
         f"target  = {top_name}\n"
-        f"config  = SOC_BATCH={config.get('CONFIG_SOC_BATCH', '')} "
-        f"SOC_STATISTICS={config.get('CONFIG_SOC_STATISTICS', '')}\n"
+        "config  = SOC_BATCH=y SOC_STATISTICS=y\n"
         f"apb     = {apb_delayer_config(ysyx_home)}\n"
         "bench   = microbench\n"
         f"mainargs= {MAINARGS}\n\n"
@@ -233,7 +211,7 @@ def main() -> int:
         "YOSYS_INCLUDE_DIRS", str(npc_home / "vsrc")
     )
     sta_env["VERILOG_DEFINES"] = os.environ.get(
-        "YOSYS_DEFINES", "SOC_TARGET YOSYS"
+        "SYNTH_DEFINES", "SOC_TARGET YOSYS"
     )
     run(
         [
