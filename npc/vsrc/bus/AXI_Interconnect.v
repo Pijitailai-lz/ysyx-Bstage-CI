@@ -373,6 +373,12 @@ module ysyx_25110284_AXI_Interconnect (
     mem_s2m = soc_s2m;
   end
 `elsif NPC_TARGET
+`ifdef YOSYS
+  always @(*) begin
+    soc_m2s = mem_m2s;
+    mem_s2m = soc_s2m;
+  end
+`else
   assign soc_m2s = '0;
   ysyx_25110284_Memory #(.DATA_WIDTH(32)) mem (
     .clk(clk),
@@ -380,6 +386,7 @@ module ysyx_25110284_AXI_Interconnect (
     .axi_m2s(mem_m2s),
     .axi_s2m(mem_s2m)
   );
+`endif
 `endif
 
 endmodule

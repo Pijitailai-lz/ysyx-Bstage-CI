@@ -36,7 +36,12 @@ IVERILOG_BUILD_DIR := $(abspath $(BUILD_DIR)/iverilog)
 IVERILOG_BIN   = $(MICROBENCH_DIR)/build/microbench-riscv32e-npc.bin
 IVERILOG_HEX  := $(IVERILOG_BUILD_DIR)/microbench.hex
 IVERILOG_SIM  := $(IVERILOG_BUILD_DIR)/npc_sim
-IVERILOG_ARGS ?=
+NETLIST_DIR   := $(abspath ./sim/netlist)
+NETLIST_BUILD_DIR := $(abspath $(BUILD_DIR)/netlist)
+NETLIST_SYN   := $(abspath $(BUILD_DIR)/ysyx_25110284-1000MHz/ysyx_25110284.netlist.v.sim)
+NETLIST_EXE   := $(NETLIST_BUILD_DIR)/npc_sim
+NETLIST_CELLS  = $(YOSYS_STA)/pdk/nangate45/sim/cells.v
+NETLIST_HEX   := $(NETLIST_BUILD_DIR)/microbench.hex
 YSYX_HOME    ?= $(abspath $(CURDIR)/..)
 YSYXSOC_PERIP := $(YSYX_HOME)/ysyxSoC/perip
 YSYXSOC_FULL  := $(YSYX_HOME)/ysyxSoC/build/ysyxSoCFull.v
@@ -211,7 +216,24 @@ iverilog: verilog
 	@$(IVERILOG) -g2012 -DNPC_TARGET -DIVERILOG -s tb \
 	    -o $(IVERILOG_SIM) \
 	    $(VERILOG_FILE) $(IVERILOG_DIR)/npc_tb.v
-	@$(VVP) $(IVERILOG_SIM) +MEM_FILE=$(IVERILOG_HEX) $(IVERILOG_ARGS)
+	@$(VVP) $(IVERILOG_SIM) +MEM_FILE=$(IVERILOG_HEX)
+
+netlist: verilog
+	@$(MAKE) -B syn PDK=nangate45 \
+	    YOSYS_DEFINES="NPC_TARGET YOSYS"
+	@mkdir -p $(NETLIST_BUILD_DIR)
+	@$(IVERILOG) -g2012 -DNPC_TARGET -DIVERILOG -s tb \
+	    -I $(abspath ./vsrc) \
+	    -o $(NETLIST_EXE) \
+	    $(NETLIST_CELLS) $(NETLIST_SYN) $(abspath ./vsrc/NPC_defines.v) \
+	    $(abspath ./vsrc/memory/Memory.v) $(NETLIST_DIR)/npc_tb.v
+	@AM_HOME=$(YSYX_HOME)/abstract-machine NEMU_HOME=$(NEMU_HOME) \
+	    $(MAKE) -C $(MICROBENCH_DIR) \
+	    ARCH=riscv32e-npc mainargs=test insert-arg
+	@$(RISCV_OBJCOPY) -I binary -O verilog \
+	    --verilog-data-width=4 --reverse-bytes=4 \
+	    $(IVERILOG_BIN) $(NETLIST_HEX)
+	@$(VVP) $(NETLIST_EXE) +MEM_FILE=$(NETLIST_HEX)
 
 cachesim:
 	@$(MAKE) -C $(CACHESIM_DIR) dse
@@ -267,6 +289,6 @@ clean:
 	rm -rf $(BUILD_DIR)
 	rm -rf $(abspath ./include/generated)
 
-.PHONY: default run sim clean menuconfig hello coremark microbench riscv-test typing-game verilog lint iverilog cachesim branchsim RTT syn sta perf
+.PHONY: default run sim clean menuconfig hello coremark microbench riscv-test typing-game verilog lint iverilog netlist cachesim branchsim RTT syn sta perf
 
 include $(YSYX_HOME)/Makefile

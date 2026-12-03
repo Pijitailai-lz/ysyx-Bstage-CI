@@ -54,11 +54,6 @@ module tb;
     io_master_rid = 4'b0;
     cycles = 0;
 
-    if ($test$plusargs("WAVE")) begin
-      $dumpfile("build/iverilog/npc.vcd");
-      $dumpvars(0, tb);
-    end
-
     repeat (20) @(posedge clock);
     reset = 1'b0;
   end

@@ -59,10 +59,10 @@ module ysyx_25110284_Memory #(DATA_WIDTH = 32) (
     begin
       if ((addr & 32'hffff_fff8) == 32'h1000_0000) begin
         if (addr[7:0] == 8'h00) begin
-          if (strobe[0]) $write("%c", data[7:0]);
-          if (strobe[1]) $write("%c", data[15:8]);
-          if (strobe[2]) $write("%c", data[23:16]);
-          if (strobe[3]) $write("%c", data[31:24]);
+          if (strobe[0]) uart_emit(data[7:0]);
+          if (strobe[1]) uart_emit(data[15:8]);
+          if (strobe[2]) uart_emit(data[23:16]);
+          if (strobe[3]) uart_emit(data[31:24]);
         end
       end else if ((addr >= PMEM_BASE) &&
                    (addr <  PMEM_BASE + 32'h0800_0000)) begin
@@ -72,6 +72,13 @@ module ysyx_25110284_Memory #(DATA_WIDTH = 32) (
         if (strobe[2]) pmem[word_index][23:16] = data[23:16];
         if (strobe[3]) pmem[word_index][31:24] = data[31:24];
       end
+    end
+  endtask
+
+  task automatic uart_emit;
+    input [7:0] character;
+    begin
+      $write("%c", character);
     end
   endtask
 
