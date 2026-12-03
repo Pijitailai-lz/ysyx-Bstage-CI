@@ -6,6 +6,8 @@
 !/nanos-lite/*
 !/navy-apps/*
 !/npc/*
+!/npc/configs/
+!/npc/configs/**
 !/E/**
 !Makefile
 !README.md

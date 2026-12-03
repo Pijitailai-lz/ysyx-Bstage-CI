@@ -13,4 +13,6 @@
 !README.md
 !Kconfig
 !perf/*.md
+!configs/
+!configs/**
 build/

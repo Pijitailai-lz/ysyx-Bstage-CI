@@ -69,6 +69,12 @@ module ysyx_25110284 #(
   output [31:0] io_slave_rdata,
   output        io_slave_rlast,
   output  [3:0] io_slave_rid
+
+`ifdef NPC_TARGET
+  // 仿真停机指示；进入异常处理后保持为低。
+  , output        sim_halt,
+  output [31:0]   sim_halt_code
+`endif
 );
 
   //总线信号
@@ -79,9 +85,7 @@ module ysyx_25110284 #(
   axi_m2s_bundle_t soc_m2s;
   axi_s2m_bundle_t soc_s2m;
 
-`ifndef YOSYS
   wire [31:0] ebreak_code;
-`endif
 
   // ---------------------------------------------------------------- IF ---
   wire if_to_id_valid;
@@ -205,10 +209,8 @@ module ysyx_25110284 #(
     .raddr1(if_to_id_bits.inst[18:15]),
     .raddr2(if_to_id_bits.inst[23:20]),
     .rdata1(rf_rs1_data),
-    .rdata2(rf_rs2_data)
-`ifndef YOSYS
-    , .rdata10(ebreak_code)
-`endif
+    .rdata2(rf_rs2_data),
+    .rdata10(ebreak_code)
   );
 
   ysyx_25110284_HazardUnit hazard_unit (
@@ -565,6 +567,14 @@ module ysyx_25110284 #(
   assign lsu_axi_addr =
       (lsu_complete == 2'd2) ? lsu_m2s.awaddr : lsu_m2s.araddr;
 `endif
+`endif
+
+`ifdef NPC_TARGET
+  assign sim_halt =
+      ls_to_wb_valid &&
+      ls_to_wb_bits.idu_bundle.is_ebreak &&
+      (mtvec_data == 32'b0);
+  assign sim_halt_code = ebreak_code;
 `endif
 
 endmodule
