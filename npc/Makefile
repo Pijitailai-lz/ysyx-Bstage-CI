@@ -9,39 +9,50 @@
 #   make branchsim    运行静态分支预测性能模拟器
 #   make verilog      将 CPU RTL 合并为 build/ysyx_25110284.v
 #   make lint         使用 Verilator 静态检查合并后的 RTL
-#   make iverilog     使用 Icarus 运行 MicroBench(test)
+#   make sim-iverilog IMG=xxx
+#                     使用 Icarus 运行指定的 NPC 程序
+#   make sim-iverilog-netlist IMG=xxx NETLIST=yyy CELLS=zzz
+#                     使用 Icarus 运行综合后的网表程序
 #   make syn / sta    Yosys 综合 / 时序分析
 #   make clean
 #
-# 两个目标各有一套独立的测试台, 由 Kconfig 的 TARGET_* 切换:
-#   csrc/      NPC 独立仿真 (顶层 ysyx_25110284, 有 difftest/trace)
-#   csrc_soc/  SoC 仿真     (顶层 ysyxSoCFull, Flash XIP 启动)
+# 本地直接运行读取 .config；AM/CI 传 TARGET=npc|soc 时使用目标默认配置。
 # ============================================================================
 
 .DEFAULT_GOAL := default
 
 # ---------------------------------------------------------------- Kconfig ---
-KCONFIG_CONFIG = $(abspath .config)
-AUTOCONF_H     = $(abspath include/generated/autoconf.h)
+BUILD_DIR      = ./build
+KCONFIG_CONFIG ?= $(abspath .config)
+AUTOCONF_H     ?= $(abspath include/generated/autoconf.h)
 KCONFIG_PATH   = $(abspath tools/kconfig)
 MCONF          = $(KCONFIG_PATH)/build/mconf
 CONF           = $(KCONFIG_PATH)/build/conf
+
+# CI/AM 显式传 TARGET 时改用预置的目标配置。
+ifneq ($(filter-out npc soc,$(TARGET)),)
+  $(error TARGET must be npc or soc, got '$(TARGET)')
+endif
+ifneq ($(TARGET),)
+  KCONFIG_CONFIG := $(abspath ./configs/$(TARGET).config)
+  AUTOCONF_H     := $(abspath $(BUILD_DIR)/config/$(TARGET)/autoconf.h)
+endif
+
 -include $(KCONFIG_CONFIG)
 
+TARGET ?= $(if $(filter y,$(CONFIG_TARGET_SOC)),soc,npc)
+
 # ------------------------------------------------------------ 目录与工具 ---
-BUILD_DIR     = ./build
 VERILOG_FILE  := $(abspath $(BUILD_DIR)/ysyx_25110284.v)
 IVERILOG_DIR  := $(abspath ./sim/iverilog)
 IVERILOG_BUILD_DIR := $(abspath $(BUILD_DIR)/iverilog)
-IVERILOG_BIN   = $(MICROBENCH_DIR)/build/microbench-riscv32e-npc.bin
-IVERILOG_HEX  := $(IVERILOG_BUILD_DIR)/microbench.hex
-IVERILOG_SIM  := $(IVERILOG_BUILD_DIR)/npc_sim
+SIM_IVERILOG_HEX := $(IVERILOG_BUILD_DIR)/program.hex
+SIM_IVERILOG_EXE := $(IVERILOG_BUILD_DIR)/program_sim
 NETLIST_DIR   := $(abspath ./sim/netlist)
-NETLIST_BUILD_DIR := $(abspath $(BUILD_DIR)/netlist)
-NETLIST_SYN   := $(abspath $(BUILD_DIR)/ysyx_25110284-1000MHz/ysyx_25110284.netlist.v.sim)
-NETLIST_EXE   := $(NETLIST_BUILD_DIR)/npc_sim
-NETLIST_CELLS  = $(YOSYS_STA)/pdk/nangate45/sim/cells.v
-NETLIST_HEX   := $(NETLIST_BUILD_DIR)/microbench.hex
+SIM_NETLIST_BUILD_DIR := $(abspath $(BUILD_DIR)/sim-iverilog-netlist)
+SIM_NETLIST_HEX := $(SIM_NETLIST_BUILD_DIR)/program.hex
+SIM_NETLIST_EXE := $(SIM_NETLIST_BUILD_DIR)/program_sim
+SIM_NETLIST_HALT_DEF := $(if $(NETLIST),$(if $(shell grep -q sim_halt "$(abspath $(NETLIST))" 2>/dev/null && echo y),-DNETLIST_HAS_SIM_HALT))
 PERF_SOC_CONFIG := $(abspath $(BUILD_DIR)/perf/soc.config)
 PERF_SOC_AUTOCONF := $(abspath $(BUILD_DIR)/perf/include/autoconf.h)
 YSYX_HOME    ?= $(abspath $(CURDIR)/..)
@@ -51,13 +62,13 @@ YOSYS_STA     := $(YSYX_HOME)/yosys-sta
 YOSYS_STA_COMPAT := $(abspath ./scripts/yosys-sta)
 YOSYS_INCLUDE_DIRS := $(abspath ./vsrc)
 CLK_FREQ_MHZ  ?= 1000
-SYNTH_DEFINES ?= SOC_TARGET YOSYS
+# perf 的仿真固定走 SoC；面积和时序固定评估 NPC。
+SYNTH_DEFINES ?= NPC_TARGET YOSYS
 
 VERILATOR     ?= verilator
 IVERILOG      ?= iverilog
 VVP           ?= vvp
 RISCV_OBJCOPY ?= riscv64-unknown-elf-objcopy
-GEN_INC_PATH  = $(abspath ./include/generated)    # autoconf.h 在这儿
 LIBCAPSTONE   = $(NEMU_HOME)/tools/capstone/repo/libcapstone.so.5
 SDL2_CFLAGS  := $(shell sdl2-config --cflags)
 SDL2_LDFLAGS := $(shell sdl2-config --libs)
@@ -70,7 +81,6 @@ RISCV_TEST_DIR  := $(YSYX_HOME)/riscv-tests-am
 TYPING_GAME_DIR := $(YSYX_HOME)/am-kernels/kernels/typing-game
 RTT_DIR         := $(YSYX_HOME)/rt-thread-am/bsp/abstract-machine
 CACHESIM_DIR    := ./sim/cachesim
-CACHESIM_ARGS   ?=
 BRANCHSIM_DIR   := ./sim/branchsim
 BRANCHSIM_ARGS  ?=
 
@@ -78,7 +88,7 @@ BRANCHSIM_ARGS  ?=
 # CPU 自身的 RTL (两个目标都要)
 NPC_VSRCS = $(shell find $(abspath ./vsrc) -type f -name "*.v")
 
-ifeq ($(CONFIG_TARGET_SOC), y)
+ifeq ($(TARGET),soc)
   TOPNAME    = ysyxSoCFull
   AM_ARCH    = riscv32e-ysyxsoc
   TARGET_DEF = -DSOC_TARGET
@@ -105,25 +115,15 @@ endif
 BIN = $(BUILD_DIR)/$(TOPNAME)
 
 # --------------------------------------------------------- Verilator 参数 ---
-VERILATOR_CFLAGS += -MMD --build -cc \
-                    -O3 --x-assign fast --x-initial fast --noassert \
-                    --public-flat-rw \
-                    --timescale "1ns/1ns" \
-                    --no-timing \
-                    -j $(shell nproc)
-
-# 每次 $write/$display 之后 fflush, 否则没有换行的输出会卡在 stdio 缓冲区里
-VERILATOR_CFLAGS += --autoflush
-# 把 autoconf.h 并进预编译头(不是用 -include, 避免和 verilator 自带的 PCH 抢位置)
-# 这样两个目标的 C++ 测试台都能用 Kconfig 宏 (CONFIG_*)
-VERILATOR_CFLAGS += --compiler-include $(AUTOCONF_H)
-
-VERILATOR_CFLAGS += $(TARGET_DEF)
-VERILATOR_CFLAGS += $(TARGET_INC)
-VERILATOR_CFLAGS += -CFLAGS $(SIM_INC)
-VERILATOR_CFLAGS += -CFLAGS -I$(GEN_INC_PATH)
-VERILATOR_CFLAGS += -CFLAGS -I$(NEMU_HOME)/tools/capstone/repo/include
-VERILATOR_CFLAGS += -CFLAGS "$(SDL2_CFLAGS)"
+VERILATOR_CFLAGS := -MMD --build -cc \
+    -O3 --x-assign fast --x-initial fast --noassert \
+    --public-flat-rw --timescale "1ns/1ns" --no-timing \
+    -j $(shell nproc) --autoflush \
+    --compiler-include $(AUTOCONF_H) \
+    $(TARGET_DEF) $(TARGET_INC) \
+    -CFLAGS $(SIM_INC) \
+    -CFLAGS -I$(NEMU_HOME)/tools/capstone/repo/include \
+    -CFLAGS "$(SDL2_CFLAGS)"
 
 MY_LDFLAGS += -lreadline -ldl
 
@@ -182,19 +182,22 @@ sim: $(BIN)
 	@$(BIN) $(ARGS)
 
 hello:
-	@$(MAKE) -C $(HELLO_DIR) ARCH=$(AM_ARCH) run mainargs=test
+	@$(MAKE) -C $(HELLO_DIR) ARCH=$(AM_ARCH) USE_KCONFIG=y run mainargs=test
 
 coremark:
-	@$(MAKE) -C $(COREMARK_DIR) ARCH=$(AM_ARCH) run
+	@$(MAKE) -C $(COREMARK_DIR) ARCH=$(AM_ARCH) USE_KCONFIG=y run
 
 microbench:
-	@$(MAKE) -C $(MICROBENCH_DIR) ARCH=$(AM_ARCH) mainargs=test run
+	@$(MAKE) -C $(MICROBENCH_DIR) ARCH=$(AM_ARCH) \
+	    USE_KCONFIG=y mainargs=test run
 
 riscv-test:
-	@$(MAKE) -C $(RISCV_TEST_DIR) ARCH=$(AM_ARCH) TEST_ISA=i run
+	@$(MAKE) -C $(RISCV_TEST_DIR) ARCH=$(AM_ARCH) \
+	    USE_KCONFIG=y TEST_ISA=i run
 
 typing-game:
-	@$(MAKE) -C $(TYPING_GAME_DIR) ARCH=$(AM_ARCH) run
+	@$(MAKE) -C $(TYPING_GAME_DIR) ARCH=$(AM_ARCH) \
+	    USE_KCONFIG=y run
 
 verilog:
 	@python3 scripts/gen_verilog.py $(abspath ./vsrc) $(VERILOG_FILE)
@@ -207,35 +210,32 @@ lint: verilog
 	    -DNPC_TARGET $(STAT_DEFINE) -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
 	    $(VERILOG_FILE)
 
-iverilog: verilog
+sim-iverilog: verilog
+	@test -n "$(IMG)" || { echo "IMG is required"; exit 1; }
 	@mkdir -p $(IVERILOG_BUILD_DIR)
-	@AM_HOME=$(YSYX_HOME)/abstract-machine NEMU_HOME=$(NEMU_HOME) \
-	    $(MAKE) -C $(MICROBENCH_DIR) \
-	    ARCH=riscv32e-npc mainargs=test insert-arg
 	@$(RISCV_OBJCOPY) -I binary -O verilog \
 	    --verilog-data-width=4 --reverse-bytes=4 \
-	    $(IVERILOG_BIN) $(IVERILOG_HEX)
+	    $(abspath $(IMG)) $(SIM_IVERILOG_HEX)
 	@$(IVERILOG) -g2012 -DNPC_TARGET -DIVERILOG -s tb \
-	    -o $(IVERILOG_SIM) \
+	    -o $(SIM_IVERILOG_EXE) \
 	    $(VERILOG_FILE) $(IVERILOG_DIR)/npc_tb.v
-	@$(VVP) $(IVERILOG_SIM) +MEM_FILE=$(IVERILOG_HEX)
+	@$(VVP) $(SIM_IVERILOG_EXE) +MEM_FILE=$(SIM_IVERILOG_HEX)
 
-netlist: verilog
-	@$(MAKE) -B syn PDK=nangate45 \
-	    SYNTH_DEFINES="NPC_TARGET YOSYS"
-	@mkdir -p $(NETLIST_BUILD_DIR)
-	@$(IVERILOG) -g2012 -DNPC_TARGET -DIVERILOG -s tb \
-	    -I $(abspath ./vsrc) \
-	    -o $(NETLIST_EXE) \
-	    $(NETLIST_CELLS) $(NETLIST_SYN) $(abspath ./vsrc/NPC_defines.v) \
-	    $(abspath ./vsrc/memory/Memory.v) $(NETLIST_DIR)/npc_tb.v
-	@AM_HOME=$(YSYX_HOME)/abstract-machine NEMU_HOME=$(NEMU_HOME) \
-	    $(MAKE) -C $(MICROBENCH_DIR) \
-	    ARCH=riscv32e-npc mainargs=test insert-arg
+sim-iverilog-netlist:
+	@test -n "$(IMG)" || { echo "IMG is required"; exit 1; }
+	@test -n "$(NETLIST)" || { echo "NETLIST is required"; exit 1; }
+	@test -n "$(CELLS)" || { echo "CELLS is required"; exit 1; }
+	@mkdir -p $(SIM_NETLIST_BUILD_DIR)
 	@$(RISCV_OBJCOPY) -I binary -O verilog \
 	    --verilog-data-width=4 --reverse-bytes=4 \
-	    $(IVERILOG_BIN) $(NETLIST_HEX)
-	@$(VVP) $(NETLIST_EXE) +MEM_FILE=$(NETLIST_HEX)
+	    $(abspath $(IMG)) $(SIM_NETLIST_HEX)
+	@$(IVERILOG) -g2012 -DNPC_TARGET -DIVERILOG $(SIM_NETLIST_HALT_DEF) -s tb \
+	    -I $(abspath ./vsrc) \
+	    -o $(SIM_NETLIST_EXE) \
+	    $(abspath $(CELLS)) $(abspath $(NETLIST)) \
+	    $(abspath ./vsrc/NPC_defines.v) \
+	    $(abspath ./vsrc/memory/Memory.v) $(NETLIST_DIR)/npc_tb.v
+	@$(VVP) $(SIM_NETLIST_EXE) +MEM_FILE=$(SIM_NETLIST_HEX)
 
 cachesim:
 	@$(MAKE) -C $(CACHESIM_DIR) dse
@@ -245,18 +245,14 @@ branchsim:
 	@NPC_HOME=$(abspath .) $(BRANCHSIM_DIR)/branchsim $(BRANCHSIM_ARGS)
 
 RTT:
-	@$(MAKE) -C $(RTT_DIR) ARCH=$(AM_ARCH) run
+	@$(MAKE) -C $(RTT_DIR) ARCH=$(AM_ARCH) USE_KCONFIG=y run
 
 perf:
 	@python3 scripts/prepare_perf_config.py $(PERF_SOC_CONFIG)
 	@$(MAKE) \
+	    TARGET=soc \
 	    KCONFIG_CONFIG="$(PERF_SOC_CONFIG)" \
 	    AUTOCONF_H="$(PERF_SOC_AUTOCONF)" \
-	    CONFIG_TARGET_SOC=y \
-	    CONFIG_TARGET_NPC=n \
-	    CONFIG_SOC_BATCH=y \
-	    CONFIG_SOC_STATISTICS=y \
-	    CONFIG_SOC_NVBOARD=n \
 	    $(BUILD_DIR)/ysyxSoCFull
 	@NEMU_HOME="$(NEMU_HOME)" \
 	SYNTH_DEFINES="$(SYNTH_DEFINES)" \
@@ -299,6 +295,6 @@ clean:
 	rm -rf $(BUILD_DIR)
 	rm -rf $(abspath ./include/generated)
 
-.PHONY: default run sim clean menuconfig hello coremark microbench riscv-test typing-game verilog lint iverilog netlist cachesim branchsim RTT syn sta perf
+.PHONY: default run sim clean menuconfig hello coremark microbench riscv-test typing-game verilog lint sim-iverilog sim-iverilog-netlist cachesim branchsim RTT syn sta perf
 
 include $(YSYX_HOME)/Makefile

@@ -1,9 +1,9 @@
 # "一生一芯"工程项目
 
-本仓库是你的"一生一芯" (ysyx) 工作区，作业与设计源码已内联提交，clone 即可用：
+本仓库是你的"一生一芯" (ysyx) 工作区，核心作业与设计源码已提交：
 
 - `abstract-machine` / `am-kernels` / `nemu` / `npc` / `nvboard` — 阶段作业，源码已内联
-- `ysyxSoC` — SoC 设计源码（`src`/`perip`/`spec`/...）；`rocket-chip` 与 `firtool` 等大依赖被 `.gitignore`，由 `make dev-init` 补齐
+- `patch/rt-thread-am` / `patch/ysyxSoC` — 相对上游仓库的补丁；CI 和 `setup.sh` 会拉取上游源码后应用
 - `E` — 自定义实验，含 `E4`(EMU 实验) 与 `E5`(nvboard 自定义板卡 nv1~nv8)
 
 ## 在新电脑上开始工作
@@ -35,6 +35,6 @@ source ./setup.sh --check
 
 ## 说明
 
-`init.sh` 是早期"一次性从 NJU 克隆各子项目"的脚本。现在各子项目已内联进仓库，`init.sh` 基本不再需要；环境初始化请使用 `setup.sh`。
+`init.sh` 是早期"一次性从 NJU 克隆各子项目"的脚本。现在请使用 `setup.sh`，它会补齐外部工程并应用 `patch/` 中的本地补丁。
 
 [lecture note]: https://ysyx.oscc.cc/docs/

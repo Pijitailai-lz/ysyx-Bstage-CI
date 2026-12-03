@@ -6,11 +6,14 @@
 !/nanos-lite/*
 !/navy-apps/*
 !/npc/*
+!/npc/configs/
+!/npc/configs/**
 !/E/**
 !Makefile
 !README.md
 !PROJECT_STATUS.md
 !.gitignore
+!.gitattributes
 !setup.sh
 **/.gitignore
 !init.sh
@@ -19,5 +22,8 @@
 !/riscv-tests-am/
 !/riscv-tests-am/**
 rt-thread-am/
+/ysyxSoC/
+!/patch/
+!/patch/**
 /yosys-sta
 /.tools/

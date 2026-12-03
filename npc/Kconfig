@@ -118,14 +118,15 @@ config SOC_DIFFTEST
 
 config SOC_NVBOARD
     bool "Enable NVBoard"
-    default n
+    default y
     help
       Connect the SoC GPIO, UART, PS/2 keyboard and VGA to NVBoard.
       LEDs use LD15..LD0, switches use SW15..SW0,
       the eight hex digits use SEG7..SEG0, and GPIO's UART
       TX/RX pins use UART_TX/UART_RX. The PS/2 pins use
       PS2_CLK/PS2_DAT, and VGA uses the NVBoard VGA pins.
-      Disable this option for headless simulations and CI.
+      This is enabled by default because CI verifies the SoC through
+      NVBoard's standard input/output backend.
 
 config SOC_STATISTICS
     bool "Enable statistics output"

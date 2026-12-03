@@ -90,7 +90,7 @@ fi
 # am-kernels / nvboard 现已内联进主仓库(源码跟踪、无 .git)，改为校验目录存在
 [[ -d "${YSYX_HOME}/am-kernels/benchmarks" ]] || _ysyx_missing_repos+=(am-kernels)
 [[ -d "${NVBOARD_HOME}/src" ]] || _ysyx_missing_repos+=(nvboard)
-# ysyxSoC 设计源码随主仓库，但 rocket-chip / firtool 由 make dev-init 补齐
+# ysyxSoC 使用上游源码加 patch/ysyxSoC 中的补丁
 [[ -d "${YSYX_HOME}/ysyxSoC/src" ]] || _ysyx_missing_repos+=(ysyxSoC)
 [[ -d "${YSYX_HOME}/yosys-sta/.git" ]] || _ysyx_missing_repos+=(yosys-sta)
 [[ -f "${NEMU_HOME}/tools/capstone/repo/libcapstone.so.5" ]] || _ysyx_missing_repos+=(capstone)
@@ -183,15 +183,47 @@ _ysyx_clone_latest_branch() {
     "${repo_url}" "${destination}" || return 1
 }
 
+_ysyx_clone_patch_repo() {
+  local repo_url="$1" branch="$2" destination="$3" backup
+  if [[ -e "${destination}" ]] && [[ ! -d "${destination}/.git" ]]; then
+    backup="${YSYX_HOME}/.tools/backups/$(basename "${destination}").pre-patch-$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$(dirname "${backup}")" || return 1
+    echo "Moving non-git ${destination} to ${backup}" >&2
+    mv "${destination}" "${backup}" || return 1
+  fi
+  [[ -d "${destination}/.git" ]] && return 0
+  git clone --depth 1 --single-branch --branch "${branch}" \
+    "${repo_url}" "${destination}" || return 1
+}
+
+_ysyx_apply_patches() {
+  local repo_dir="$1" patch_dir="$2" patch_file
+  [[ -e "${repo_dir}/.git" ]] || return 0
+  for patch_file in "${patch_dir}"/*.patch; do
+    [[ -e "${patch_file}" ]] || continue
+    if git -C "${repo_dir}" apply --check "${patch_file}" 2>/dev/null; then
+      git -C "${repo_dir}" apply "${patch_file}" || return 1
+    elif ! git -C "${repo_dir}" apply --reverse --check "${patch_file}" 2>/dev/null; then
+      echo "Cannot apply ${patch_file} to ${repo_dir}" >&2
+      return 1
+    fi
+  done
+}
+
 _ysyx_clone_latest_branch https://github.com/NJU-ProjectN/am-kernels.git ics2021 \
   "${YSYX_HOME}/am-kernels" || return 1
 _ysyx_clone_latest_branch https://github.com/NJU-ProjectN/nvboard.git master \
   "${NVBOARD_HOME}" || return 1
 _ysyx_clone_latest_branch https://github.com/OSCPU/yosys-sta.git master \
   "${YSYX_HOME}/yosys-sta" || return 1
+_ysyx_clone_patch_repo https://github.com/OSCPU/ysyxSoC.git master \
+  "${YSYX_HOME}/ysyxSoC" || return 1
 # NPC 的 RTT 目标依赖 rt-thread-am
-_ysyx_clone_latest_branch https://github.com/NJU-ProjectN/rt-thread-am.git master \
+_ysyx_clone_patch_repo https://github.com/NJU-ProjectN/rt-thread-am.git master \
   "${YSYX_HOME}/rt-thread-am" || return 1
+
+_ysyx_apply_patches "${YSYX_HOME}/ysyxSoC" "${YSYX_HOME}/patch/ysyxSoC" || return 1
+_ysyx_apply_patches "${YSYX_HOME}/rt-thread-am" "${YSYX_HOME}/patch/rt-thread-am" || return 1
 
 if [[ ! -x "${YSYX_HOME}/yosys-sta/bin/iEDA" ]] &&
     [[ ! -e "${YSYX_HOME}/yosys-sta/pdk/icsprout55" ]]; then
@@ -239,16 +271,17 @@ if [[ ! -d "${YSYX_HOME}/rt-thread-am" ]]; then
   echo "Warning: rt-thread-am is not in the main repository; the NPC RTT target is unavailable." >&2
 fi
 
-# ysyxSoC 设计源码已随主仓库，但 rocket-chip / firtool 被 gitignore；
-# 缺失时自动执行 make dev-init 补齐(需联网)。
-if [[ -d "${YSYX_HOME}/ysyxSoC/src" ]] && [[ ! -d "${YSYX_HOME}/ysyxSoC/rocket-chip" ]]; then
-  echo "ysyxSoC 缺少 rocket-chip / firtool(已 gitignore)，正在执行 make dev-init 补齐 ..." >&2
-  if (cd "${YSYX_HOME}/ysyxSoC" && make dev-init); then
-    echo "ysyxSoC 依赖(rocket-chip + firtool)已就绪。" >&2
-  else
-    echo "警告: ysyxSoC dev-init 失败，请手动执行 (cd ${YSYX_HOME}/ysyxSoC && make dev-init) 排查。" >&2
-  fi
+# ysyxSoC 始终由上游仓库和本地补丁重建。不修改其 Makefile；
+# dev-init 的 submodule URL 是 SSH 形式，使用临时 Git 配置改为 HTTPS。
+if [[ ! -d "${YSYX_HOME}/ysyxSoC/rocket-chip/.git" ]] ||
+    ! git -C "${YSYX_HOME}/ysyxSoC/rocket-chip" \
+      apply --reverse --check ../patch/rocket-chip.patch 2>/dev/null; then
+  GIT_CONFIG_COUNT=1 \
+  GIT_CONFIG_KEY_0=url.https://github.com/.insteadOf \
+  GIT_CONFIG_VALUE_0=git@github.com: \
+    make -C "${YSYX_HOME}/ysyxSoC" dev-init || return 1
 fi
+make -C "${YSYX_HOME}/ysyxSoC" verilog || return 1
 
 # NEMU / NPC 首次需一次性配置目标架构(ISA)，仅提示
 if [[ ! -f "${NEMU_HOME}/.config" ]]; then
@@ -267,3 +300,4 @@ unset _ysyx_oss_current _ysyx_oss_api _ysyx_oss_info _ysyx_oss_tag
 unset _ysyx_oss_prefix _ysyx_oss_archive _ysyx_oss_url
 unset _ysyx_capstone_repo _ysyx_capstone_api _ysyx_capstone_tag
 unset -f _ysyx_clone_latest_branch
+unset -f _ysyx_clone_patch_repo _ysyx_apply_patches

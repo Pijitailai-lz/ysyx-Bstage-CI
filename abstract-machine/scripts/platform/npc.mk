@@ -30,5 +30,6 @@ NEMU_SO = $(NEMU_HOME)/build/riscv32-nemu-interpreter-so
 
 run: insert-arg
 	$(MAKE) -C $(NPC_HOME) run \
+	    $(if $(filter y,$(USE_KCONFIG)),,TARGET=npc) \
 	    ARGS="$(IMAGE).bin $(IMAGE).elf --diff $(NEMU_SO)"
 .PHONY: insert-arg

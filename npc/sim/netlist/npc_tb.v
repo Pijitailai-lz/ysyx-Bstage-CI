@@ -15,6 +15,10 @@ module tb;
   reg [31:0] wdata_q;
   reg  [3:0] wstrb_q;
   reg [8*16-1:0] serial_window;
+`ifdef NETLIST_HAS_SIM_HALT
+  wire sim_halt;
+  wire [31:0] sim_halt_code;
+`endif
 
   ysyx_25110284 dut (
     .clock(clock),
@@ -50,6 +54,10 @@ module tb;
     .io_master_rdata(cpu_s2m.rdata),
     .io_master_rlast(cpu_s2m.rlast),
     .io_master_rid(cpu_s2m.rid)
+`ifdef NETLIST_HAS_SIM_HALT
+    , .sim_halt(sim_halt),
+      .sim_halt_code(sim_halt_code)
+`endif
   );
 
   ysyx_25110284_Memory memory (
@@ -107,6 +115,17 @@ module tb;
       aw_pending <= 1'b0;
       w_pending <= 1'b0;
     end else begin
+`ifdef NETLIST_HAS_SIM_HALT
+      if (sim_halt) begin
+        if (sim_halt_code == 0) begin
+          $display("\n[netlist] HIT GOOD TRAP");
+          $finish;
+        end else begin
+          $fatal(1, "\n[netlist] HIT BAD TRAP code=%0d",
+                 sim_halt_code);
+        end
+      end
+`endif
       if (aw_fire) begin
         aw_pending <= 1'b1;
         awaddr_q <= cpu_m2s.awaddr;
