@@ -211,7 +211,7 @@ def main() -> int:
         "YOSYS_INCLUDE_DIRS", str(npc_home / "vsrc")
     )
     sta_env["VERILOG_DEFINES"] = os.environ.get(
-        "SYNTH_DEFINES", "SOC_TARGET YOSYS"
+        "SYNTH_DEFINES", "NPC_TARGET YOSYS"
     )
     run(
         [

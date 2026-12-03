@@ -1,3 +1,19 @@
+From 1d3e339676d4607359d2455c0d9172409e6b134c Mon Sep 17 00:00:00 2001
+From: ysyx_25110284-LiZhe <2315935583@qq.com>
+Date: Fri, 4 Dec 2026 01:01:37 +0800
+Subject: [PATCH] =?UTF-8?q?=E9=80=82=E9=85=8D=20NPC=20=E7=9A=84=E4=B8=8A?=
+ =?UTF-8?q?=E4=B8=8B=E6=96=87=E5=88=87=E6=8D=A2=E4=B8=8E=E4=B8=B2=E5=8F=A3?=
+ =?UTF-8?q?=E8=BE=93=E5=85=A5?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ bsp/abstract-machine/extra.ld      |  9 +++-
+ bsp/abstract-machine/src/context.c | 71 +++++++++++++++++++++++++++---
+ bsp/abstract-machine/src/uart.c    |  8 +++-
+ 3 files changed, 78 insertions(+), 10 deletions(-)
+
 diff --git a/bsp/abstract-machine/extra.ld b/bsp/abstract-machine/extra.ld
 index 5cdc656..43d05e3 100644
 --- a/bsp/abstract-machine/extra.ld
@@ -159,3 +175,6 @@ index e4eb866..a814443 100644
  }
  
  const struct rt_uart_ops _uart_ops = {
+-- 
+2.53.0
+

@@ -62,7 +62,8 @@ YOSYS_STA     := $(YSYX_HOME)/yosys-sta
 YOSYS_STA_COMPAT := $(abspath ./scripts/yosys-sta)
 YOSYS_INCLUDE_DIRS := $(abspath ./vsrc)
 CLK_FREQ_MHZ  ?= 1000
-SYNTH_DEFINES ?= SOC_TARGET YOSYS
+# perf 的仿真固定走 SoC；面积和时序固定评估 NPC。
+SYNTH_DEFINES ?= NPC_TARGET YOSYS
 
 VERILATOR     ?= verilator
 IVERILOG      ?= iverilog
@@ -249,6 +250,7 @@ RTT:
 perf:
 	@python3 scripts/prepare_perf_config.py $(PERF_SOC_CONFIG)
 	@$(MAKE) \
+	    TARGET=soc \
 	    KCONFIG_CONFIG="$(PERF_SOC_CONFIG)" \
 	    AUTOCONF_H="$(PERF_SOC_AUTOCONF)" \
 	    $(BUILD_DIR)/ysyxSoCFull
