@@ -211,7 +211,6 @@ module ysyx_25110284_IFU #(
     .fence_icache_flush(fence_icache_flush),
     .cancel(redirect_valid),
     .req_valid(cache_req_valid),
-    .req_ready(),
     .req_addr(cache_req_addr),
     .resp_valid(cache_resp_valid),
     .resp_ready(cache_to_if_free),

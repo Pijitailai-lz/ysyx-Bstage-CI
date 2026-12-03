@@ -64,7 +64,7 @@ module ysyx_25110284_WBU (
 
 `ifndef YOSYS
   //仿真结束
-  always @(posedge clk) begin
+  always @(posedge clk or posedge rst) begin
     if (!rst && wb_fire && ls_to_wb_bits.idu_bundle.is_ebreak &&
         (mtvec == 32'b0))
       notify_ebreak(ebreak_code, ls_to_wb_bits.pc);

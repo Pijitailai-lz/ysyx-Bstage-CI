@@ -8,6 +8,7 @@
 #   make riscv-test   运行 riscv-tests-am 的 RV32E 测试
 #   make branchsim    运行静态分支预测性能模拟器
 #   make verilog      将 CPU RTL 合并为 build/ysyx_25110284.v
+#   make lint         使用 Verilator 静态检查合并后的 RTL
 #   make syn / sta    Yosys 综合 / 时序分析
 #   make clean
 #
@@ -179,6 +180,14 @@ typing-game:
 verilog:
 	@python3 scripts/gen_verilog.py $(abspath ./vsrc) $(VERILOG_FILE)
 
+lint: verilog
+	@$(VERILATOR) --lint-only --top-module ysyx_25110284 \
+	    -DSOC_TARGET -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
+	    $(VERILOG_FILE)
+	@$(VERILATOR) --lint-only --top-module ysyx_25110284 \
+	    -DNPC_TARGET -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
+	    $(VERILOG_FILE)
+
 cachesim:
 	@$(MAKE) -C $(CACHESIM_DIR) dse
 
@@ -233,6 +242,6 @@ clean:
 	rm -rf $(BUILD_DIR)
 	rm -rf $(abspath ./include/generated)
 
-.PHONY: default run sim clean menuconfig hello coremark microbench riscv-test typing-game verilog cachesim branchsim RTT syn sta perf
+.PHONY: default run sim clean menuconfig hello coremark microbench riscv-test typing-game verilog lint cachesim branchsim RTT syn sta perf
 
 include $(YSYX_HOME)/Makefile

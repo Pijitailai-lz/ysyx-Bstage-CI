@@ -12,7 +12,6 @@ module ysyx_25110284_ICache #(
 
   //IFU 请求
   input        req_valid,
-  output reg   req_ready,
   input [31:0] req_addr,
 
   //IFU 响应
@@ -57,6 +56,7 @@ module ysyx_25110284_ICache #(
 
   //状态寄存器
   reg [1:0] state;
+  reg req_ready;
   reg [31:0] request_addr;
   reg [TAG_BITS-1:0] request_tag;
   reg [INDEX_BITS-1:0] request_index;
