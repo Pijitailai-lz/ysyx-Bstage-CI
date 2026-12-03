@@ -25,6 +25,25 @@ module ysyx_25110284_AXI_Interconnect (
   axi_m2s_bundle_t mem_m2s;
   axi_s2m_bundle_t mem_s2m;
 
+  // 互连一次只处理一笔事务：先仲裁并锁存 owner/target，
+  // 再等待地址、数据和响应握手完成，最后回到空闲态。
+  localparam S_IDLE       = 3'd0;
+  localparam S_READ_ADDR  = 3'd1;
+  localparam S_READ_RESP  = 3'd2;
+  localparam S_WRITE_REQ  = 3'd3;
+  localparam S_WRITE_RESP = 3'd4;
+
+  // owner：当前这笔事务属于哪个主机，决定响应应该返回给谁。
+  localparam OWNER_IFU   = 1'b0;
+  localparam OWNER_LSU   = 1'b1;
+
+  // target：当前地址译码出的目标从机。
+  localparam TARGET_MEM   = 2'd0;
+  localparam TARGET_CLINT = 2'd1;
+  localparam TARGET_ERR   = 2'd2;
+
+  localparam RESP_DECERR = 2'b11;
+
   //NPC使用：是否为内存地址(ROM/CLINT/VGA)
   function is_mem_addr;
     input [31:0] addr;
@@ -70,24 +89,6 @@ module ysyx_25110284_AXI_Interconnect (
 `endif
   endfunction
 
-  // 互连一次只处理一笔事务：先仲裁并锁存 owner/target，
-  // 再等待地址、数据和响应握手完成，最后回到空闲态。
-  localparam S_IDLE       = 3'd0;
-  localparam S_READ_ADDR  = 3'd1;
-  localparam S_READ_RESP  = 3'd2;
-  localparam S_WRITE_REQ  = 3'd3;
-  localparam S_WRITE_RESP = 3'd4;
-
-  // owner：当前这笔事务属于哪个主机，决定响应应该返回给谁。
-  localparam OWNER_IFU   = 1'b0;
-  localparam OWNER_LSU   = 1'b1;
-
-  // target：当前地址译码出的目标从机。
-  localparam TARGET_MEM   = 2'd0;
-  localparam TARGET_CLINT = 2'd1;
-  localparam TARGET_ERR   = 2'd2;
-
-  localparam RESP_DECERR = 2'b11;
 
   reg [2:0] state;
   // 锁存当前事务的主机和目标，防止等待响应期间被其他请求改变。

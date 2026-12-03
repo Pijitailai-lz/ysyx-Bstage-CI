@@ -25,7 +25,7 @@ module ysyx_25110284_IFU #(
   input [31:0] bpu_target,
 
   //统计
-`ifndef YOSYS
+`ifdef ysyx_25110284_SIM_STATS
   output [31:0] fetch_pc,
   output reg [3:0] observe_status,
   output [1:0] observe_cache_result,
@@ -37,11 +37,13 @@ module ysyx_25110284_IFU #(
   input  axi_s2m_bundle_t axi_s2m
 );
 
+`ifndef YOSYS
+  reg [63:0] sim_cycle;
+`endif
 
   //统计
-`ifndef YOSYS
+`ifdef ysyx_25110284_SIM_STATS
   assign fetch_pc = if_to_id_bits.pc;
-  reg [63:0] sim_cycle;
 
   wire cache_hit_event;
   wire cache_miss_event;
@@ -108,16 +110,17 @@ module ysyx_25110284_IFU #(
   //IF请求
   wire cache_req_valid = if_to_id_free && !redirect_valid;
 
-  //请求的地址
-  wire [31:0] cache_req_addr =
-      if_to_id_valid ? bpu_next_pc
-                     : if_to_id_bits.pc;
-
   //当前指令预测的下一 PC
   wire [31:0] bpu_next_pc =
       if_to_id_bits.bpu_taken
           ? if_to_id_bits.bpu_target
           : (if_to_id_bits.pc + 32'd4);
+
+  //请求的地址
+  wire [31:0] cache_req_addr =
+      if_to_id_valid ? bpu_next_pc
+                     : if_to_id_bits.pc;
+
   assign bpu_pc = cache_req_addr;
 
   //ICache响应写入IF
@@ -217,7 +220,7 @@ module ysyx_25110284_IFU #(
     .resp_inst(cache_resp_inst),
     .resp_error(cache_resp_error),
 
-`ifndef YOSYS
+`ifdef ysyx_25110284_SIM_STATS
     .hit_event(cache_hit_event),
     .miss_event(cache_miss_event),
     .bypass_event(cache_bypass_event),

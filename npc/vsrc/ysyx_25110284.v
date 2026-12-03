@@ -79,6 +79,10 @@ module ysyx_25110284 #(
   axi_m2s_bundle_t soc_m2s;
   axi_s2m_bundle_t soc_s2m;
 
+`ifndef YOSYS
+  wire [31:0] ebreak_code;
+`endif
+
   // ---------------------------------------------------------------- IF ---
   wire if_to_id_valid;
   wire id_to_if_stall;
@@ -161,7 +165,7 @@ module ysyx_25110284 #(
     .bpu_target(bpu_target),
     .axi_m2s(ifu_m2s),
     .axi_s2m(ifu_s2m)
-`ifndef YOSYS
+`ifdef ysyx_25110284_SIM_STATS
     ,
     .fetch_pc(fetch_pc),
     .observe_status(ifu_observe_status),
@@ -281,7 +285,7 @@ module ysyx_25110284 #(
     .ex_to_ls_bits(ex_to_ls_bits),
     .ls_to_wb_valid(ls_to_wb_valid),
     .ls_to_wb_bits(ls_to_wb_bits)
-`ifndef YOSYS
+`ifdef ysyx_25110284_SIM_STATS
     ,
     .observe_access_type(lsu_access_type),
     .observe_complete(lsu_complete),
@@ -396,7 +400,7 @@ module ysyx_25110284 #(
   );
 
   // ============================================================ 统计 ===
-`ifndef YOSYS
+`ifdef ysyx_25110284_SIM_STATS
   wire if_to_id_fire =
       if_to_id_valid && !id_to_if_stall;
   wire id_to_ex_free =
@@ -525,13 +529,14 @@ module ysyx_25110284 #(
     .memory_wait_cycles(ls_stats_memory),
     .other_cycles(ls_stats_other)
   );
+`endif
 
+`ifndef YOSYS
   wire [31:0] pc, inst, next_pc, fetch_pc;
   wire [63:0] commit_fetch_cycle;
   wire        ls_ren, ls_wen;
   wire [31:0] alu_result;
   wire        inst_valid, illegal_inst;
-  wire [31:0] ebreak_code;
   wire  [3:0] ifu_observe_status;
   wire  [1:0] ifu_cache_result;
   wire        ifu_miss_wait;
@@ -546,12 +551,12 @@ module ysyx_25110284 #(
   assign inst_valid = ls_to_wb_valid;
   assign pc         = ls_to_wb_bits.pc;
   assign inst       = ls_to_wb_bits.inst;
+  assign illegal_inst = ls_to_wb_bits.idu_bundle.illegal_inst;
   assign next_pc    = exception_valid
                     ? mtvec_data
                     : ls_to_wb_bits.next_pc;
   assign alu_result = ls_to_wb_bits.alu_result;
   assign commit_fetch_cycle = ls_to_wb_bits.fetch_cycle;
-  assign illegal_inst = ls_to_wb_bits.idu_bundle.illegal_inst;
   assign ls_ren      = ls_to_wb_bits.idu_bundle.is_load;
   assign ls_wen      = ls_to_wb_bits.idu_bundle.is_store;
 `ifdef NPC_TARGET

@@ -19,7 +19,7 @@ module ysyx_25110284_LSU (
   output var ls_to_wb_bundle_t ls_to_wb_bits,
 
   //统计
-`ifndef YOSYS
+`ifdef ysyx_25110284_SIM_STATS
   output [1:0] observe_access_type,
   output [1:0] observe_complete,
   output       observe_stalled,
@@ -34,7 +34,7 @@ module ysyx_25110284_LSU (
   input  axi_s2m_bundle_t axi_s2m
 );
 
-`ifndef YOSYS
+`ifdef ysyx_25110284_SIM_STATS
   //统计
   localparam [1:0] OBS_NONE  = 2'd0;
   localparam [1:0] OBS_LOAD  = 2'd1;
@@ -119,10 +119,6 @@ module ysyx_25110284_LSU (
   wire is_load  = access_valid && idu_bundle.is_load;
   wire is_store = access_valid && idu_bundle.is_store;
 
-  //总线异常：AXI响应错误
-  wire load_bad  = lsu_r_fire & axi_s2m.rresp[1];
-  wire store_bad = lsu_b_fire & axi_s2m.bresp[1];
-
   // LSU 使用完整的五个 AXI 通道。当前只发起单拍事务，ID、ARLEN、AWLEN默认清零。
   always @(*) begin
     axi_m2s = '0;
@@ -148,6 +144,11 @@ module ysyx_25110284_LSU (
   wire lsu_w_fire  = axi_m2s.wvalid  & axi_s2m.wready;
   wire lsu_r_fire  = axi_s2m.rvalid & axi_m2s.rready;
   wire lsu_b_fire  = axi_s2m.bvalid & axi_m2s.bready;
+
+  //总线异常：AXI响应错误
+  wire load_bad  = lsu_r_fire & axi_s2m.rresp[1];
+  wire store_bad = lsu_b_fire & axi_s2m.bresp[1];
+
 
   //load数据只在无错误的R通道握手时可用；其他指令的写回结果已经生成。
   assign ls_forward_ready =

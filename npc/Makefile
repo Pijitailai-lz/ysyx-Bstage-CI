@@ -9,6 +9,7 @@
 #   make branchsim    运行静态分支预测性能模拟器
 #   make verilog      将 CPU RTL 合并为 build/ysyx_25110284.v
 #   make lint         使用 Verilator 静态检查合并后的 RTL
+#   make iverilog     使用 Icarus 运行 MicroBench(test)
 #   make syn / sta    Yosys 综合 / 时序分析
 #   make clean
 #
@@ -30,6 +31,12 @@ CONF           = $(KCONFIG_PATH)/build/conf
 # ------------------------------------------------------------ 目录与工具 ---
 BUILD_DIR     = ./build
 VERILOG_FILE  := $(abspath $(BUILD_DIR)/ysyx_25110284.v)
+IVERILOG_DIR  := $(abspath ./sim/iverilog)
+IVERILOG_BUILD_DIR := $(abspath $(BUILD_DIR)/iverilog)
+IVERILOG_BIN   = $(MICROBENCH_DIR)/build/microbench-riscv32e-npc.bin
+IVERILOG_HEX  := $(IVERILOG_BUILD_DIR)/microbench.hex
+IVERILOG_SIM  := $(IVERILOG_BUILD_DIR)/npc_sim
+IVERILOG_ARGS ?=
 YSYX_HOME    ?= $(abspath $(CURDIR)/..)
 YSYXSOC_PERIP := $(YSYX_HOME)/ysyxSoC/perip
 YSYXSOC_FULL  := $(YSYX_HOME)/ysyxSoC/build/ysyxSoCFull.v
@@ -39,7 +46,10 @@ YOSYS_INCLUDE_DIRS := $(abspath ./vsrc)
 CLK_FREQ_MHZ  ?= 1000
 YOSYS_DEFINES ?= SOC_TARGET YOSYS
 
-VERILATOR     = verilator
+VERILATOR     ?= verilator
+IVERILOG      ?= iverilog
+VVP           ?= vvp
+RISCV_OBJCOPY ?= riscv64-unknown-elf-objcopy
 GEN_INC_PATH  = $(abspath ./include/generated)    # autoconf.h 在这儿
 LIBCAPSTONE   = $(NEMU_HOME)/tools/capstone/repo/libcapstone.so.5
 SDL2_CFLAGS  := $(shell sdl2-config --cflags)
@@ -188,6 +198,21 @@ lint: verilog
 	    -DNPC_TARGET -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
 	    $(VERILOG_FILE)
 
+iverilog: verilog
+	@test "$(CONFIG_IVERILOG)" = "y" || \
+	    (echo "make iverilog requires CONFIG_IVERILOG=y"; exit 1)
+	@mkdir -p $(IVERILOG_BUILD_DIR)
+	@AM_HOME=$(YSYX_HOME)/abstract-machine NEMU_HOME=$(NEMU_HOME) \
+	    $(MAKE) -C $(MICROBENCH_DIR) \
+	    ARCH=riscv32e-npc mainargs=test insert-arg
+	@$(RISCV_OBJCOPY) -I binary -O verilog \
+	    --verilog-data-width=4 --reverse-bytes=4 \
+	    $(IVERILOG_BIN) $(IVERILOG_HEX)
+	@$(IVERILOG) -g2012 -DNPC_TARGET -DIVERILOG -s tb \
+	    -o $(IVERILOG_SIM) \
+	    $(VERILOG_FILE) $(IVERILOG_DIR)/npc_tb.v
+	@$(VVP) $(IVERILOG_SIM) +MEM_FILE=$(IVERILOG_HEX) $(IVERILOG_ARGS)
+
 cachesim:
 	@$(MAKE) -C $(CACHESIM_DIR) dse
 
@@ -242,6 +267,6 @@ clean:
 	rm -rf $(BUILD_DIR)
 	rm -rf $(abspath ./include/generated)
 
-.PHONY: default run sim clean menuconfig hello coremark microbench riscv-test typing-game verilog lint cachesim branchsim RTT syn sta perf
+.PHONY: default run sim clean menuconfig hello coremark microbench riscv-test typing-game verilog lint iverilog cachesim branchsim RTT syn sta perf
 
 include $(YSYX_HOME)/Makefile

@@ -39,6 +39,14 @@ config STATISTICS
       Collect and print IPC, instruction category, IFU stall,
       LSU latency and related performance counters.
 
+config IVERILOG
+    bool "Enable minimal Icarus simulation mode"
+    default y
+    help
+      Remove Verilator-side statistics and observation logic when running
+      the standalone NPC with Icarus. The testbench still observes committed
+      pc, inst and ebreak_code directly from the CPU.
+
 menu "Tracing"
 config PC_TRACE
     bool "Write accepted PC sequence to build/pc.trace"

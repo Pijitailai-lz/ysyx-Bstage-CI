@@ -10,6 +10,12 @@
   `define ysyx_25110284_PC_START 32'h30000000
 `endif
 
+`ifndef YOSYS
+`ifndef IVERILOG
+  `define ysyx_25110284_SIM_STATS
+`endif
+`endif
+
 // AXI 主机到从机的信号捆。当前 NPC 只发起单拍事务，
 // 但这里保留完整 AXI4 顶层接口需要的 ID/LEN/SIZE/BURST/LAST 信号。
 typedef struct packed {

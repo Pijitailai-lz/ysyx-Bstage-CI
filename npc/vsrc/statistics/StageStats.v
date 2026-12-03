@@ -1,6 +1,6 @@
 `include "NPC_defines.v"
 
-`ifndef YOSYS
+`ifdef ysyx_25110284_SIM_STATS
 module ysyx_25110284_StageStats (
   input clk,
   input rst,
