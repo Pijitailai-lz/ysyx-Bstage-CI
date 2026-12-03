@@ -175,7 +175,10 @@ menuconfig:
 
 # ------------------------------------------------------------- 运行目标 ---
 
-run: $(BIN)
+run: sim
+
+sim: $(BIN)
+	$(call git_commit, "sim RTL") # DO NOT REMOVE THIS LINE!!!
 	@$(BIN) $(ARGS)
 
 hello:
@@ -260,9 +263,7 @@ perf:
 	YOSYS_INCLUDE_DIRS="$(YOSYS_INCLUDE_DIRS)" \
 	python3 scripts/run_perf.py
 
-sim: run
-	$(call git_commit, "sim RTL")
-	@echo "LiZhe zui suai!"
+
 
 # ------------------------------------------------------------- 综合目标 ---
 # 面积和时序评估对象固定为 CPU 核，不随 Kconfig 的仿真目标切换。

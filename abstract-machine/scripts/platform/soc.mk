@@ -26,12 +26,9 @@ image: image-dep
 	@echo + OBJCOPY "->" $(IMAGE_REL).bin
 	@$(OBJCOPY) -S -O binary $(IMAGE).elf $(IMAGE).bin
 	
-SOC_EXEC = $(NPC_HOME)/build/ysyxSoCFull
 NEMU_SO = $(NEMU_HOME)/build/riscv32-nemu-interpreter-so
 
 run: insert-arg
-	@echo "--- Checking/Building SoC---"
-	$(MAKE) -C $(NPC_HOME)
-	@echo "--- Running SoC Simulation ---"
-	$(SOC_EXEC) $(IMAGE).bin $(IMAGE).elf --diff $(NEMU_SO)
+	$(MAKE) -C $(NPC_HOME) run \
+	    ARGS="$(IMAGE).bin $(IMAGE).elf --diff $(NEMU_SO)"
 .PHONY: insert-arg
