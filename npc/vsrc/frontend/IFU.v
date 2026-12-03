@@ -134,7 +134,7 @@ module ysyx_25110284_IFU #(
     //复位
     if (rst) begin
       if_to_id_valid <= 1'b0;
-      if_to_id_bits.pc <= `PC_START;
+      if_to_id_bits.pc <= `ysyx_25110284_PC_START;
       if_to_id_bits.inst <= 32'b0;
       if_to_id_bits.exception <= '0;
       if_to_id_bits.bpu_hit <= 1'b0;

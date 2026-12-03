@@ -1,13 +1,13 @@
-`ifndef NPC_DEFINES_V
-`define NPC_DEFINES_V
+`ifndef ysyx_25110284_NPC_DEFINES_V
+`define ysyx_25110284_NPC_DEFINES_V
 
 //基础参数
-`define NPC_MEM_DELAY 3'd0
+`define ysyx_25110284_NPC_MEM_DELAY 3'd0
 
 `ifdef NPC_TARGET
-  `define PC_START 32'h80000000
+  `define ysyx_25110284_PC_START 32'h80000000
 `elsif SOC_TARGET
-  `define PC_START 32'h30000000
+  `define ysyx_25110284_PC_START 32'h30000000
 `endif
 
 // AXI 主机到从机的信号捆。当前 NPC 只发起单拍事务，
@@ -252,18 +252,18 @@ function automatic logic inst_is_csr(input inst_decode_bundle_t d);
 endfunction
 
 // ID 最终操作数来源。
-`define OPERAND_FROM_REG  2'd0
-`define OPERAND_FROM_EX   2'd1
-`define OPERAND_FROM_LS   2'd2
-`define OPERAND_FROM_WB   2'd3
+`define ysyx_25110284_OPERAND_FROM_REG  2'd0
+`define ysyx_25110284_OPERAND_FROM_EX   2'd1
+`define ysyx_25110284_OPERAND_FROM_LS   2'd2
+`define ysyx_25110284_OPERAND_FROM_WB   2'd3
 
 // 流水级未向下游发送时的原因编码。
-`define STAGE_REASON_NO_INPUT  3'd0
-`define STAGE_REASON_REDIRECT  3'd1
-`define STAGE_REASON_EXCEPTION 3'd2
-`define STAGE_REASON_HAZARD    3'd3
-`define STAGE_REASON_DOWNSTREAM 3'd4
-`define STAGE_REASON_MEMORY    3'd5
-`define STAGE_REASON_OTHER     3'd6
+`define ysyx_25110284_STAGE_REASON_NO_INPUT  3'd0
+`define ysyx_25110284_STAGE_REASON_REDIRECT  3'd1
+`define ysyx_25110284_STAGE_REASON_EXCEPTION 3'd2
+`define ysyx_25110284_STAGE_REASON_HAZARD    3'd3
+`define ysyx_25110284_STAGE_REASON_DOWNSTREAM 3'd4
+`define ysyx_25110284_STAGE_REASON_MEMORY    3'd5
+`define ysyx_25110284_STAGE_REASON_OTHER     3'd6
 
 `endif

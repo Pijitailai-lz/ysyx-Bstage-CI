@@ -429,30 +429,30 @@ module ysyx_25110284 #(
       bpu_predict_eval && id_to_ex_bits.idu_bundle.is_jalr;
 
   wire [2:0] if_no_send_reason =
-      redirect_valid ? `STAGE_REASON_REDIRECT :
-      !if_to_id_valid ? `STAGE_REASON_MEMORY :
-      (id_hazard || ex_to_id_stall) ? `STAGE_REASON_DOWNSTREAM :
-      `STAGE_REASON_OTHER;
+      redirect_valid ? `ysyx_25110284_STAGE_REASON_REDIRECT :
+      !if_to_id_valid ? `ysyx_25110284_STAGE_REASON_MEMORY :
+      (id_hazard || ex_to_id_stall) ? `ysyx_25110284_STAGE_REASON_DOWNSTREAM :
+      `ysyx_25110284_STAGE_REASON_OTHER;
 
   wire [2:0] id_no_send_reason =
-      exception_valid ? `STAGE_REASON_EXCEPTION :
-      redirect_valid ? `STAGE_REASON_REDIRECT :
-      !if_to_id_valid ? `STAGE_REASON_NO_INPUT :
-      id_hazard ? `STAGE_REASON_HAZARD :
-      !id_to_ex_free ? `STAGE_REASON_DOWNSTREAM :
-      `STAGE_REASON_OTHER;
+      exception_valid ? `ysyx_25110284_STAGE_REASON_EXCEPTION :
+      redirect_valid ? `ysyx_25110284_STAGE_REASON_REDIRECT :
+      !if_to_id_valid ? `ysyx_25110284_STAGE_REASON_NO_INPUT :
+      id_hazard ? `ysyx_25110284_STAGE_REASON_HAZARD :
+      !id_to_ex_free ? `ysyx_25110284_STAGE_REASON_DOWNSTREAM :
+      `ysyx_25110284_STAGE_REASON_OTHER;
 
   wire [2:0] ex_no_send_reason =
-      exception_valid ? `STAGE_REASON_EXCEPTION :
-      !id_to_ex_valid ? `STAGE_REASON_NO_INPUT :
-      !ex_to_ls_free ? `STAGE_REASON_DOWNSTREAM :
-      `STAGE_REASON_OTHER;
+      exception_valid ? `ysyx_25110284_STAGE_REASON_EXCEPTION :
+      !id_to_ex_valid ? `ysyx_25110284_STAGE_REASON_NO_INPUT :
+      !ex_to_ls_free ? `ysyx_25110284_STAGE_REASON_DOWNSTREAM :
+      `ysyx_25110284_STAGE_REASON_OTHER;
 
   wire [2:0] ls_no_send_reason =
-      exception_valid ? `STAGE_REASON_EXCEPTION :
-      !ex_to_ls_valid ? `STAGE_REASON_NO_INPUT :
-      ls_to_ex_stall ? `STAGE_REASON_MEMORY :
-      `STAGE_REASON_OTHER;
+      exception_valid ? `ysyx_25110284_STAGE_REASON_EXCEPTION :
+      !ex_to_ls_valid ? `ysyx_25110284_STAGE_REASON_NO_INPUT :
+      ls_to_ex_stall ? `ysyx_25110284_STAGE_REASON_MEMORY :
+      `ysyx_25110284_STAGE_REASON_OTHER;
 
   wire [63:0] if_stats_no_input, if_stats_redirect;
   wire [63:0] if_stats_exception, if_stats_hazard;

@@ -7,6 +7,7 @@
 #   make hello        编译并运行 AM 的 hello
 #   make riscv-test   运行 riscv-tests-am 的 RV32E 测试
 #   make branchsim    运行静态分支预测性能模拟器
+#   make verilog      将 CPU RTL 合并为 build/ysyx_25110284.v
 #   make syn / sta    Yosys 综合 / 时序分析
 #   make clean
 #
@@ -27,6 +28,7 @@ CONF           = $(KCONFIG_PATH)/build/conf
 
 # ------------------------------------------------------------ 目录与工具 ---
 BUILD_DIR     = ./build
+VERILOG_FILE  := $(abspath $(BUILD_DIR)/ysyx_25110284.v)
 YSYX_HOME    ?= $(abspath $(CURDIR)/..)
 YSYXSOC_PERIP := $(YSYX_HOME)/ysyxSoC/perip
 YSYXSOC_FULL  := $(YSYX_HOME)/ysyxSoC/build/ysyxSoCFull.v
@@ -53,14 +55,6 @@ CACHESIM_DIR    := ./sim/cachesim
 CACHESIM_ARGS   ?=
 BRANCHSIM_DIR   := ./sim/branchsim
 BRANCHSIM_ARGS  ?=
-PERF_MAINARGS   ?= train
-PERF_STA_FREQ   ?= 1000
-PERF_DIR        := $(abspath ./build/perf)
-PERF_RAW        := $(PERF_DIR)/.microbench-$(PERF_MAINARGS).tmp
-PERF_SUMMARY    := $(PERF_DIR)/microbench-$(PERF_MAINARGS)-summary.txt
-PERF_STA_DIR    := $(PERF_DIR)/sta/ysyx_25110284-$(PERF_STA_FREQ)MHz
-PERF_STA_RPT    := $(PERF_STA_DIR)/ysyx_25110284.rpt
-PERF_SYNTH_STAT := $(PERF_STA_DIR)/synth_stat.txt
 
 # ------------------------------------------------- 按 Kconfig 切换目标 ---
 # CPU 自身的 RTL (两个目标都要)
@@ -182,6 +176,9 @@ riscv-test:
 typing-game:
 	@$(MAKE) -C $(TYPING_GAME_DIR) ARCH=$(AM_ARCH) run
 
+verilog:
+	@python3 scripts/gen_verilog.py $(abspath ./vsrc) $(VERILOG_FILE)
+
 cachesim:
 	@$(MAKE) -C $(CACHESIM_DIR) dse
 
@@ -193,74 +190,10 @@ RTT:
 	@$(MAKE) -C $(RTT_DIR) ARCH=$(AM_ARCH) run
 
 perf: $(BIN)
-	@test "$(CONFIG_TARGET_SOC)" = "y" || \
-	    (echo "make perf requires CONFIG_TARGET_SOC=y"; exit 1)
-	@test "$(CONFIG_SOC_BATCH)" = "y" || \
-	    (echo "make perf requires CONFIG_SOC_BATCH=y"; exit 1)
-	@test "$(CONFIG_SOC_STATISTICS)" = "y" || \
-	    (echo "make perf requires CONFIG_SOC_STATISTICS=y"; exit 1)
-	@mkdir -p $(PERF_DIR)
-	@$(MAKE) -C $(MICROBENCH_DIR) ARCH=$(AM_ARCH) \
-	    mainargs=$(PERF_MAINARGS) insert-arg
-	@{ \
-	    echo "commit  = $$(git -C $(YSYX_HOME) rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"; \
-	    echo "tree    = $$(git -C $(YSYX_HOME) status --porcelain --untracked-files=normal -- npc ysyxSoC abstract-machine am-kernels | sed -n '1p' | grep -q . && echo dirty || echo clean)"; \
-	    echo "target  = $(TOPNAME)"; \
-	    echo "config  = SOC_BATCH=$(CONFIG_SOC_BATCH) SOC_STATISTICS=$(CONFIG_SOC_STATISTICS)"; \
-	    echo "apb     = $$(sed -n '2,4p' $(YSYXSOC_PERIP)/amba/apb_delayer.v | tr -s ' ' | tr '\n' ' ')"; \
-	    echo "bench   = microbench"; \
-	    echo "mainargs= $(PERF_MAINARGS)"; \
-	    echo; \
-	} > $(PERF_RAW)
-	@echo "running microbench $(PERF_MAINARGS)..."
-	$(BIN) $(MICROBENCH_DIR)/build/microbench-$(AM_ARCH).bin \
-	    $(MICROBENCH_DIR)/build/microbench-$(AM_ARCH).elf \
-	    --diff $(NEMU_HOME)/build/riscv32-nemu-interpreter-so \
-	    2>&1 | tee -a $(PERF_RAW)
-	@grep -q "HIT GOOD TRAP" $(PERF_RAW) || \
-	    (echo "simulation did not reach HIT GOOD TRAP"; exit 1)
-	@echo "simulation finished"
-	@mkdir -p $(PERF_DIR)/sta
-	YSYX_YOSYS_SCRIPT_DIR=$(YOSYS_STA)/scripts \
-	VERILOG_INCLUDE_DIRS="$(YOSYS_INCLUDE_DIRS)" \
-	VERILOG_DEFINES="$(YOSYS_DEFINES)" \
-	$(MAKE) -C $(YOSYS_STA) sta \
-	    DESIGN=ysyx_25110284 \
-	    RTL_FILES="$(NPC_VSRCS)" \
-	    SCRIPT_DIR=$(YOSYS_STA_COMPAT) \
-	    SDC_FILE=$(YOSYS_STA)/scripts/default.sdc \
-	    CLK_FREQ_MHZ=$(PERF_STA_FREQ) \
-	    CLK_PORT_NAME=clock \
-	    O=$(PERF_DIR)/sta
-	@echo "STA reports: $(PERF_DIR)/sta/ysyx_25110284-$(PERF_STA_FREQ)MHz"
-	@test -s $(PERF_RAW) || \
-	    (echo "missing simulation output: $(PERF_RAW)"; exit 1)
-	@test -s $(PERF_STA_RPT) || \
-	    (echo "missing STA report: $(PERF_STA_RPT)"; exit 1)
-	@sed -n '/总体统计/,$$p' $(PERF_RAW) | \
-	    sed -E 's/\x1B\[[0-9;]*[mK]//g; s/^\[statistics\][[:space:]]*//' \
-	    > $(PERF_SUMMARY)
-	@{ \
-	    fmax=$$(awk -F'|' \
-	      '/core_clock/ && $$4 ~ /(max|min)/ && $$9 ~ /[0-9]/ { \
-	         v=$$9; gsub(/[[:space:]]/, "", v); \
-	         if (v + 0 > 0 && (min == 0 || v + 0 < min)) min=v + 0; \
-	       } \
-	       END { printf "%.3f", min }' $(PERF_STA_RPT)); \
-	    area=$$(awk '/Chip area for module/ { area=$$NF } \
-	      END { printf "%.3f", area }' $(PERF_SYNTH_STAT)); \
-	    printf '\n综合与主频统计\n'; \
-	    printf '+--------------+------------+-----------+\n'; \
-	    printf '| 指标         | 数值       | 单位      |\n'; \
-	    printf '+--------------+------------+-----------+\n'; \
-	    printf '| 综合目标频率 | %-10s | MHz       |\n' "$(PERF_STA_FREQ)"; \
-	    printf '| 端点频率     | %-10s | MHz       |\n' "$$fmax"; \
-	    printf '| 综合面积     | %-10s | cell area |\n' "$$area"; \
-	    printf '+--------------+------------+-----------+\n'; \
-	} >> $(PERF_SUMMARY)
-	@cat $(PERF_SUMMARY)
-	@echo "performance summary: $(PERF_SUMMARY)"
-	@rm -f $(PERF_RAW)
+	@NEMU_HOME="$(NEMU_HOME)" \
+	YOSYS_DEFINES="$(YOSYS_DEFINES)" \
+	YOSYS_INCLUDE_DIRS="$(YOSYS_INCLUDE_DIRS)" \
+	python3 scripts/run_perf.py
 
 sim: run
 	$(call git_commit, "sim RTL")
@@ -300,6 +233,6 @@ clean:
 	rm -rf $(BUILD_DIR)
 	rm -rf $(abspath ./include/generated)
 
-.PHONY: default run sim clean menuconfig hello coremark microbench riscv-test typing-game cachesim branchsim RTT syn sta perf
+.PHONY: default run sim clean menuconfig hello coremark microbench riscv-test typing-game verilog cachesim branchsim RTT syn sta perf
 
 include $(YSYX_HOME)/Makefile

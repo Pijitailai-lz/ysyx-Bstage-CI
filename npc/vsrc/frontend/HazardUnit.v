@@ -80,45 +80,45 @@ module ysyx_25110284_HazardUnit (
 
   // 多条指令同时匹配时必须选择最年轻的生产者
   wire [1:0] rs1_operand_sel =
-      ex_rs1_match ? `OPERAND_FROM_EX :
-      ls_rs1_match ? `OPERAND_FROM_LS :
-      wb_rs1_match ? `OPERAND_FROM_WB :
-                     `OPERAND_FROM_REG;
+      ex_rs1_match ? `ysyx_25110284_OPERAND_FROM_EX :
+      ls_rs1_match ? `ysyx_25110284_OPERAND_FROM_LS :
+      wb_rs1_match ? `ysyx_25110284_OPERAND_FROM_WB :
+                     `ysyx_25110284_OPERAND_FROM_REG;
   wire [1:0] rs2_operand_sel =
-      ex_rs2_match ? `OPERAND_FROM_EX :
-      ls_rs2_match ? `OPERAND_FROM_LS :
-      wb_rs2_match ? `OPERAND_FROM_WB :
-                     `OPERAND_FROM_REG;
+      ex_rs2_match ? `ysyx_25110284_OPERAND_FROM_EX :
+      ls_rs2_match ? `ysyx_25110284_OPERAND_FROM_LS :
+      wb_rs2_match ? `ysyx_25110284_OPERAND_FROM_WB :
+                     `ysyx_25110284_OPERAND_FROM_REG;
 
   //为当前指令选择最终操作数
   always @(*) begin
     id_rs1_data = rf_rs1_data;
     case (rs1_operand_sel)
-      `OPERAND_FROM_EX: id_rs1_data = ex_forward_data;
-      `OPERAND_FROM_LS: id_rs1_data = ls_forward_data;
-      `OPERAND_FROM_WB: id_rs1_data = wb_forward_data;
+      `ysyx_25110284_OPERAND_FROM_EX: id_rs1_data = ex_forward_data;
+      `ysyx_25110284_OPERAND_FROM_LS: id_rs1_data = ls_forward_data;
+      `ysyx_25110284_OPERAND_FROM_WB: id_rs1_data = wb_forward_data;
       default:         id_rs1_data = rf_rs1_data;
     endcase
 
     id_rs2_data = rf_rs2_data;
     case (rs2_operand_sel)
-      `OPERAND_FROM_EX: id_rs2_data = ex_forward_data;
-      `OPERAND_FROM_LS: id_rs2_data = ls_forward_data;
-      `OPERAND_FROM_WB: id_rs2_data = wb_forward_data;
+      `ysyx_25110284_OPERAND_FROM_EX: id_rs2_data = ex_forward_data;
+      `ysyx_25110284_OPERAND_FROM_LS: id_rs2_data = ls_forward_data;
+      `ysyx_25110284_OPERAND_FROM_WB: id_rs2_data = wb_forward_data;
       default:         id_rs2_data = rf_rs2_data;
     endcase
   end
 
   //检查每个操作数是否可以被转发
   wire rs1_from_reg_ready =
-      (rs1_operand_sel == `OPERAND_FROM_REG);
+      (rs1_operand_sel == `ysyx_25110284_OPERAND_FROM_REG);
   wire rs1_from_ex_ready =
-      (rs1_operand_sel == `OPERAND_FROM_EX) &&
+      (rs1_operand_sel == `ysyx_25110284_OPERAND_FROM_EX) &&
       !id_to_ex_bits.idu_bundle.is_load;
   wire rs1_from_ls_ready =
-      (rs1_operand_sel == `OPERAND_FROM_LS) && ls_forward_ready;
+      (rs1_operand_sel == `ysyx_25110284_OPERAND_FROM_LS) && ls_forward_ready;
   wire rs1_from_wb_ready =
-      (rs1_operand_sel == `OPERAND_FROM_WB);
+      (rs1_operand_sel == `ysyx_25110284_OPERAND_FROM_WB);
   wire rs1_operand_ready =
       rs1_from_reg_ready ||
       rs1_from_ex_ready ||
@@ -126,14 +126,14 @@ module ysyx_25110284_HazardUnit (
       rs1_from_wb_ready;
 
   wire rs2_from_reg_ready =
-      (rs2_operand_sel == `OPERAND_FROM_REG);
+      (rs2_operand_sel == `ysyx_25110284_OPERAND_FROM_REG);
   wire rs2_from_ex_ready =
-      (rs2_operand_sel == `OPERAND_FROM_EX) &&
+      (rs2_operand_sel == `ysyx_25110284_OPERAND_FROM_EX) &&
       !id_to_ex_bits.idu_bundle.is_load;
   wire rs2_from_ls_ready =
-      (rs2_operand_sel == `OPERAND_FROM_LS) && ls_forward_ready;
+      (rs2_operand_sel == `ysyx_25110284_OPERAND_FROM_LS) && ls_forward_ready;
   wire rs2_from_wb_ready =
-      (rs2_operand_sel == `OPERAND_FROM_WB);
+      (rs2_operand_sel == `ysyx_25110284_OPERAND_FROM_WB);
   wire rs2_operand_ready =
       rs2_from_reg_ready ||
       rs2_from_ex_ready ||

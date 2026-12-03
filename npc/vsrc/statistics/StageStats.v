@@ -28,17 +28,17 @@ module ysyx_25110284_StageStats (
     end else begin
       if (!stage_fire) begin
         case (no_send_reason)
-          `STAGE_REASON_NO_INPUT:
+          `ysyx_25110284_STAGE_REASON_NO_INPUT:
             no_input_cycles <= no_input_cycles + 1'b1;
-          `STAGE_REASON_REDIRECT:
+          `ysyx_25110284_STAGE_REASON_REDIRECT:
             redirect_cycles <= redirect_cycles + 1'b1;
-          `STAGE_REASON_EXCEPTION:
+          `ysyx_25110284_STAGE_REASON_EXCEPTION:
             exception_cycles <= exception_cycles + 1'b1;
-          `STAGE_REASON_HAZARD:
+          `ysyx_25110284_STAGE_REASON_HAZARD:
             hazard_cycles <= hazard_cycles + 1'b1;
-          `STAGE_REASON_DOWNSTREAM:
+          `ysyx_25110284_STAGE_REASON_DOWNSTREAM:
             downstream_stall_cycles <= downstream_stall_cycles + 1'b1;
-          `STAGE_REASON_MEMORY:
+          `ysyx_25110284_STAGE_REASON_MEMORY:
             memory_wait_cycles <= memory_wait_cycles + 1'b1;
           default:
             other_cycles <= other_cycles + 1'b1;
