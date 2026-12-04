@@ -5,6 +5,8 @@
 #   make              编译出 build/ysyx_25110284 或 build/ysyxSoCFull
 #   make run ARGS=... 直接跑仿真
 #   make hello        编译并运行 AM 的 hello
+#   make yield-os     编译并运行 AM 的 yield-os
+#   make mario        编译并运行 fceux 的超级玛丽
 #   make riscv-test   运行 riscv-tests-am 的 RV32E 测试
 #   make branchsim    运行静态分支预测性能模拟器
 #   make verilog      将 CPU RTL 合并为 build/ysyx_25110284.v
@@ -75,10 +77,12 @@ SDL2_LDFLAGS := $(shell sdl2-config --libs)
 NVBOARD_HOME ?= $(YSYX_HOME)/nvboard
 
 HELLO_DIR       := $(YSYX_HOME)/am-kernels/kernels/hello
+YIELD_OS_DIR    := $(YSYX_HOME)/am-kernels/kernels/yield-os
 COREMARK_DIR    := $(YSYX_HOME)/am-kernels/benchmarks/coremark
 MICROBENCH_DIR  := $(YSYX_HOME)/am-kernels/benchmarks/microbench
 RISCV_TEST_DIR  := $(YSYX_HOME)/riscv-tests-am
 TYPING_GAME_DIR := $(YSYX_HOME)/am-kernels/kernels/typing-game
+FCEUX_DIR       := $(YSYX_HOME)/fceux-am
 RTT_DIR         := $(YSYX_HOME)/rt-thread-am/bsp/abstract-machine
 CACHESIM_DIR    := ./sim/cachesim
 BRANCHSIM_DIR   := ./sim/branchsim
@@ -184,6 +188,9 @@ sim: $(BIN)
 hello:
 	@$(MAKE) -C $(HELLO_DIR) ARCH=$(AM_ARCH) USE_KCONFIG=y run mainargs=test
 
+yield-os:
+	@$(MAKE) -C $(YIELD_OS_DIR) ARCH=$(AM_ARCH) USE_KCONFIG=y run
+
 coremark:
 	@$(MAKE) -C $(COREMARK_DIR) ARCH=$(AM_ARCH) USE_KCONFIG=y run
 
@@ -198,6 +205,10 @@ riscv-test:
 typing-game:
 	@$(MAKE) -C $(TYPING_GAME_DIR) ARCH=$(AM_ARCH) \
 	    USE_KCONFIG=y run
+
+mario:
+	@$(MAKE) -C $(FCEUX_DIR) ARCH=$(AM_ARCH) \
+	    USE_KCONFIG=y run mainargs=mario
 
 verilog:
 	@python3 scripts/gen_verilog.py $(abspath ./vsrc) $(VERILOG_FILE)
@@ -295,6 +306,6 @@ clean:
 	rm -rf $(BUILD_DIR)
 	rm -rf $(abspath ./include/generated)
 
-.PHONY: default run sim clean menuconfig hello coremark microbench riscv-test typing-game verilog lint sim-iverilog sim-iverilog-netlist cachesim branchsim RTT syn sta perf
+.PHONY: default run sim clean menuconfig hello yield-os coremark microbench riscv-test typing-game mario verilog lint sim-iverilog sim-iverilog-netlist cachesim branchsim RTT syn sta perf
 
 include $(YSYX_HOME)/Makefile
