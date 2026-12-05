@@ -92,7 +92,7 @@ int main(int argc, char** argv) {
 
 #ifdef CONFIG_DIFFTEST
     if (diff_so_file != NULL) {
-        printf("111111111111111111111111111111111111");
+        printf("11111111111111111111111");
         init_difftest(diff_so_file, img_size);
     }
 #endif
