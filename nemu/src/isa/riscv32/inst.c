@@ -152,7 +152,7 @@ static int decode_exec(Decode *s) {
 #endif
     R(rd) = s->pc + 4;
     s->dnpc = s->pc + imm;
-    printf("imm=%x dnpc=%x\n", imm, s->dnpc);
+    printf("imm=%x dnpc=%x\n pc=%x", imm, s->dnpc, s->pc);
   });
   INSTPAT("??????? ????? ????? 000 ????? 11001 11", jalr, I, {
     vaddr_t target = (src1 + imm) & ~1;
