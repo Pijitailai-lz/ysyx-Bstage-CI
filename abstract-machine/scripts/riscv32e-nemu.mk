@@ -4,7 +4,6 @@ CFLAGS  += -DISA_H=\"riscv/riscv.h\"
 COMMON_CFLAGS += -march=rv32em_zicsr -mabi=ilp32e  # overwrite
 LDFLAGS       += -melf32lriscv                     # overwrite
 
-# NEMU 没有 SoC 的 flash/SDRAM memory regions，RTT 需要专用的 extra linker script。
 ifneq ($(filter -T extra.ld,$(LDFLAGS)),)
 LDFLAGS := -T $(AM_HOME)/scripts/rtt_extra_nemu.ld \
            $(filter-out -T extra.ld,$(LDFLAGS))
