@@ -81,4 +81,18 @@ microbench:
 RTT:
 	@$(MAKE) -C $(RTT_DIR) ARCH=$(NEMU_AM_ARCH) run
 
-.PHONY: hello microbench yield-os RTT
+yield-os-clean:
+	@$(MAKE) -C $(YIELD_OS_DIR) clean
+
+hello-clean:
+	@$(MAKE) -C $(HELLO_DIR) clean
+
+microbench-clean:
+	@$(MAKE) -C $(MICROBENCH_DIR) clean
+
+RTT-clean:
+	@$(MAKE) -C $(RTT_DIR) clean
+
+clean-apps: hello-clean yield-os-clean microbench-clean RTT-clean
+
+.PHONY: hello microbench yield-os RTT hello-clean yield-os-clean microbench-clean RTT-clean clean-apps
