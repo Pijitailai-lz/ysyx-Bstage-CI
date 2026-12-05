@@ -69,15 +69,15 @@ include $(NEMU_HOME)/scripts/native.mk
 endif
 
 yield-os:
-	@$(MAKE) -C $(YIELD_OS_DIR) ARCH=riscv32-nemu run
+	@$(MAKE) -C $(YIELD_OS_DIR) ARCH=riscv32e-nemu run
 
 hello:
-	@$(MAKE) -C $(HELLO_DIR) ARCH=riscv32-nemu run mainargs=test
+	@$(MAKE) -C $(HELLO_DIR) ARCH=riscv32e-nemu run mainargs=test
 
 microbench:
-	@$(MAKE) -C $(MICROBENCH_DIR) ARCH=riscv32-nemu mainargs=test run
+	@$(MAKE) -C $(MICROBENCH_DIR) ARCH=riscv32e-nemu mainargs=test run
 
 RTT:
-	@$(MAKE) -C $(RTT_DIR) ARCH=riscv32-nemu run
+	@$(MAKE) -C $(RTT_DIR) ARCH=riscv32e-nemu run
 
 .PHONY: hello microbench yield-os RTT
