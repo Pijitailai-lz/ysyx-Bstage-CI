@@ -89,7 +89,7 @@ int main(int argc, char** argv) {
         printf("\033[1;33m[ftrace] Warning: No ELF file provided, ftrace disabled.\033[0m\n");
     }
 #endif
-
+    printf("\033[1;32mNPC Start Running.\033[0m\n");
 #ifdef CONFIG_DIFFTEST
     if (diff_so_file != NULL) {
         init_difftest(diff_so_file, img_size);
@@ -101,8 +101,7 @@ int main(int argc, char** argv) {
 #endif
 #ifdef CONFIG_BATCH
     execute_n_times(top,-1);
-#else  
-    printf("\033[1;32mNPC Start Running.\033[0m\n");
+#else
     sdb_mainloop();
 #endif
 #ifdef CONFIG_STATISTICS
