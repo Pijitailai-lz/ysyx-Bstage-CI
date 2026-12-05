@@ -24,6 +24,12 @@ endif
 
 remove_quote = $(patsubst "%",%,$(1))
 
+YSYX_HOME ?= $(abspath $(NEMU_HOME)/..)
+HELLO_DIR ?= $(YSYX_HOME)/am-kernels/kernels/hello
+MICROBENCH_DIR ?= $(YSYX_HOME)/am-kernels/benchmarks/microbench
+YIELD_OS_DIR ?= $(YSYX_HOME)/am-kernels/kernels/yield-os
+RTT_DIR ?= $(YSYX_HOME)/rt-thread-am/bsp/abstract-machine
+
 # Extract variabls from menuconfig
 GUEST_ISA ?= $(call remove_quote,$(CONFIG_ISA))
 ENGINE ?= $(call remove_quote,$(CONFIG_ENGINE))
@@ -61,3 +67,17 @@ else
 # Include rules to build NEMU
 include $(NEMU_HOME)/scripts/native.mk
 endif
+
+yield-os:
+	@$(MAKE) -C $(YIELD_OS_DIR) ARCH=riscv32-nemu run
+
+hello:
+	@$(MAKE) -C $(HELLO_DIR) ARCH=riscv32-nemu run mainargs=test
+
+microbench:
+	@$(MAKE) -C $(MICROBENCH_DIR) ARCH=riscv32-nemu mainargs=test run
+
+RTT:
+	@$(MAKE) -C $(RTT_DIR) ARCH=riscv32-nemu run
+
+.PHONY: hello microbench yield-os RTT

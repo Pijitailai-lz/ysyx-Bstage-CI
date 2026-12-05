@@ -280,7 +280,7 @@ module ysyx_25110284_ICache #(
 
             //整个事务是否结束
             if (!request_cacheable ||
-                (request_burst ? axi_s2m.rlast : fill_last_word)) begin
+                (request_burst ? 1'b0 : fill_last_word)) begin
               if (cancel || discard_response) begin
                 cache_valid[request_index] <= 1'b0;
                 response_valid <= 1'b0;
