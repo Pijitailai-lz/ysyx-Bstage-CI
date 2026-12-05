@@ -210,6 +210,33 @@ mario:
 	@$(MAKE) -C $(FCEUX_DIR) ARCH=$(AM_ARCH) \
 	    USE_KCONFIG=y run mainargs=mario
 
+hello-clean:
+	@$(MAKE) -C $(HELLO_DIR) clean
+
+yield-os-clean:
+	@$(MAKE) -C $(YIELD_OS_DIR) clean
+
+coremark-clean:
+	@$(MAKE) -C $(COREMARK_DIR) clean
+
+microbench-clean:
+	@$(MAKE) -C $(MICROBENCH_DIR) clean
+
+riscv-test-clean:
+	@$(MAKE) -C $(RISCV_TEST_DIR) clean
+
+typing-game-clean:
+	@$(MAKE) -C $(TYPING_GAME_DIR) clean
+
+mario-clean:
+	@$(MAKE) -C $(FCEUX_DIR) clean
+
+RTT-clean:
+	@$(MAKE) -C $(RTT_DIR) clean
+
+clean-apps: hello-clean yield-os-clean coremark-clean microbench-clean \
+            riscv-test-clean typing-game-clean mario-clean RTT-clean
+
 verilog:
 	@python3 scripts/gen_verilog.py $(abspath ./vsrc) $(VERILOG_FILE)
 
@@ -306,6 +333,6 @@ clean:
 	rm -rf $(BUILD_DIR)
 	rm -rf $(abspath ./include/generated)
 
-.PHONY: default run sim clean menuconfig hello yield-os coremark microbench riscv-test typing-game mario verilog lint sim-iverilog sim-iverilog-netlist cachesim branchsim RTT syn sta perf
+.PHONY: default run sim clean menuconfig hello yield-os coremark microbench riscv-test typing-game mario hello-clean yield-os-clean coremark-clean microbench-clean riscv-test-clean typing-game-clean mario-clean RTT-clean clean-apps verilog lint sim-iverilog sim-iverilog-netlist cachesim branchsim RTT syn sta perf
 
 include $(YSYX_HOME)/Makefile
