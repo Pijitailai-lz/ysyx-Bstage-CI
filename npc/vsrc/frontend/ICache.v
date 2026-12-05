@@ -245,7 +245,7 @@ module ysyx_25110284_ICache #(
             response_inst <= 32'b0;
             response_error <= 1'b0;
             if (lookup_hit) begin
-              response_valid <= 1'b1;
+              response_valid <= 1'b0;
               state <= IDLE;
             end else begin
               response_valid <= 1'b0;
