@@ -25,6 +25,7 @@ endif
 remove_quote = $(patsubst "%",%,$(1))
 
 YSYX_HOME ?= $(abspath $(NEMU_HOME)/..)
+NEMU_AM_ARCH ?= $(if $(filter y,$(CONFIG_RVE)),riscv32e-nemu,riscv32-nemu)
 HELLO_DIR ?= $(YSYX_HOME)/am-kernels/kernels/hello
 MICROBENCH_DIR ?= $(YSYX_HOME)/am-kernels/benchmarks/microbench
 YIELD_OS_DIR ?= $(YSYX_HOME)/am-kernels/kernels/yield-os
@@ -69,15 +70,15 @@ include $(NEMU_HOME)/scripts/native.mk
 endif
 
 yield-os:
-	@$(MAKE) -C $(YIELD_OS_DIR) ARCH=riscv32-nemu run
+	@$(MAKE) -C $(YIELD_OS_DIR) ARCH=$(NEMU_AM_ARCH) run
 
 hello:
-	@$(MAKE) -C $(HELLO_DIR) ARCH=riscv32-nemu run mainargs=test
+	@$(MAKE) -C $(HELLO_DIR) ARCH=$(NEMU_AM_ARCH) run mainargs=test
 
 microbench:
-	@$(MAKE) -C $(MICROBENCH_DIR) ARCH=riscv32-nemu mainargs=test run
+	@$(MAKE) -C $(MICROBENCH_DIR) ARCH=$(NEMU_AM_ARCH) mainargs=test run
 
 RTT:
-	@$(MAKE) -C $(RTT_DIR) ARCH=riscv32-nemu run
+	@$(MAKE) -C $(RTT_DIR) ARCH=$(NEMU_AM_ARCH) run
 
 .PHONY: hello microbench yield-os RTT
