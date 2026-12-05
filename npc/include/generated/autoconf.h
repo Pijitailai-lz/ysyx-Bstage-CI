@@ -5,4 +5,5 @@
  *
  */
 #define CONFIG_STATISTICS 1
+#define CONFIG_FST_WAVE 1
 #define CONFIG_TARGET_NPC 1
