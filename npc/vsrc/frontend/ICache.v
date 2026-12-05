@@ -306,7 +306,7 @@ module ysyx_25110284_ICache #(
 
         FILL_RESP: begin
           if (resp_ready) begin
-            response_valid <= 1'b0;
+            response_valid <= 1'b1;
             state <= IDLE;
           end
         end
