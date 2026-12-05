@@ -101,7 +101,8 @@ int main(int argc, char** argv) {
 #endif
 #ifdef CONFIG_BATCH
     execute_n_times(top,-1);
-#else
+#else  
+    printf("\033[1;32mNPC Start Running.\033[0m\n");
     sdb_mainloop();
 #endif
 #ifdef CONFIG_STATISTICS
