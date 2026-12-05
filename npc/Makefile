@@ -23,6 +23,9 @@
 
 .DEFAULT_GOAL := default
 
+# Verilator PCH 可能复用旧 Kconfig，NPC 默认不经 ccache。
+export CCACHE_DISABLE := 1
+
 # ---------------------------------------------------------------- Kconfig ---
 BUILD_DIR      = ./build
 KCONFIG_CONFIG ?= $(abspath .config)
@@ -155,6 +158,7 @@ $(shell mkdir -p $(BUILD_DIR))
 default: $(BIN)
 
 $(BIN): $(VSRCS) $(CSRCS) $(LIBCAPSTONE) $(AUTOCONF_H) $(NVBOARD_DEP)
+	rm -rf $(OBJ_DIR)
 	$(VERILATOR) $(VERILATOR_CFLAGS) \
 		--top-module $(TOPNAME) \
 		$(VSRCS) $(CSRCS) \
