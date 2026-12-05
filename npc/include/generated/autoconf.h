@@ -5,5 +5,4 @@
  *
  */
 #define CONFIG_STATISTICS 1
-#define CONFIG_DIFFTEST 1
 #define CONFIG_TARGET_NPC 1
