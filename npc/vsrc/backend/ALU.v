@@ -98,7 +98,7 @@ module ysyx_25110284_ALU (
   wire compare_unsigned = rs1_data < operand;
 
   //有符号比较
-  wire compare_signed = $signed(rs1_data) <= $signed(operand);
+  wire compare_signed = $signed(rs1_data) < $signed(operand);
 
   //比较相等
   wire compare_equal = rs1_data == operand;
