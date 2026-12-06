@@ -164,15 +164,15 @@ void itrace(Vysyx_25110284* top) {
 
 void mtrace(Vysyx_25110284* top) {
     if (!top->reset) {
-        if (NPC_OBS(lsu_mtrace_complete) == LSU_ACCESS_LOAD) {
+        if (NPC_OBS(MTrace_lsu_complete) == LSU_ACCESS_LOAD) {
             printf("\033[1;36m[mtrace]\033[0m read  at 0x%08x\n",
-                   (uint32_t)NPC_OBS(lsu_mtrace_addr));
+                   (uint32_t)NPC_OBS(MTrace_addr));
         }
-        if (NPC_OBS(lsu_mtrace_complete) == LSU_ACCESS_STORE) {
+        if (NPC_OBS(MTrace_lsu_complete) == LSU_ACCESS_STORE) {
             printf("\033[1;35m[mtrace]\033[0m write at 0x%08x, data: 0x%08x, mask: 0x%02x\n",
-                   (uint32_t)NPC_OBS(lsu_mtrace_addr),
-                   (uint32_t)NPC_OBS(mtrace_wdata),
-                   (uint8_t)NPC_OBS(mtrace_wmask));
+                   (uint32_t)NPC_OBS(MTrace_addr),
+                   (uint32_t)NPC_OBS(MTrace_wdata),
+                   (uint8_t)NPC_OBS(MTrace_wmask));
         }
     }
 }

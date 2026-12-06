@@ -142,11 +142,11 @@ module ysyx_25110284 #(
 
 `ifndef YOSYS
   // 子模块输出观察信号：Icarus 要求实例化前声明。
-  wire [31:0] fetch_pc;
-  wire  [3:0] ifu_pctrace_status;
-  wire  [1:0] lsu_mtrace_complete;
-  wire [31:0] mtrace_wdata;
-  wire  [3:0] mtrace_wmask;
+  wire [31:0] PCTrace_fetch_pc;
+  wire  [3:0] PCTrace_ifu_status;
+  wire  [1:0] MTrace_lsu_complete;
+  wire [31:0] MTrace_wdata;
+  wire  [3:0] MTrace_wmask;
 `ifdef RTL_STATISTICS
   wire  [1:0] STA_ifu_cache_result;
   wire        STA_ifu_miss_wait;
@@ -187,8 +187,8 @@ module ysyx_25110284 #(
     .axi_s2m(ifu_s2m)
 `ifndef YOSYS
     ,
-    .fetch_pc(fetch_pc),
-    .pctrace_status(ifu_pctrace_status)
+    .PCTrace_fetch_pc(PCTrace_fetch_pc),
+    .PCTrace_status(PCTrace_ifu_status)
 `ifdef RTL_STATISTICS
     ,
     .STA_ifu_cache_result(STA_ifu_cache_result),
@@ -310,9 +310,9 @@ module ysyx_25110284 #(
     .axi_s2m(lsu_s2m)
 `ifndef YOSYS
     ,
-    .mtrace_complete(lsu_mtrace_complete),
-    .mtrace_wdata(mtrace_wdata),
-    .mtrace_wmask(mtrace_wmask)
+    .MTrace_complete(MTrace_lsu_complete),
+    .MTrace_wdata(MTrace_wdata),
+    .MTrace_wmask(MTrace_wmask)
 `ifdef RTL_STATISTICS
     ,
     .STA_lsu_access_type(STA_lsu_access_type),
@@ -430,7 +430,7 @@ module ysyx_25110284 #(
   wire        ls_ren, ls_wen;
   wire [31:0] alu_result;
   wire        inst_valid, illegal_inst;
-  wire [31:0] lsu_mtrace_addr;
+  wire [31:0] MTrace_addr;
 
   assign inst_valid = ls_to_wb_valid;
   assign pc         = ls_to_wb_bits.pc;
@@ -443,8 +443,8 @@ module ysyx_25110284 #(
   assign commit_fetch_cycle = ls_to_wb_bits.fetch_cycle;
   assign ls_ren      = ls_to_wb_bits.idu_bundle.is_load;
   assign ls_wen      = ls_to_wb_bits.idu_bundle.is_store;
-  assign lsu_mtrace_addr =
-      (lsu_mtrace_complete == 2'd2) ? lsu_m2s.awaddr : lsu_m2s.araddr;
+  assign MTrace_addr =
+      (MTrace_lsu_complete == 2'd2) ? lsu_m2s.awaddr : lsu_m2s.araddr;
 
   // ------------------------------------------------------------ AXI 展开 ---
   wire        ifu_master_awvalid;

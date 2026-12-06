@@ -31,8 +31,8 @@ module ysyx_25110284_IFU #(
   //仿真观察
 `ifndef YOSYS
   ,
-  output [31:0] fetch_pc,
-  output reg [3:0] pctrace_status
+  output [31:0] PCTrace_fetch_pc,
+  output reg [3:0] PCTrace_status
 
 `ifdef RTL_STATISTICS
   ,
@@ -44,10 +44,10 @@ module ysyx_25110284_IFU #(
 
 `ifndef YOSYS
   reg [63:0] sim_cycle;
-  wire cache_pctrace_lookup_phase;
-  wire cache_pctrace_hit_resp_phase;
-  wire cache_pctrace_fill_resp_phase;
-  wire cache_pctrace_bypass_resp_phase;
+  wire PCTrace_cache_lookup_phase;
+  wire PCTrace_cache_hit_resp_phase;
+  wire PCTrace_cache_fill_resp_phase;
+  wire PCTrace_cache_bypass_resp_phase;
 `endif
 
   //cache请求和响应
@@ -178,10 +178,10 @@ module ysyx_25110284_IFU #(
     .axi_s2m(axi_s2m)
 `ifndef YOSYS
     ,
-    .pctrace_lookup_phase(cache_pctrace_lookup_phase),
-    .pctrace_hit_resp_phase(cache_pctrace_hit_resp_phase),
-    .pctrace_fill_resp_phase(cache_pctrace_fill_resp_phase),
-    .pctrace_bypass_resp_phase(cache_pctrace_bypass_resp_phase)
+    .PCTrace_lookup_phase(PCTrace_cache_lookup_phase),
+    .PCTrace_hit_resp_phase(PCTrace_cache_hit_resp_phase),
+    .PCTrace_fill_resp_phase(PCTrace_cache_fill_resp_phase),
+    .PCTrace_bypass_resp_phase(PCTrace_cache_bypass_resp_phase)
 `ifdef RTL_STATISTICS
     ,
     .STA_cache_result(STA_ifu_cache_result),
@@ -192,7 +192,7 @@ module ysyx_25110284_IFU #(
 
 `ifndef YOSYS
   //仿真观察
-  assign fetch_pc = if_to_id_bits.pc;
+  assign PCTrace_fetch_pc = if_to_id_bits.pc;
 
   localparam [3:0] PCTRACE_FETCH       = 4'd0;
   localparam [3:0] PCTRACE_STALL       = 4'd1;
@@ -206,25 +206,25 @@ module ysyx_25110284_IFU #(
   localparam [3:0] PCTRACE_OTHER       = 4'd9;
 
   always @(*) begin
-    pctrace_status = PCTRACE_OTHER;
+    PCTrace_status = PCTRACE_OTHER;
     if (if_to_id_fire)
-      pctrace_status = PCTRACE_FETCH;
+      PCTrace_status = PCTRACE_FETCH;
     else if (if_to_id_valid && id_to_if_stall)
-      pctrace_status = PCTRACE_STALL;
+      PCTrace_status = PCTRACE_STALL;
     else if (axi_m2s.arvalid && !axi_s2m.arready)
-      pctrace_status = PCTRACE_AR_WAIT;
+      PCTrace_status = PCTRACE_AR_WAIT;
     else if (axi_m2s.rready && !axi_s2m.rvalid)
-      pctrace_status = PCTRACE_R_WAIT;
+      PCTrace_status = PCTRACE_R_WAIT;
     else if (axi_m2s.arvalid && axi_s2m.arready)
-      pctrace_status = PCTRACE_AR_FIRE;
-    else if (cache_pctrace_lookup_phase)
-      pctrace_status = PCTRACE_LOOKUP;
-    else if (cache_pctrace_hit_resp_phase)
-      pctrace_status = PCTRACE_HIT_RESP;
-    else if (cache_pctrace_fill_resp_phase)
-      pctrace_status = PCTRACE_FILL_RESP;
-    else if (cache_pctrace_bypass_resp_phase)
-      pctrace_status = PCTRACE_BYPASS_RESP;
+      PCTrace_status = PCTRACE_AR_FIRE;
+    else if (PCTrace_cache_lookup_phase)
+      PCTrace_status = PCTRACE_LOOKUP;
+    else if (PCTrace_cache_hit_resp_phase)
+      PCTrace_status = PCTRACE_HIT_RESP;
+    else if (PCTrace_cache_fill_resp_phase)
+      PCTrace_status = PCTRACE_FILL_RESP;
+    else if (PCTrace_cache_bypass_resp_phase)
+      PCTrace_status = PCTRACE_BYPASS_RESP;
   end
 `endif
 endmodule

@@ -25,9 +25,9 @@ module ysyx_25110284_LSU (
   //仿真观察
 `ifndef YOSYS
   ,
-  output [1:0] mtrace_complete,
-  output [31:0] mtrace_wdata,
-  output [3:0] mtrace_wmask
+  output [1:0] MTrace_complete,
+  output [31:0] MTrace_wdata,
+  output [3:0] MTrace_wmask
 `ifdef RTL_STATISTICS
   ,
   output [1:0] STA_lsu_access_type,
@@ -271,18 +271,18 @@ module ysyx_25110284_LSU (
   localparam [1:0] LSU_ACCESS_NONE  = 2'd0;
   localparam [1:0] LSU_ACCESS_LOAD  = 2'd1;
   localparam [1:0] LSU_ACCESS_STORE = 2'd2;
-  assign mtrace_complete =
+  assign MTrace_complete =
       lsu_r_fire ? LSU_ACCESS_LOAD :
       lsu_b_fire ? LSU_ACCESS_STORE :
                    LSU_ACCESS_NONE;
-  assign mtrace_wmask = wmask;
-  assign mtrace_wdata = store_data;
+  assign MTrace_wmask = wmask;
+  assign MTrace_wdata = store_data;
 `ifdef RTL_STATISTICS
   assign STA_lsu_access_type =
       idu_bundle.is_load  ? LSU_ACCESS_LOAD :
       idu_bundle.is_store ? LSU_ACCESS_STORE :
                             LSU_ACCESS_NONE;
-  assign STA_lsu_complete = mtrace_complete;
+  assign STA_lsu_complete = MTrace_complete;
   assign STA_lsu_stalled =
       (STA_lsu_access_type != LSU_ACCESS_NONE) && ls_to_ex_stall;
 `endif

@@ -27,10 +27,10 @@ module ysyx_25110284_ICache #(
   //仿真观察
 `ifndef YOSYS
   ,
-  output       pctrace_lookup_phase,
-  output       pctrace_hit_resp_phase,
-  output       pctrace_fill_resp_phase,
-  output       pctrace_bypass_resp_phase
+  output       PCTrace_lookup_phase,
+  output       PCTrace_hit_resp_phase,
+  output       PCTrace_fill_resp_phase,
+  output       PCTrace_bypass_resp_phase
 `ifdef RTL_STATISTICS
   ,
   output [1:0] STA_cache_result,
@@ -303,11 +303,11 @@ module ysyx_25110284_ICache #(
 `ifndef YOSYS
   // PCTrace 观察事件
   wire request_accept = req_valid && req_ready && !cancel;
-  assign pctrace_lookup_phase = request_accept;
-  assign pctrace_hit_resp_phase = 1'b0;
-  assign pctrace_fill_resp_phase = (state == FILL_RESP) &&
+  assign PCTrace_lookup_phase = request_accept;
+  assign PCTrace_hit_resp_phase = 1'b0;
+  assign PCTrace_fill_resp_phase = (state == FILL_RESP) &&
                                    request_cacheable;
-  assign pctrace_bypass_resp_phase = (state == FILL_RESP) &&
+  assign PCTrace_bypass_resp_phase = (state == FILL_RESP) &&
                                      !request_cacheable;
 `ifdef RTL_STATISTICS
   assign STA_cache_result =
