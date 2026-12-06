@@ -34,7 +34,7 @@ config BATCH
 
 config STATISTICS
     bool "Enable instruction and performance statistics"
-    default y
+    default n
     help
       Collect and print IPC, instruction category, IFU stall,
       LSU latency and related performance counters.
@@ -130,7 +130,7 @@ config SOC_NVBOARD
 
 config SOC_STATISTICS
     bool "Enable statistics output"
-    default y
+    default n
     help
       Print committed instruction count, execution cycles and IPC
       when the SoC simulation exits.

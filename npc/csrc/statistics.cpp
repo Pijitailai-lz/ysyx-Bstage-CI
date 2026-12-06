@@ -39,64 +39,64 @@ static bool is_compute_inst(uint32_t inst) {
 
 static void snapshot_stage_stats(Vysyx_25110284 *top) {
     statistics_data.stage_no_send[STAGE_IF][STAGE_NO_INPUT] =
-        NPC_OBS(if_stats_no_input);
+        NPC_OBS(STA_if_stats_no_input);
     statistics_data.stage_no_send[STAGE_IF][STAGE_REDIRECT] =
-        NPC_OBS(if_stats_redirect);
+        NPC_OBS(STA_if_stats_redirect);
     statistics_data.stage_no_send[STAGE_IF][STAGE_EXCEPTION] =
-        NPC_OBS(if_stats_exception);
+        NPC_OBS(STA_if_stats_exception);
     statistics_data.stage_no_send[STAGE_IF][STAGE_HAZARD] =
-        NPC_OBS(if_stats_hazard);
+        NPC_OBS(STA_if_stats_hazard);
     statistics_data.stage_no_send[STAGE_IF][STAGE_DOWNSTREAM] =
-        NPC_OBS(if_stats_downstream);
+        NPC_OBS(STA_if_stats_downstream);
     statistics_data.stage_no_send[STAGE_IF][STAGE_MEMORY] =
-        NPC_OBS(if_stats_memory);
+        NPC_OBS(STA_if_stats_memory);
     statistics_data.stage_no_send[STAGE_IF][STAGE_OTHER] =
-        NPC_OBS(if_stats_other);
+        NPC_OBS(STA_if_stats_other);
 
     statistics_data.stage_no_send[STAGE_ID][STAGE_NO_INPUT] =
-        NPC_OBS(id_stats_no_input);
+        NPC_OBS(STA_id_stats_no_input);
     statistics_data.stage_no_send[STAGE_ID][STAGE_REDIRECT] =
-        NPC_OBS(id_stats_redirect);
+        NPC_OBS(STA_id_stats_redirect);
     statistics_data.stage_no_send[STAGE_ID][STAGE_EXCEPTION] =
-        NPC_OBS(id_stats_exception);
+        NPC_OBS(STA_id_stats_exception);
     statistics_data.stage_no_send[STAGE_ID][STAGE_HAZARD] =
-        NPC_OBS(id_stats_hazard);
+        NPC_OBS(STA_id_stats_hazard);
     statistics_data.stage_no_send[STAGE_ID][STAGE_DOWNSTREAM] =
-        NPC_OBS(id_stats_downstream);
+        NPC_OBS(STA_id_stats_downstream);
     statistics_data.stage_no_send[STAGE_ID][STAGE_MEMORY] =
-        NPC_OBS(id_stats_memory);
+        NPC_OBS(STA_id_stats_memory);
     statistics_data.stage_no_send[STAGE_ID][STAGE_OTHER] =
-        NPC_OBS(id_stats_other);
+        NPC_OBS(STA_id_stats_other);
 
     statistics_data.stage_no_send[STAGE_EX][STAGE_NO_INPUT] =
-        NPC_OBS(ex_stats_no_input);
+        NPC_OBS(STA_ex_stats_no_input);
     statistics_data.stage_no_send[STAGE_EX][STAGE_REDIRECT] =
-        NPC_OBS(ex_stats_redirect);
+        NPC_OBS(STA_ex_stats_redirect);
     statistics_data.stage_no_send[STAGE_EX][STAGE_EXCEPTION] =
-        NPC_OBS(ex_stats_exception);
+        NPC_OBS(STA_ex_stats_exception);
     statistics_data.stage_no_send[STAGE_EX][STAGE_HAZARD] =
-        NPC_OBS(ex_stats_hazard);
+        NPC_OBS(STA_ex_stats_hazard);
     statistics_data.stage_no_send[STAGE_EX][STAGE_DOWNSTREAM] =
-        NPC_OBS(ex_stats_downstream);
+        NPC_OBS(STA_ex_stats_downstream);
     statistics_data.stage_no_send[STAGE_EX][STAGE_MEMORY] =
-        NPC_OBS(ex_stats_memory);
+        NPC_OBS(STA_ex_stats_memory);
     statistics_data.stage_no_send[STAGE_EX][STAGE_OTHER] =
-        NPC_OBS(ex_stats_other);
+        NPC_OBS(STA_ex_stats_other);
 
     statistics_data.stage_no_send[STAGE_LS][STAGE_NO_INPUT] =
-        NPC_OBS(ls_stats_no_input);
+        NPC_OBS(STA_ls_stats_no_input);
     statistics_data.stage_no_send[STAGE_LS][STAGE_REDIRECT] =
-        NPC_OBS(ls_stats_redirect);
+        NPC_OBS(STA_ls_stats_redirect);
     statistics_data.stage_no_send[STAGE_LS][STAGE_EXCEPTION] =
-        NPC_OBS(ls_stats_exception);
+        NPC_OBS(STA_ls_stats_exception);
     statistics_data.stage_no_send[STAGE_LS][STAGE_HAZARD] =
-        NPC_OBS(ls_stats_hazard);
+        NPC_OBS(STA_ls_stats_hazard);
     statistics_data.stage_no_send[STAGE_LS][STAGE_DOWNSTREAM] =
-        NPC_OBS(ls_stats_downstream);
+        NPC_OBS(STA_ls_stats_downstream);
     statistics_data.stage_no_send[STAGE_LS][STAGE_MEMORY] =
-        NPC_OBS(ls_stats_memory);
+        NPC_OBS(STA_ls_stats_memory);
     statistics_data.stage_no_send[STAGE_LS][STAGE_OTHER] =
-        NPC_OBS(ls_stats_other);
+        NPC_OBS(STA_ls_stats_other);
 }
 
 static InstClass classify_inst(Vysyx_25110284 *top) {
@@ -136,44 +136,44 @@ void statistics_sample(Vysyx_25110284 *top) {
 
     snapshot_stage_stats(top);
 
-    switch (NPC_OBS(ifu_cache_result)) {
+    switch (NPC_OBS(STA_ifu_cache_result)) {
     case IFU_CACHE_HIT:    statistics_data.icache_hit++;    break;
     case IFU_CACHE_MISS:   statistics_data.icache_miss++;   break;
     case IFU_CACHE_BYPASS: statistics_data.icache_bypass++; break;
     default: break;
     }
-    if (NPC_OBS(ifu_miss_wait)) statistics_data.icache_miss_wait_cycles++;
+    if (NPC_OBS(STA_ifu_miss_wait)) statistics_data.icache_miss_wait_cycles++;
 
-    if (NPC_OBS(bpu_predict_eval)) {
+    if (NPC_OBS(STA_bpu_predict_eval)) {
         statistics_data.bpu_predictions++;
-        if (NPC_OBS(bpu_predict_btb_hit))
+        if (NPC_OBS(STA_bpu_predict_btb_hit))
             statistics_data.bpu_btb_hits++;
-        if (NPC_OBS(bpu_predict_correct))
+        if (NPC_OBS(STA_bpu_predict_correct))
             statistics_data.bpu_correct++;
         else
             statistics_data.bpu_wrong++;
 
-        if (NPC_OBS(bpu_predict_is_branch)) {
+        if (NPC_OBS(STA_bpu_predict_is_branch)) {
             statistics_data.bpu_branch_predictions++;
-            if (NPC_OBS(bpu_predict_btb_hit))
+            if (NPC_OBS(STA_bpu_predict_btb_hit))
                 statistics_data.bpu_branch_btb_hits++;
-            if (NPC_OBS(bpu_predict_correct))
+            if (NPC_OBS(STA_bpu_predict_correct))
                 statistics_data.bpu_branch_correct++;
             else
                 statistics_data.bpu_branch_wrong++;
-        } else if (NPC_OBS(bpu_predict_is_jal)) {
+        } else if (NPC_OBS(STA_bpu_predict_is_jal)) {
             statistics_data.bpu_jal_predictions++;
-            if (NPC_OBS(bpu_predict_btb_hit))
+            if (NPC_OBS(STA_bpu_predict_btb_hit))
                 statistics_data.bpu_jal_btb_hits++;
-            if (NPC_OBS(bpu_predict_correct))
+            if (NPC_OBS(STA_bpu_predict_correct))
                 statistics_data.bpu_jal_correct++;
             else
                 statistics_data.bpu_jal_wrong++;
-        } else if (NPC_OBS(bpu_predict_is_jalr)) {
+        } else if (NPC_OBS(STA_bpu_predict_is_jalr)) {
             statistics_data.bpu_jalr_predictions++;
-            if (NPC_OBS(bpu_predict_btb_hit))
+            if (NPC_OBS(STA_bpu_predict_btb_hit))
                 statistics_data.bpu_jalr_btb_hits++;
-            if (NPC_OBS(bpu_predict_correct))
+            if (NPC_OBS(STA_bpu_predict_correct))
                 statistics_data.bpu_jalr_correct++;
             else
                 statistics_data.bpu_jalr_wrong++;
@@ -193,14 +193,15 @@ void statistics_sample(Vysyx_25110284 *top) {
         statistics_data.category_cycles[current_class] += instruction_cycles;
     }
 
-    if (!lsu_tracking && NPC_OBS(lsu_stalled)) {
+    if (!lsu_tracking && NPC_OBS(STA_lsu_stalled)) {
         lsu_tracking = true;
-        lsu_tracking_store = NPC_OBS(lsu_access_type) == LSU_OBS_STORE;
+        lsu_tracking_store =
+            NPC_OBS(STA_lsu_access_type) == LSU_ACCESS_STORE;
         lsu_start_cycle = current_cycle;
     }
 
     if (lsu_tracking &&
-        NPC_OBS(lsu_complete) != LSU_OBS_NONE) {
+        NPC_OBS(STA_lsu_complete) != LSU_ACCESS_NONE) {
         uint64_t latency = current_cycle - lsu_start_cycle + 1;
         if (lsu_tracking_store) {
             statistics_data.lsu_store_latency += latency;

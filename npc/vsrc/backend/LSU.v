@@ -18,43 +18,24 @@ module ysyx_25110284_LSU (
   output reg ls_to_wb_valid,
   output var ls_to_wb_bundle_t ls_to_wb_bits,
 
-  //统计
-`ifdef CONFIG_STATISTICS
-  output [1:0] observe_access_type,
-  output [1:0] observe_complete,
-  output       observe_stalled,
-`ifdef NPC_TARGET
-  output [31:0] ls_wdata,
-  output [3:0] ls_wmask,
-`endif
-`endif
-
   //总线接口
   output axi_m2s_bundle_t axi_m2s,
   input  axi_s2m_bundle_t axi_s2m
+
+  //仿真观察
+`ifndef YOSYS
+  ,
+  output [1:0] MTrace_complete,
+  output [31:0] MTrace_wdata,
+  output [3:0] MTrace_wmask
+`ifdef RTL_STATISTICS
+  ,
+  output [1:0] STA_lsu_access_type,
+  output [1:0] STA_lsu_complete,
+  output       STA_lsu_stalled
+`endif
+`endif
 );
-
-`ifdef CONFIG_STATISTICS
-  //统计
-  localparam [1:0] OBS_NONE  = 2'd0;
-  localparam [1:0] OBS_LOAD  = 2'd1;
-  localparam [1:0] OBS_STORE = 2'd2;
-  assign observe_access_type =
-      idu_bundle.is_load  ? OBS_LOAD :
-      idu_bundle.is_store ? OBS_STORE :
-                            OBS_NONE;
-  assign observe_complete =
-      lsu_r_fire ? OBS_LOAD :
-      lsu_b_fire ? OBS_STORE :
-                   OBS_NONE;
-  assign observe_stalled =
-      (observe_access_type != OBS_NONE) && ls_to_ex_stall;
-`ifdef NPC_TARGET
-  assign ls_wmask = wmask;
-  assign ls_wdata = store_data;
-`endif
-
-`endif
 
   //流水线输入
   wire [3:0] wmask;
@@ -284,4 +265,27 @@ module ysyx_25110284_LSU (
       end
     end
   end
+
+`ifndef YOSYS
+  //仿真观察
+  localparam [1:0] LSU_ACCESS_NONE  = 2'd0;
+  localparam [1:0] LSU_ACCESS_LOAD  = 2'd1;
+  localparam [1:0] LSU_ACCESS_STORE = 2'd2;
+  assign MTrace_complete =
+      lsu_r_fire ? LSU_ACCESS_LOAD :
+      lsu_b_fire ? LSU_ACCESS_STORE :
+                   LSU_ACCESS_NONE;
+  assign MTrace_wmask = wmask;
+  assign MTrace_wdata = store_data;
+`ifdef RTL_STATISTICS
+  assign STA_lsu_access_type =
+      idu_bundle.is_load  ? LSU_ACCESS_LOAD :
+      idu_bundle.is_store ? LSU_ACCESS_STORE :
+                            LSU_ACCESS_NONE;
+  assign STA_lsu_complete = MTrace_complete;
+  assign STA_lsu_stalled =
+      (STA_lsu_access_type != LSU_ACCESS_NONE) && ls_to_ex_stall;
+`endif
+`endif
+
 endmodule

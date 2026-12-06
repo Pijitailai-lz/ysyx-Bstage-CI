@@ -1,6 +1,17 @@
 `ifndef ysyx_25110284_NPC_DEFINES_V
 `define ysyx_25110284_NPC_DEFINES_V
 
+// 裸 RTL 默认作为 SoC 集成文件使用；独立 NPC 仿真必须显式定义 NPC_TARGET。
+`ifdef NPC_TARGET
+  `ifdef SOC_TARGET
+    `error "NPC_TARGET and SOC_TARGET cannot both be defined"
+  `endif
+`else
+  `ifndef SOC_TARGET
+    `define SOC_TARGET
+  `endif
+`endif
+
 //基础参数
 `define ysyx_25110284_NPC_MEM_DELAY 3'd0
 

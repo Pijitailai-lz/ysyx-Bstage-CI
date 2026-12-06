@@ -3,17 +3,17 @@
 
 #include <cstdint>
 
-enum IfuObserveStatus {
-    IFU_OBS_FETCH = 0,
-    IFU_OBS_STALL = 1,
-    IFU_OBS_AR_WAIT = 2,
-    IFU_OBS_R_WAIT = 3,
-    IFU_OBS_AR_FIRE = 4,
-    IFU_OBS_LOOKUP = 5,
-    IFU_OBS_HIT_RESP = 6,
-    IFU_OBS_FILL_RESP = 7,
-    IFU_OBS_BYPASS_RESP = 8,
-    IFU_OBS_OTHER = 9,
+enum IfuPctraceStatus {
+    IFU_PCTRACE_FETCH = 0,
+    IFU_PCTRACE_STALL = 1,
+    IFU_PCTRACE_AR_WAIT = 2,
+    IFU_PCTRACE_R_WAIT = 3,
+    IFU_PCTRACE_AR_FIRE = 4,
+    IFU_PCTRACE_LOOKUP = 5,
+    IFU_PCTRACE_HIT_RESP = 6,
+    IFU_PCTRACE_FILL_RESP = 7,
+    IFU_PCTRACE_BYPASS_RESP = 8,
+    IFU_PCTRACE_OTHER = 9,
 };
 
 enum IfuCacheResult {
@@ -23,10 +23,10 @@ enum IfuCacheResult {
     IFU_CACHE_BYPASS = 3,
 };
 
-enum LsuObserveType {
-    LSU_OBS_NONE = 0,
-    LSU_OBS_LOAD = 1,
-    LSU_OBS_STORE = 2,
+enum LsuAccessType {
+    LSU_ACCESS_NONE = 0,
+    LSU_ACCESS_LOAD = 1,
+    LSU_ACCESS_STORE = 2,
 };
 
 enum StageIndex {

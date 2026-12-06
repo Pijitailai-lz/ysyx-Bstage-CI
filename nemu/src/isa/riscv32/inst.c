@@ -86,7 +86,7 @@ static int decode_exec(Decode *s) {
 #ifdef CONFIG_ETRACE
   printf("\33[1;35m[etrace] MRET: return to mepc = 0x%08x\33[0m\n", cpu.mepc);
 #endif
-  s->dnpc = cpu.mepc;);
+  s->dnpc = cpu.mtvec;);
   INSTPAT("??????? ????? ????? 001 ????? 11100 11", csrrw , I, {
   uint32_t csr_addr = BITS(s->isa.inst, 31, 20);
   uint32_t old_val;
