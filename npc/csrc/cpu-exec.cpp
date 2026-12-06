@@ -23,7 +23,7 @@ void execute_once(Vysyx_25110284* top) {
     if (npc_state.state != NPC_RUNNING) return;
 
 #ifdef CONFIG_PC_TRACE
-    if (NPC_OBS(ifu_observe_status) == IFU_OBS_LOOKUP) {
+    if (NPC_OBS(ifu_pctrace_status) == IFU_PCTRACE_LOOKUP) {
         pctrace_record(NPC_OBS(fetch_pc));
     }
 #endif

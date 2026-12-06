@@ -136,13 +136,13 @@ void statistics_sample(Vysyx_25110284 *top) {
 
     snapshot_stage_stats(top);
 
-    switch (NPC_OBS(ifu_cache_result)) {
+    switch (NPC_OBS(STA_ifu_cache_result)) {
     case IFU_CACHE_HIT:    statistics_data.icache_hit++;    break;
     case IFU_CACHE_MISS:   statistics_data.icache_miss++;   break;
     case IFU_CACHE_BYPASS: statistics_data.icache_bypass++; break;
     default: break;
     }
-    if (NPC_OBS(ifu_miss_wait)) statistics_data.icache_miss_wait_cycles++;
+    if (NPC_OBS(STA_ifu_miss_wait)) statistics_data.icache_miss_wait_cycles++;
 
     if (NPC_OBS(STA_bpu_predict_eval)) {
         statistics_data.bpu_predictions++;
@@ -193,14 +193,15 @@ void statistics_sample(Vysyx_25110284 *top) {
         statistics_data.category_cycles[current_class] += instruction_cycles;
     }
 
-    if (!lsu_tracking && NPC_OBS(lsu_stalled)) {
+    if (!lsu_tracking && NPC_OBS(STA_lsu_stalled)) {
         lsu_tracking = true;
-        lsu_tracking_store = NPC_OBS(lsu_access_type) == LSU_OBS_STORE;
+        lsu_tracking_store =
+            NPC_OBS(STA_lsu_access_type) == LSU_ACCESS_STORE;
         lsu_start_cycle = current_cycle;
     }
 
     if (lsu_tracking &&
-        NPC_OBS(lsu_complete) != LSU_OBS_NONE) {
+        NPC_OBS(STA_lsu_complete) != LSU_ACCESS_NONE) {
         uint64_t latency = current_cycle - lsu_start_cycle + 1;
         if (lsu_tracking_store) {
             statistics_data.lsu_store_latency += latency;

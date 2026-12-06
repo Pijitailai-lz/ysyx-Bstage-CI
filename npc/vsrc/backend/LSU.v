@@ -22,18 +22,17 @@ module ysyx_25110284_LSU (
   output axi_m2s_bundle_t axi_m2s,
   input  axi_s2m_bundle_t axi_s2m
 
-  //统计
-`ifdef CONFIG_STATISTICS
+  //仿真观察
 `ifndef YOSYS
   ,
-  output [1:0] observe_access_type,
-  output [1:0] observe_complete,
-  output       observe_stalled
-`ifdef NPC_TARGET
+  output [1:0] mtrace_complete,
+  output [31:0] mtrace_wdata,
+  output [3:0] mtrace_wmask
+`ifdef RTL_STATISTICS
   ,
-  output [31:0] ls_wdata,
-  output [3:0] ls_wmask
-`endif
+  output [1:0] STA_lsu_access_type,
+  output [1:0] STA_lsu_complete,
+  output       STA_lsu_stalled
 `endif
 `endif
 );
@@ -267,26 +266,25 @@ module ysyx_25110284_LSU (
     end
   end
 
-`ifdef CONFIG_STATISTICS
 `ifndef YOSYS
-  //统计
-  localparam [1:0] OBS_NONE  = 2'd0;
-  localparam [1:0] OBS_LOAD  = 2'd1;
-  localparam [1:0] OBS_STORE = 2'd2;
-  assign observe_access_type =
-      idu_bundle.is_load  ? OBS_LOAD :
-      idu_bundle.is_store ? OBS_STORE :
-                            OBS_NONE;
-  assign observe_complete =
-      lsu_r_fire ? OBS_LOAD :
-      lsu_b_fire ? OBS_STORE :
-                   OBS_NONE;
-  assign observe_stalled =
-      (observe_access_type != OBS_NONE) && ls_to_ex_stall;
-`ifdef NPC_TARGET
-  assign ls_wmask = wmask;
-  assign ls_wdata = store_data;
-`endif
+  //仿真观察
+  localparam [1:0] LSU_ACCESS_NONE  = 2'd0;
+  localparam [1:0] LSU_ACCESS_LOAD  = 2'd1;
+  localparam [1:0] LSU_ACCESS_STORE = 2'd2;
+  assign mtrace_complete =
+      lsu_r_fire ? LSU_ACCESS_LOAD :
+      lsu_b_fire ? LSU_ACCESS_STORE :
+                   LSU_ACCESS_NONE;
+  assign mtrace_wmask = wmask;
+  assign mtrace_wdata = store_data;
+`ifdef RTL_STATISTICS
+  assign STA_lsu_access_type =
+      idu_bundle.is_load  ? LSU_ACCESS_LOAD :
+      idu_bundle.is_store ? LSU_ACCESS_STORE :
+                            LSU_ACCESS_NONE;
+  assign STA_lsu_complete = mtrace_complete;
+  assign STA_lsu_stalled =
+      (STA_lsu_access_type != LSU_ACCESS_NONE) && ls_to_ex_stall;
 `endif
 `endif
 

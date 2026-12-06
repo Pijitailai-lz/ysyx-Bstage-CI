@@ -57,7 +57,8 @@ NETLIST_DIR   := $(abspath ./sim/netlist)
 SIM_NETLIST_BUILD_DIR := $(abspath $(BUILD_DIR)/sim-iverilog-netlist)
 SIM_NETLIST_HEX := $(SIM_NETLIST_BUILD_DIR)/program.hex
 SIM_NETLIST_EXE := $(SIM_NETLIST_BUILD_DIR)/program_sim
-SIM_NETLIST_HALT_DEF := $(if $(NETLIST),$(if $(shell grep -q sim_halt "$(abspath $(NETLIST))" 2>/dev/null && echo y),-DNETLIST_HAS_SIM_HALT))
+SIM_NETLIST_FILE = $(if $(NETLIST),$(if $(wildcard $(abspath $(NETLIST)).sim),$(abspath $(NETLIST)).sim,$(abspath $(NETLIST))))
+SIM_NETLIST_HALT_DEF := $(if $(NETLIST),$(if $(shell grep -q sim_halt "$(SIM_NETLIST_FILE)" 2>/dev/null && echo y),-DNETLIST_HAS_SIM_HALT))
 PERF_SOC_CONFIG := $(abspath $(BUILD_DIR)/perf/soc.config)
 PERF_SOC_AUTOCONF := $(abspath $(BUILD_DIR)/perf/include/autoconf.h)
 YSYX_HOME    ?= $(abspath $(CURDIR)/..)
@@ -143,8 +144,8 @@ endif
 
 MY_LDFLAGS += $(SDL2_LDFLAGS)
 
-STAT_DEFINE = $(if $(filter y,$(CONFIG_STATISTICS) $(CONFIG_SOC_STATISTICS)),-DCONFIG_STATISTICS)
-VERILATOR_CFLAGS += $(STAT_DEFINE)
+RTL_STAT_DEFINE = $(if $(filter y,$(CONFIG_STATISTICS) $(CONFIG_SOC_STATISTICS)),-DRTL_STATISTICS)
+VERILATOR_CFLAGS += $(RTL_STAT_DEFINE)
 
 # FST 波形 (NPC 侧)
 ifeq ($(CONFIG_FST_WAVE), y)
@@ -246,10 +247,13 @@ verilog:
 
 lint: verilog
 	@$(VERILATOR) --lint-only --top-module ysyx_25110284 \
-	    -DSOC_TARGET $(STAT_DEFINE) -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
+	    -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
 	    $(VERILOG_FILE)
 	@$(VERILATOR) --lint-only --top-module ysyx_25110284 \
-	    -DNPC_TARGET $(STAT_DEFINE) -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
+	    -DSOC_TARGET $(RTL_STAT_DEFINE) -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
+	    $(VERILOG_FILE)
+	@$(VERILATOR) --lint-only --top-module ysyx_25110284 \
+	    -DNPC_TARGET $(RTL_STAT_DEFINE) -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
 	    $(VERILOG_FILE)
 
 sim-iverilog: verilog
@@ -271,10 +275,10 @@ sim-iverilog-netlist:
 	@$(RISCV_OBJCOPY) -I binary -O verilog \
 	    --verilog-data-width=4 --reverse-bytes=4 \
 	    $(abspath $(IMG)) $(SIM_NETLIST_HEX)
-	@$(IVERILOG) -g2012 -DNPC_TARGET -DIVERILOG $(SIM_NETLIST_HALT_DEF) -s tb \
+	@$(IVERILOG) -g2012 -Dfunctional -DNPC_TARGET -DIVERILOG $(SIM_NETLIST_HALT_DEF) -s tb \
 	    -I $(abspath ./vsrc) \
 	    -o $(SIM_NETLIST_EXE) \
-	    $(abspath $(CELLS)) $(abspath $(NETLIST)) \
+	    $(abspath $(CELLS)) $(SIM_NETLIST_FILE) \
 	    $(abspath ./vsrc/NPC_defines.v) \
 	    $(abspath ./vsrc/memory/Memory.v) $(NETLIST_DIR)/npc_tb.v
 	@$(VVP) $(SIM_NETLIST_EXE) +MEM_FILE=$(SIM_NETLIST_HEX)

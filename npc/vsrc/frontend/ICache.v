@@ -24,18 +24,17 @@ module ysyx_25110284_ICache #(
   output axi_m2s_bundle_t axi_m2s,
   input  axi_s2m_bundle_t axi_s2m
 
-  //统计
-`ifdef CONFIG_STATISTICS
+  //仿真观察
 `ifndef YOSYS
   ,
-  output       hit_event,
-  output       miss_event,
-  output       bypass_event,
-  output       lookup_phase,
-  output       hit_resp_phase,
-  output       fill_resp_phase,
-  output       bypass_resp_phase,
-  output       miss_wait_phase
+  output       pctrace_lookup_phase,
+  output       pctrace_hit_resp_phase,
+  output       pctrace_fill_resp_phase,
+  output       pctrace_bypass_resp_phase
+`ifdef RTL_STATISTICS
+  ,
+  output [1:0] STA_cache_result,
+  output       STA_miss_wait
 `endif
 `endif
 );
@@ -301,22 +300,23 @@ module ysyx_25110284_ICache #(
     end
   end
 
-`ifdef CONFIG_STATISTICS
 `ifndef YOSYS
-  //统计事件
+  // PCTrace 观察事件
   wire request_accept = req_valid && req_ready && !cancel;
-  assign hit_event = request_accept && lookup_hit;
-  assign miss_event = request_accept &&
-                      lookup_cacheable && !lookup_hit;
-  assign bypass_event = request_accept && !lookup_cacheable;
-  assign lookup_phase = request_accept;
-  assign hit_resp_phase = 1'b0;
-  assign fill_resp_phase = (state == FILL_RESP) &&
-                           request_cacheable;
-  assign bypass_resp_phase = (state == FILL_RESP) &&
-                             !request_cacheable;
-  assign miss_wait_phase = request_cacheable &&
-                           ((state == MISS_AR) || (state == MISS_R));
+  assign pctrace_lookup_phase = request_accept;
+  assign pctrace_hit_resp_phase = 1'b0;
+  assign pctrace_fill_resp_phase = (state == FILL_RESP) &&
+                                   request_cacheable;
+  assign pctrace_bypass_resp_phase = (state == FILL_RESP) &&
+                                     !request_cacheable;
+`ifdef RTL_STATISTICS
+  assign STA_cache_result =
+      (request_accept && lookup_hit) ? 2'd1 :
+      (request_accept && lookup_cacheable && !lookup_hit) ? 2'd2 :
+      (request_accept && !lookup_cacheable) ? 2'd3 :
+                                              2'd0;
+  assign STA_miss_wait = request_cacheable &&
+                         ((state == MISS_AR) || (state == MISS_R));
 `endif
 `endif
 

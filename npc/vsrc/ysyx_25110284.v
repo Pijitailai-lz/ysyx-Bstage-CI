@@ -85,8 +85,6 @@ module ysyx_25110284 #(
   axi_m2s_bundle_t soc_m2s;
   axi_s2m_bundle_t soc_s2m;
 
-  wire [31:0] ebreak_code;
-
   // ---------------------------------------------------------------- IF ---
   wire if_to_id_valid;
   wire id_to_if_stall;
@@ -140,6 +138,24 @@ module ysyx_25110284 #(
   wire [31:0] mtvec_data;
   wire [31:0] mepc_data;
 
+  wire [31:0] ebreak_code;
+
+`ifndef YOSYS
+  // 子模块输出观察信号：Icarus 要求实例化前声明。
+  wire [31:0] fetch_pc;
+  wire  [3:0] ifu_pctrace_status;
+  wire  [1:0] lsu_mtrace_complete;
+  wire [31:0] mtrace_wdata;
+  wire  [3:0] mtrace_wmask;
+`ifdef RTL_STATISTICS
+  wire  [1:0] STA_ifu_cache_result;
+  wire        STA_ifu_miss_wait;
+  wire  [1:0] STA_lsu_access_type;
+  wire  [1:0] STA_lsu_complete;
+  wire        STA_lsu_stalled;
+`endif
+`endif
+
   // ------------------------------------------------------- 全局控制 ---
   wire        redirect_valid;
   wire [31:0] redirect_target;
@@ -169,13 +185,14 @@ module ysyx_25110284 #(
     .bpu_target(bpu_target),
     .axi_m2s(ifu_m2s),
     .axi_s2m(ifu_s2m)
-`ifdef CONFIG_STATISTICS
 `ifndef YOSYS
     ,
     .fetch_pc(fetch_pc),
-    .observe_status(ifu_observe_status),
-    .observe_cache_result(ifu_cache_result),
-    .observe_miss_wait(ifu_miss_wait)
+    .pctrace_status(ifu_pctrace_status)
+`ifdef RTL_STATISTICS
+    ,
+    .STA_ifu_cache_result(STA_ifu_cache_result),
+    .STA_ifu_miss_wait(STA_ifu_miss_wait)
 `endif
 `endif
   );
@@ -291,17 +308,16 @@ module ysyx_25110284 #(
     .ls_to_wb_bits(ls_to_wb_bits),
     .axi_m2s(lsu_m2s),
     .axi_s2m(lsu_s2m)
-`ifdef CONFIG_STATISTICS
 `ifndef YOSYS
     ,
-    .observe_access_type(lsu_access_type),
-    .observe_complete(lsu_complete),
-    .observe_stalled(lsu_stalled)
-`ifdef NPC_TARGET
+    .mtrace_complete(lsu_mtrace_complete),
+    .mtrace_wdata(mtrace_wdata),
+    .mtrace_wmask(mtrace_wmask)
+`ifdef RTL_STATISTICS
     ,
-    .ls_wdata(ls_wdata),
-    .ls_wmask(ls_wmask)
-`endif
+    .STA_lsu_access_type(STA_lsu_access_type),
+    .STA_lsu_complete(STA_lsu_complete),
+    .STA_lsu_stalled(STA_lsu_stalled)
 `endif
 `endif
   );
@@ -408,22 +424,13 @@ module ysyx_25110284 #(
 
 `ifndef YOSYS
   // ======================================================== 仿真调试区 ===
-  // 顶层所有 SDB、MTRACE、统计和波形观察信号统一放在模块末尾。
-  wire [31:0] pc, inst, next_pc, fetch_pc;
+  // 子模块输出观察信号已在实例化前声明，这里放置派生调试信号。
+  wire [31:0] pc, inst, next_pc;
   wire [63:0] commit_fetch_cycle;
   wire        ls_ren, ls_wen;
   wire [31:0] alu_result;
   wire        inst_valid, illegal_inst;
-  wire  [3:0] ifu_observe_status;
-  wire  [1:0] ifu_cache_result;
-  wire        ifu_miss_wait;
-  wire  [1:0] lsu_access_type;
-  wire  [1:0] lsu_complete;
-  wire        lsu_stalled;
-`ifdef NPC_TARGET
-  wire [31:0] ls_wdata, lsu_axi_addr;
-  wire  [3:0] ls_wmask;
-`endif
+  wire [31:0] lsu_mtrace_addr;
 
   assign inst_valid = ls_to_wb_valid;
   assign pc         = ls_to_wb_bits.pc;
@@ -436,17 +443,8 @@ module ysyx_25110284 #(
   assign commit_fetch_cycle = ls_to_wb_bits.fetch_cycle;
   assign ls_ren      = ls_to_wb_bits.idu_bundle.is_load;
   assign ls_wen      = ls_to_wb_bits.idu_bundle.is_store;
-`ifndef CONFIG_STATISTICS
-  // 关闭统计时仍为 MTRACE 提供本地总线完成类型，避免观察信号悬空。
-  assign lsu_complete =
-      (lsu_s2m.rvalid && lsu_m2s.rready) ? 2'd1 :
-      (lsu_s2m.bvalid && lsu_m2s.bready) ? 2'd2 :
-                                           2'd0;
-`endif
-`ifdef NPC_TARGET
-  assign lsu_axi_addr =
-      (lsu_complete == 2'd2) ? lsu_m2s.awaddr : lsu_m2s.araddr;
-`endif
+  assign lsu_mtrace_addr =
+      (lsu_mtrace_complete == 2'd2) ? lsu_m2s.awaddr : lsu_m2s.araddr;
 
   // ------------------------------------------------------------ AXI 展开 ---
   wire        ifu_master_awvalid;
@@ -843,11 +841,17 @@ module ysyx_25110284 #(
   wire        ls_to_wb_idu_illegal_inst = ls_to_wb_bits.idu_bundle.illegal_inst;
 
   // ------------------------------------------------------------ 统计 ---
-`ifdef CONFIG_STATISTICS
+`ifdef RTL_STATISTICS
   // STA_* 仅用于统计；关闭统计后不声明。
+  // 统计专用握手副本；公共握手继续供波形、Trace 和仿真观察使用。
+  wire STA_if_to_id_fire = if_to_id_fire;
+  wire STA_id_to_ex_fire = id_to_ex_fire;
+  wire STA_ex_to_ls_fire = ex_to_ls_fire;
+  wire STA_ls_to_wb_fire = ls_to_wb_fire;
+
   // BPU 统计：JALR 按默认不跳转口径计入，但不训练 BPU。
   wire STA_bpu_predict_eval =
-      ex_to_ls_fire &&
+      STA_ex_to_ls_fire &&
       !id_to_ex_bits.exception.valid &&
       (inst_is_branch(id_to_ex_bits.idu_bundle) ||
        id_to_ex_bits.idu_bundle.is_jal ||
@@ -908,57 +912,57 @@ module ysyx_25110284 #(
   ysyx_25110284_StageStats if_stage_stats (
     .clk(clock),
     .rst(reset),
-    .stage_fire(if_to_id_fire),
-    .no_send_reason(STA_if_no_send_reason),
-    .no_input_cycles(STA_if_stats_no_input),
-    .redirect_cycles(STA_if_stats_redirect),
-    .exception_cycles(STA_if_stats_exception),
-    .hazard_cycles(STA_if_stats_hazard),
-    .downstream_stall_cycles(STA_if_stats_downstream),
-    .memory_wait_cycles(STA_if_stats_memory),
-    .other_cycles(STA_if_stats_other)
+    .STA_stage_fire(STA_if_to_id_fire),
+    .STA_no_send_reason(STA_if_no_send_reason),
+    .STA_no_input_cycles(STA_if_stats_no_input),
+    .STA_redirect_cycles(STA_if_stats_redirect),
+    .STA_exception_cycles(STA_if_stats_exception),
+    .STA_hazard_cycles(STA_if_stats_hazard),
+    .STA_downstream_stall_cycles(STA_if_stats_downstream),
+    .STA_memory_wait_cycles(STA_if_stats_memory),
+    .STA_other_cycles(STA_if_stats_other)
   );
 
   ysyx_25110284_StageStats id_stage_stats (
     .clk(clock),
     .rst(reset),
-    .stage_fire(id_to_ex_fire),
-    .no_send_reason(STA_id_no_send_reason),
-    .no_input_cycles(STA_id_stats_no_input),
-    .redirect_cycles(STA_id_stats_redirect),
-    .exception_cycles(STA_id_stats_exception),
-    .hazard_cycles(STA_id_stats_hazard),
-    .downstream_stall_cycles(STA_id_stats_downstream),
-    .memory_wait_cycles(STA_id_stats_memory),
-    .other_cycles(STA_id_stats_other)
+    .STA_stage_fire(STA_id_to_ex_fire),
+    .STA_no_send_reason(STA_id_no_send_reason),
+    .STA_no_input_cycles(STA_id_stats_no_input),
+    .STA_redirect_cycles(STA_id_stats_redirect),
+    .STA_exception_cycles(STA_id_stats_exception),
+    .STA_hazard_cycles(STA_id_stats_hazard),
+    .STA_downstream_stall_cycles(STA_id_stats_downstream),
+    .STA_memory_wait_cycles(STA_id_stats_memory),
+    .STA_other_cycles(STA_id_stats_other)
   );
 
   ysyx_25110284_StageStats ex_stage_stats (
     .clk(clock),
     .rst(reset),
-    .stage_fire(ex_to_ls_fire),
-    .no_send_reason(STA_ex_no_send_reason),
-    .no_input_cycles(STA_ex_stats_no_input),
-    .redirect_cycles(STA_ex_stats_redirect),
-    .exception_cycles(STA_ex_stats_exception),
-    .hazard_cycles(STA_ex_stats_hazard),
-    .downstream_stall_cycles(STA_ex_stats_downstream),
-    .memory_wait_cycles(STA_ex_stats_memory),
-    .other_cycles(STA_ex_stats_other)
+    .STA_stage_fire(STA_ex_to_ls_fire),
+    .STA_no_send_reason(STA_ex_no_send_reason),
+    .STA_no_input_cycles(STA_ex_stats_no_input),
+    .STA_redirect_cycles(STA_ex_stats_redirect),
+    .STA_exception_cycles(STA_ex_stats_exception),
+    .STA_hazard_cycles(STA_ex_stats_hazard),
+    .STA_downstream_stall_cycles(STA_ex_stats_downstream),
+    .STA_memory_wait_cycles(STA_ex_stats_memory),
+    .STA_other_cycles(STA_ex_stats_other)
   );
 
   ysyx_25110284_StageStats ls_stage_stats (
     .clk(clock),
     .rst(reset),
-    .stage_fire(ls_to_wb_fire),
-    .no_send_reason(STA_ls_no_send_reason),
-    .no_input_cycles(STA_ls_stats_no_input),
-    .redirect_cycles(STA_ls_stats_redirect),
-    .exception_cycles(STA_ls_stats_exception),
-    .hazard_cycles(STA_ls_stats_hazard),
-    .downstream_stall_cycles(STA_ls_stats_downstream),
-    .memory_wait_cycles(STA_ls_stats_memory),
-    .other_cycles(STA_ls_stats_other)
+    .STA_stage_fire(STA_ls_to_wb_fire),
+    .STA_no_send_reason(STA_ls_no_send_reason),
+    .STA_no_input_cycles(STA_ls_stats_no_input),
+    .STA_redirect_cycles(STA_ls_stats_redirect),
+    .STA_exception_cycles(STA_ls_stats_exception),
+    .STA_hazard_cycles(STA_ls_stats_hazard),
+    .STA_downstream_stall_cycles(STA_ls_stats_downstream),
+    .STA_memory_wait_cycles(STA_ls_stats_memory),
+    .STA_other_cycles(STA_ls_stats_other)
   );
 `endif
 `endif

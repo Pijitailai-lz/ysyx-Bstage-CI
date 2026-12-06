@@ -28,20 +28,26 @@ module ysyx_25110284_IFU #(
   output axi_m2s_bundle_t axi_m2s,
   input  axi_s2m_bundle_t axi_s2m
 
-  //统计
-`ifdef CONFIG_STATISTICS
+  //仿真观察
 `ifndef YOSYS
   ,
   output [31:0] fetch_pc,
-  output reg [3:0] observe_status,
-  output [1:0] observe_cache_result,
-  output       observe_miss_wait
+  output reg [3:0] pctrace_status
+
+`ifdef RTL_STATISTICS
+  ,
+  output [1:0] STA_ifu_cache_result,
+  output       STA_ifu_miss_wait
 `endif
 `endif
 );
 
 `ifndef YOSYS
   reg [63:0] sim_cycle;
+  wire cache_pctrace_lookup_phase;
+  wire cache_pctrace_hit_resp_phase;
+  wire cache_pctrace_fill_resp_phase;
+  wire cache_pctrace_bypass_resp_phase;
 `endif
 
   //cache请求和响应
@@ -170,74 +176,55 @@ module ysyx_25110284_IFU #(
     .resp_error(cache_resp_error),
     .axi_m2s(axi_m2s),
     .axi_s2m(axi_s2m)
-`ifdef CONFIG_STATISTICS
 `ifndef YOSYS
     ,
-    .hit_event(cache_hit_event),
-    .miss_event(cache_miss_event),
-    .bypass_event(cache_bypass_event),
-    .lookup_phase(cache_lookup_phase),
-    .hit_resp_phase(cache_hit_resp_phase),
-    .fill_resp_phase(cache_fill_resp_phase),
-    .bypass_resp_phase(cache_bypass_resp_phase),
-    .miss_wait_phase(cache_miss_wait_phase)
+    .pctrace_lookup_phase(cache_pctrace_lookup_phase),
+    .pctrace_hit_resp_phase(cache_pctrace_hit_resp_phase),
+    .pctrace_fill_resp_phase(cache_pctrace_fill_resp_phase),
+    .pctrace_bypass_resp_phase(cache_pctrace_bypass_resp_phase)
+`ifdef RTL_STATISTICS
+    ,
+    .STA_cache_result(STA_ifu_cache_result),
+    .STA_miss_wait(STA_ifu_miss_wait)
 `endif
 `endif
   );
 
-`ifdef CONFIG_STATISTICS
 `ifndef YOSYS
-  //统计
+  //仿真观察
   assign fetch_pc = if_to_id_bits.pc;
 
-  wire cache_hit_event;
-  wire cache_miss_event;
-  wire cache_bypass_event;
-  wire cache_lookup_phase;
-  wire cache_hit_resp_phase;
-  wire cache_fill_resp_phase;
-  wire cache_bypass_resp_phase;
-  wire cache_miss_wait_phase;
-
-  localparam [3:0] OBS_FETCH       = 4'd0;
-  localparam [3:0] OBS_STALL       = 4'd1;
-  localparam [3:0] OBS_AR_WAIT     = 4'd2;
-  localparam [3:0] OBS_R_WAIT      = 4'd3;
-  localparam [3:0] OBS_AR_FIRE     = 4'd4;
-  localparam [3:0] OBS_LOOKUP      = 4'd5;
-  localparam [3:0] OBS_HIT_RESP    = 4'd6;
-  localparam [3:0] OBS_FILL_RESP   = 4'd7;
-  localparam [3:0] OBS_BYPASS_RESP = 4'd8;
-  localparam [3:0] OBS_OTHER       = 4'd9;
+  localparam [3:0] PCTRACE_FETCH       = 4'd0;
+  localparam [3:0] PCTRACE_STALL       = 4'd1;
+  localparam [3:0] PCTRACE_AR_WAIT     = 4'd2;
+  localparam [3:0] PCTRACE_R_WAIT      = 4'd3;
+  localparam [3:0] PCTRACE_AR_FIRE     = 4'd4;
+  localparam [3:0] PCTRACE_LOOKUP      = 4'd5;
+  localparam [3:0] PCTRACE_HIT_RESP    = 4'd6;
+  localparam [3:0] PCTRACE_FILL_RESP   = 4'd7;
+  localparam [3:0] PCTRACE_BYPASS_RESP = 4'd8;
+  localparam [3:0] PCTRACE_OTHER       = 4'd9;
 
   always @(*) begin
-    observe_status = OBS_OTHER;
+    pctrace_status = PCTRACE_OTHER;
     if (if_to_id_fire)
-      observe_status = OBS_FETCH;
+      pctrace_status = PCTRACE_FETCH;
     else if (if_to_id_valid && id_to_if_stall)
-      observe_status = OBS_STALL;
+      pctrace_status = PCTRACE_STALL;
     else if (axi_m2s.arvalid && !axi_s2m.arready)
-      observe_status = OBS_AR_WAIT;
+      pctrace_status = PCTRACE_AR_WAIT;
     else if (axi_m2s.rready && !axi_s2m.rvalid)
-      observe_status = OBS_R_WAIT;
+      pctrace_status = PCTRACE_R_WAIT;
     else if (axi_m2s.arvalid && axi_s2m.arready)
-      observe_status = OBS_AR_FIRE;
-    else if (cache_lookup_phase)
-      observe_status = OBS_LOOKUP;
-    else if (cache_hit_resp_phase)
-      observe_status = OBS_HIT_RESP;
-    else if (cache_fill_resp_phase)
-      observe_status = OBS_FILL_RESP;
-    else if (cache_bypass_resp_phase)
-      observe_status = OBS_BYPASS_RESP;
+      pctrace_status = PCTRACE_AR_FIRE;
+    else if (cache_pctrace_lookup_phase)
+      pctrace_status = PCTRACE_LOOKUP;
+    else if (cache_pctrace_hit_resp_phase)
+      pctrace_status = PCTRACE_HIT_RESP;
+    else if (cache_pctrace_fill_resp_phase)
+      pctrace_status = PCTRACE_FILL_RESP;
+    else if (cache_pctrace_bypass_resp_phase)
+      pctrace_status = PCTRACE_BYPASS_RESP;
   end
-
-  assign observe_cache_result =
-      cache_hit_event    ? 2'd1 :
-      cache_miss_event   ? 2'd2 :
-      cache_bypass_event ? 2'd3 :
-                           2'd0;
-  assign observe_miss_wait = cache_miss_wait_phase;
-`endif
 `endif
 endmodule
