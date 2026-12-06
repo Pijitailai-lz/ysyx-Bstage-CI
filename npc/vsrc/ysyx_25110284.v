@@ -88,7 +88,7 @@ module ysyx_25110284 #(
   wire [31:0] ebreak_code;
 
 `ifndef YOSYS
-  // 仅供仿真波形观察，不参与模块连接和综合。
+  //debug
   wire        ifu_master_awvalid;
   wire [31:0] ifu_master_awaddr ;
   wire  [3:0] ifu_master_awid   ;
