@@ -20,8 +20,14 @@ module ysyx_25110284_ICache #(
   output [31:0] resp_inst,
   output       resp_error,
 
+  //总线接口
+  output axi_m2s_bundle_t axi_m2s,
+  input  axi_s2m_bundle_t axi_s2m
+
   //统计
 `ifdef CONFIG_STATISTICS
+`ifndef YOSYS
+  ,
   output       hit_event,
   output       miss_event,
   output       bypass_event,
@@ -29,12 +35,9 @@ module ysyx_25110284_ICache #(
   output       hit_resp_phase,
   output       fill_resp_phase,
   output       bypass_resp_phase,
-  output       miss_wait_phase,
+  output       miss_wait_phase
 `endif
-
-  //总线接口
-  output axi_m2s_bundle_t axi_m2s,
-  input  axi_s2m_bundle_t axi_s2m
+`endif
 );
 
   //容量参数
@@ -164,24 +167,6 @@ module ysyx_25110284_ICache #(
   assign resp_error = direct_hit_fire
                     ? 1'b0
                     : response_error;
-
-
-`ifdef CONFIG_STATISTICS
-  //统计事件
-  wire request_accept = req_valid && req_ready && !cancel;
-  assign hit_event = request_accept && lookup_hit;
-  assign miss_event = request_accept &&
-                      lookup_cacheable && !lookup_hit;
-  assign bypass_event = request_accept && !lookup_cacheable;
-  assign lookup_phase = request_accept;
-  assign hit_resp_phase = 1'b0;
-  assign fill_resp_phase = (state == FILL_RESP) &&
-                           request_cacheable;
-  assign bypass_resp_phase = (state == FILL_RESP) &&
-                             !request_cacheable;
-  assign miss_wait_phase = request_cacheable &&
-                           ((state == MISS_AR) || (state == MISS_R));
-`endif
 
   //总线请求
   always @(*) begin
@@ -315,5 +300,24 @@ module ysyx_25110284_ICache #(
       endcase
     end
   end
+
+`ifdef CONFIG_STATISTICS
+`ifndef YOSYS
+  //统计事件
+  wire request_accept = req_valid && req_ready && !cancel;
+  assign hit_event = request_accept && lookup_hit;
+  assign miss_event = request_accept &&
+                      lookup_cacheable && !lookup_hit;
+  assign bypass_event = request_accept && !lookup_cacheable;
+  assign lookup_phase = request_accept;
+  assign hit_resp_phase = 1'b0;
+  assign fill_resp_phase = (state == FILL_RESP) &&
+                           request_cacheable;
+  assign bypass_resp_phase = (state == FILL_RESP) &&
+                             !request_cacheable;
+  assign miss_wait_phase = request_cacheable &&
+                           ((state == MISS_AR) || (state == MISS_R));
+`endif
+`endif
 
 endmodule

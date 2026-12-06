@@ -18,43 +18,25 @@ module ysyx_25110284_LSU (
   output reg ls_to_wb_valid,
   output var ls_to_wb_bundle_t ls_to_wb_bits,
 
-  //统计
-`ifdef CONFIG_STATISTICS
-  output [1:0] observe_access_type,
-  output [1:0] observe_complete,
-  output       observe_stalled,
-`ifdef NPC_TARGET
-  output [31:0] ls_wdata,
-  output [3:0] ls_wmask,
-`endif
-`endif
-
   //总线接口
   output axi_m2s_bundle_t axi_m2s,
   input  axi_s2m_bundle_t axi_s2m
-);
 
-`ifdef CONFIG_STATISTICS
   //统计
-  localparam [1:0] OBS_NONE  = 2'd0;
-  localparam [1:0] OBS_LOAD  = 2'd1;
-  localparam [1:0] OBS_STORE = 2'd2;
-  assign observe_access_type =
-      idu_bundle.is_load  ? OBS_LOAD :
-      idu_bundle.is_store ? OBS_STORE :
-                            OBS_NONE;
-  assign observe_complete =
-      lsu_r_fire ? OBS_LOAD :
-      lsu_b_fire ? OBS_STORE :
-                   OBS_NONE;
-  assign observe_stalled =
-      (observe_access_type != OBS_NONE) && ls_to_ex_stall;
+`ifdef CONFIG_STATISTICS
+`ifndef YOSYS
+  ,
+  output [1:0] observe_access_type,
+  output [1:0] observe_complete,
+  output       observe_stalled
 `ifdef NPC_TARGET
-  assign ls_wmask = wmask;
-  assign ls_wdata = store_data;
+  ,
+  output [31:0] ls_wdata,
+  output [3:0] ls_wmask
 `endif
-
 `endif
+`endif
+);
 
   //流水线输入
   wire [3:0] wmask;
@@ -284,4 +266,28 @@ module ysyx_25110284_LSU (
       end
     end
   end
+
+`ifdef CONFIG_STATISTICS
+`ifndef YOSYS
+  //统计
+  localparam [1:0] OBS_NONE  = 2'd0;
+  localparam [1:0] OBS_LOAD  = 2'd1;
+  localparam [1:0] OBS_STORE = 2'd2;
+  assign observe_access_type =
+      idu_bundle.is_load  ? OBS_LOAD :
+      idu_bundle.is_store ? OBS_STORE :
+                            OBS_NONE;
+  assign observe_complete =
+      lsu_r_fire ? OBS_LOAD :
+      lsu_b_fire ? OBS_STORE :
+                   OBS_NONE;
+  assign observe_stalled =
+      (observe_access_type != OBS_NONE) && ls_to_ex_stall;
+`ifdef NPC_TARGET
+  assign ls_wmask = wmask;
+  assign ls_wdata = store_data;
+`endif
+`endif
+`endif
+
 endmodule

@@ -1,6 +1,7 @@
 `include "NPC_defines.v"
 
 `ifdef CONFIG_STATISTICS
+`ifndef YOSYS
 module ysyx_25110284_StageStats (
   input clk,
   input rst,
@@ -48,4 +49,5 @@ module ysyx_25110284_StageStats (
   end
 
 endmodule
+`endif
 `endif
