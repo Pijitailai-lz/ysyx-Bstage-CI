@@ -106,7 +106,8 @@ ifeq ($(TARGET),soc)
   TARGET_INC = -I$(YSYXSOC_PERIP)/uart16550/rtl \
                -I$(YSYXSOC_PERIP)/spi/rtl \
                -I$(abspath ./vsrc)
-  CSRCS      = $(shell find $(abspath ./csrc_soc) -name "*.cpp")
+  CSRCS      = $(shell find $(abspath ./csrc_soc) -name "*.cpp") \
+               $(abspath ./csrc/disasm.cpp)
   SIM_INC    = -I$(abspath ./csrc_soc)
   OBJ_DIR    = $(BUILD_DIR)/obj_dir_soc
 else

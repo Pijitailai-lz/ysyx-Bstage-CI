@@ -1,5 +1,4 @@
 #include "soc.h"
-#include <signal.h>
 
 #define ANSI_FG_BLUE   "\033[1;34m"
 #define ANSI_FG_CYAN   "\033[1;36m"
@@ -24,11 +23,6 @@ static inline bool difftest_memory_addr(uint32_t addr) {
 #endif
 
 uint64_t g_exec_cycles = 0;
-static volatile sig_atomic_t soc_stop_requested = 0;
-
-static void soc_handle_sigint(int) {
-    soc_stop_requested = 1;
-}
 
 void soc_tick(VysyxSoCFull *top) {
     bool was_running = SoC_state.state == SoC_RUNNING;
@@ -39,6 +33,12 @@ void soc_tick(VysyxSoCFull *top) {
 
 #ifdef CONFIG_SOC_STATISTICS
     if (was_running) statistics_sample(top);
+#endif
+#ifdef CONFIG_SOC_ITRACE
+    if (was_running) soc_itrace(top);
+#endif
+#ifdef CONFIG_SOC_FTRACE
+    if (was_running) soc_ftrace(top);
 #endif
 
     top->clock = 1; top->eval();
@@ -100,16 +100,9 @@ void soc_execute(VysyxSoCFull *top) {
         printf("Simulation has already ended.\n");
         return;
     }
-
-    signal(SIGINT, soc_handle_sigint);
-    soc_stop_requested = 0;
     SoC_state.state = SoC_RUNNING;
-    while (SoC_state.state == SoC_RUNNING && !soc_stop_requested) {
+    while (SoC_state.state == SoC_RUNNING) {
         soc_tick(top);
-    }
-    if (soc_stop_requested) {
-        soc_stop_requested = 0;
-        SoC_state.state = SoC_STOP;
     }
 
     switch (SoC_state.state) {

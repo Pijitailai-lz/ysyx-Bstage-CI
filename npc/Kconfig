@@ -40,12 +40,6 @@ config STATISTICS
       LSU latency and related performance counters.
 
 menu "Tracing"
-config PC_TRACE
-    bool "Write accepted PC sequence to build/pc.trace"
-    default n
-    help
-      Record one fetched PC for each accepted instruction-cache request.
-      The trace is written to build/pc.trace.
 
 config FST_WAVE
     bool "Enable FST waveform tracing"
@@ -60,14 +54,6 @@ config ITRACE
     help
       Enable the instruction tracer to log every executed instruction.
 
-config BTRACE
-    bool "Write committed branch trace to build/btrace.txt"
-    default n
-    help
-      Record every committed conditional branch as:
-      pc, instruction, actual next pc, and taken.
-      The trace is written to build/btrace.txt.
-
 config MTRACE
     bool "Enable memory tracer (MTrace)"
     default n
@@ -79,10 +65,25 @@ config FTRACE
     default n
     help
       Enable function call/return tracing based on ELF symbols.
+
+config BTRACE
+    bool "Write committed branch trace to build/btrace.txt"
+    default n
+    help
+      Record every committed conditional branch as:
+      pc, instruction, actual next pc, and taken.
+      The trace is written to build/btrace.txt.
+
+config PC_TRACE
+    bool "Write accepted PC sequence to build/pc.trace"
+    default n
+    help
+      Record one fetched PC for each accepted instruction-cache request.
+      The trace is written to build/pc.trace.
 endmenu
 
 config DIFFTEST
-    bool "Enable diff testing"
+    bool "Enable difftest"
     default n
     help
       Enable diff testing to compare the output of the program with NEMU.
@@ -108,6 +109,13 @@ config SOC_BATCH
       Run the loaded program automatically until it halts.
       Disable this option to use the interactive SoC SDB.
 
+config SOC_STATISTICS
+    bool "Enable statistics output"
+    default n
+    help
+      Print committed instruction count, execution cycles and IPC
+      when the SoC simulation exits.
+
 config SOC_FST_WAVE
     bool "Enable SoC FST waveform tracing"
     default n
@@ -115,8 +123,22 @@ config SOC_FST_WAVE
       Write the full ysyxSoC waveform to build/soc-wave.fst.
       This significantly slows simulation and should be disabled for CI.
 
+config SOC_FTRACE
+    bool "Enable SoC Ftrace"
+    default n
+    help
+      Trace committed function calls and returns from the CPU inside ysyxSoC.
+      The AM run command must provide the matching ELF file.
+
+config SOC_ITRACE
+    bool "Enable SoC Itrace"
+    default n
+    help
+      Print each instruction committed by the CPU inside ysyxSoC.
+      This significantly slows simulation and should be disabled for CI.
+
 config SOC_DIFFTEST
-    bool "Enable diff testing (NEMU)"
+    bool "Enable difftest (NEMU)"
     default n
     help
       Compare the DUT with NEMU instruction by instruction.
@@ -134,13 +156,6 @@ config SOC_NVBOARD
       PS2_CLK/PS2_DAT, and VGA uses the NVBoard VGA pins.
       This is enabled by default because CI verifies the SoC through
       NVBoard's standard input/output backend.
-
-config SOC_STATISTICS
-    bool "Enable statistics output"
-    default n
-    help
-      Print committed instruction count, execution cycles and IPC
-      when the SoC simulation exits.
 
 endmenu
 
