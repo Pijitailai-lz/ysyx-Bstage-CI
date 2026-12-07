@@ -151,7 +151,10 @@ extern "C" void pmem_write_dpi(int waddr, int wdata, unsigned char wmask) {
 }
 
 void itrace(Vysyx_25110284* top) {
-    if(!top->reset){
+    if (top->reset || !NPC_OBS(inst_valid)) {
+        return;
+    }
+
     char buf[128];
     uint32_t pc = NPC_OBS(pc);
     uint32_t inst = NPC_OBS(inst);
@@ -159,7 +162,6 @@ void itrace(Vysyx_25110284* top) {
     uint8_t *byte = (uint8_t *)&inst;
     printf("\033[1;33m[Itrace]\033[0m 0x%08x:  %02x %02x %02x %02x    \033[1;33m%-20s\033[0m\n", 
         pc, byte[0], byte[1], byte[2], byte[3], buf);
-    }
 }
 
 void mtrace(Vysyx_25110284* top) {

@@ -108,6 +108,13 @@ config SOC_BATCH
       Run the loaded program automatically until it halts.
       Disable this option to use the interactive SoC SDB.
 
+config SOC_FST_WAVE
+    bool "Enable SoC FST waveform tracing"
+    default n
+    help
+      Write the full ysyxSoC waveform to build/soc-wave.fst.
+      This significantly slows simulation and should be disabled for CI.
+
 config SOC_DIFFTEST
     bool "Enable diff testing (NEMU)"
     default n

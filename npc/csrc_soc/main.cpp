@@ -7,6 +7,10 @@ long img_size = 0;
 bool is_skip_difftest = false;
 #endif
 SoC_State SoC_state = { .state = SoC_STOP };
+#ifdef CONFIG_SOC_FST_WAVE
+VerilatedFstC *soc_tfp = NULL;
+uint64_t soc_sim_time = 0;
+#endif
 
 extern "C" void notify_ebreak(int ebreak_code, int pc) {
     SoC_state.state    = SoC_END;
@@ -95,9 +99,25 @@ int main(int argc, char **argv) {
     img_size=soc_load_image(bin_file);
 
     Verilated::commandArgs(argc, argv);
+#ifdef CONFIG_SOC_FST_WAVE
+    Verilated::traceEverOn(true);
+#endif
 
     VysyxSoCFull *top = new VysyxSoCFull();
     g_top = top;
+
+#ifdef CONFIG_SOC_FST_WAVE
+    soc_tfp = new VerilatedFstC();
+    top->trace(soc_tfp, 99);
+    const char *npc_home = getenv("NPC_HOME");
+    char wave_path[PATH_MAX];
+    int path_len = snprintf(wave_path, sizeof(wave_path),
+                            "%s/build/soc-wave.fst",
+                            npc_home != NULL ? npc_home : ".");
+    assert(path_len > 0 && path_len < (int)sizeof(wave_path));
+    soc_tfp->open(wave_path);
+    printf("SoC waveform: %s\n", wave_path);
+#endif
 
 #ifdef CONFIG_SOC_NVBOARD
     soc_nvboard_init(top);
@@ -126,6 +146,11 @@ int main(int argc, char **argv) {
 
 #ifdef CONFIG_SOC_NVBOARD
     nvboard_quit();
+#endif
+#ifdef CONFIG_SOC_FST_WAVE
+    soc_tfp->close();
+    delete soc_tfp;
+    soc_tfp = NULL;
 #endif
     delete top;
     return ret;

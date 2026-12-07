@@ -36,7 +36,13 @@ void soc_tick(VysyxSoCFull *top) {
 #endif
 
     top->clock = 1; top->eval();
+#ifdef CONFIG_SOC_FST_WAVE
+    soc_tfp->dump(soc_sim_time++);
+#endif
     top->clock = 0; top->eval();
+#ifdef CONFIG_SOC_FST_WAVE
+    soc_tfp->dump(soc_sim_time++);
+#endif
 
     if (was_running) g_exec_cycles++;
     g_cycle++;
