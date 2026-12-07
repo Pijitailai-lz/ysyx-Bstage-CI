@@ -16,9 +16,13 @@
 #include "VysyxSoCFull___024root.h"
 #include <readline/readline.h>
 #include <readline/history.h>
+#include <limits.h>
 
 #include "VysyxSoCFull.h"
 #include "verilated.h"
+#ifdef CONFIG_SOC_FST_WAVE
+#include "verilated_fst_c.h"
+#endif
 #include "../include/statistics_types.h"
 
 // 地址映射  ysyxSoC/src/SoC.scala
@@ -57,6 +61,10 @@ extern std::vector<uint8_t> mrom;   // 保留的 MROM 后端，不再加载启�
 extern std::vector<uint8_t> flash;   // flash 的内容(原始字节)
 extern uint64_t g_cycle;             // 已仿真的时钟周期数
 extern uint64_t g_exec_cycles;
+#ifdef CONFIG_SOC_FST_WAVE
+extern VerilatedFstC *soc_tfp;
+extern uint64_t soc_sim_time;
+#endif
 
 void soc_reset(VysyxSoCFull *top);
 void soc_tick(VysyxSoCFull *top);
