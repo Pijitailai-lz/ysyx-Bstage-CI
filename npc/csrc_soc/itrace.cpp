@@ -1,5 +1,7 @@
 #include "soc.h"
 
+#ifdef CONFIG_SOC_ITRACE
+
 #define CPU_ITRACE(name) \
   (top->rootp->ysyxSoCFull__DOT__asic__DOT__cpu__DOT__cpu__DOT__##name)
 
@@ -18,3 +20,5 @@ void soc_itrace(VysyxSoCFull *top) {
            "%02x %02x %02x %02x    \033[1;33m%-20s\033[0m\n",
            pc, byte[0], byte[1], byte[2], byte[3], buf);
 }
+
+#endif

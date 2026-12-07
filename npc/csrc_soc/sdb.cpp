@@ -7,6 +7,46 @@ static uint32_t cpu_pc(VysyxSoCFull *top) {
     return top->rootp->ysyxSoCFull__DOT__asic__DOT__cpu__DOT__cpu__DOT__pc;
 }
 
+static uint32_t cpu_gpr(int index) {
+    return g_top->rootp->ysyxSoCFull__DOT__asic__DOT__cpu__DOT__cpu__DOT__regfile_inst__DOT__rf[index];
+}
+
+static uint32_t cpu_csr_mstatus() {
+    return g_top->rootp->ysyxSoCFull__DOT__asic__DOT__cpu__DOT__cpu__DOT__csr_inst__DOT__mstatus;
+}
+
+static uint32_t cpu_csr_mtvec() {
+    return g_top->rootp->ysyxSoCFull__DOT__asic__DOT__cpu__DOT__cpu__DOT__csr_inst__DOT__mtvec;
+}
+
+static uint32_t cpu_csr_mepc() {
+    return g_top->rootp->ysyxSoCFull__DOT__asic__DOT__cpu__DOT__cpu__DOT__csr_inst__DOT__mepc;
+}
+
+static uint32_t cpu_csr_mcause() {
+    return g_top->rootp->ysyxSoCFull__DOT__asic__DOT__cpu__DOT__cpu__DOT__csr_inst__DOT__mcause;
+}
+
+static void soc_reg_display() {
+    static const char *reg_name[16] = {
+        "$0", "ra", "sp", "gp", "tp", "t0", "t1", "t2",
+        "s0", "s1", "a0", "a1", "a2", "a3", "a4", "a5"
+    };
+    printf("\n--------------- SoC CPU Registers ---------------\n");
+    for (int i = 0; i < 16; i++) {
+        printf("%-3s: 0x%08x  ", reg_name[i], cpu_gpr(i));
+        if ((i + 1) % 4 == 0) {
+            printf("\n");
+        }
+    }
+    printf("pc      : 0x%08x\n", cpu_pc(g_top));
+    printf("mstatus : 0x%08x\n", cpu_csr_mstatus());
+    printf("mtvec   : 0x%08x\n", cpu_csr_mtvec());
+    printf("mepc    : 0x%08x\n", cpu_csr_mepc());
+    printf("mcause  : 0x%08x\n", cpu_csr_mcause());
+    printf("--------------------------------------------------\n");
+}
+
 static int cmd_q(char *args) {
     return -1;
 }
@@ -46,6 +86,11 @@ static int cmd_c(char *args) {
     return 0;
 }
 
+static int cmd_info(char *args) {
+    soc_reg_display();
+    return 0;
+}
+
 static struct {
     const char *name;
     const char *description;
@@ -54,6 +99,7 @@ static struct {
     { "q", "Exit NPC", cmd_q },
     { "si", "Step into the next instruction", cmd_si },
     { "c",  "Continue execution",             cmd_c  },
+    { "info", "Display CPU registers",        cmd_info },
 };
 
 #define NR_CMD (sizeof(cmd_table) / sizeof(cmd_table[0]))
