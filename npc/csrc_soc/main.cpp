@@ -77,6 +77,9 @@ static void soc_nvboard_init(VysyxSoCFull *top) {
 
 int main(int argc, char **argv) {
     const char *bin_file = NULL;
+#ifdef CONFIG_SOC_FTRACE
+    const char *elf_file = NULL;
+#endif
 #ifdef CONFIG_SOC_DIFFTEST
     char *diff_so_file = NULL;
 #endif
@@ -85,6 +88,11 @@ int main(int argc, char **argv) {
         if (strstr(argv[i], ".bin")) {
             bin_file = argv[i];
         }
+#ifdef CONFIG_SOC_FTRACE
+        else if (strstr(argv[i], ".elf")) {
+            elf_file = argv[i];
+        }
+#endif
 #ifdef CONFIG_SOC_DIFFTEST
         else if (strcmp(argv[i], "--diff") == 0 && i + 1 < argc) {
             diff_so_file = argv[++i];
@@ -126,6 +134,13 @@ int main(int argc, char **argv) {
     welcome();
     soc_reset(top);
 
+#ifdef CONFIG_SOC_FTRACE
+    if (elf_file != NULL) {
+        soc_init_ftrace(elf_file);
+    } else {
+        printf("\033[1;33m[ftrace] Warning: No ELF file provided.\033[0m\n");
+    }
+#endif
 
 #ifdef CONFIG_SOC_DIFFTEST
     if (diff_so_file != NULL) {

@@ -69,6 +69,10 @@ extern uint64_t soc_sim_time;
 void soc_reset(VysyxSoCFull *top);
 void soc_tick(VysyxSoCFull *top);
 void soc_execute(VysyxSoCFull *top);
+#ifdef CONFIG_SOC_FTRACE
+void soc_init_ftrace(const char *elf_file);
+void soc_ftrace(VysyxSoCFull *top);
+#endif
 #ifdef CONFIG_SOC_STATISTICS
 void statistics_sample(VysyxSoCFull *top);
 void statistics(void);

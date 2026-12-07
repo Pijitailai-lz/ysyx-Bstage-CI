@@ -115,6 +115,13 @@ config SOC_FST_WAVE
       Write the full ysyxSoC waveform to build/soc-wave.fst.
       This significantly slows simulation and should be disabled for CI.
 
+config SOC_FTRACE
+    bool "Enable SoC function tracing"
+    default n
+    help
+      Trace committed function calls and returns from the CPU inside ysyxSoC.
+      The AM run command must provide the matching ELF file.
+
 config SOC_DIFFTEST
     bool "Enable diff testing (NEMU)"
     default n

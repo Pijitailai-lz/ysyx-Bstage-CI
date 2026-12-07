@@ -34,6 +34,9 @@ void soc_tick(VysyxSoCFull *top) {
 #ifdef CONFIG_SOC_STATISTICS
     if (was_running) statistics_sample(top);
 #endif
+#ifdef CONFIG_SOC_FTRACE
+    if (was_running) soc_ftrace(top);
+#endif
 
     top->clock = 1; top->eval();
 #ifdef CONFIG_SOC_FST_WAVE
