@@ -63,7 +63,8 @@ void execute_once(Vysyx_25110284* top) {
     total_exec_cycles++;
 
 #ifdef CONFIG_DIFFTEST
-    if (committing && ref_difftest_exec != NULL) {
+    if (committing && npc_state.state == NPC_RUNNING &&
+        ref_difftest_exec != NULL) {
         commit_pc = commit_pc_current;
         if (dev_access) difftest_skip_ref();
         difftest(commit_next_pc_current);
