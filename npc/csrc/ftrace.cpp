@@ -112,6 +112,10 @@ void check_ftrace(uint32_t pc, uint32_t target, bool is_call, bool is_ret) {
 }
 
 void ftrace(Vysyx_25110284* top) {
+    if (top->reset || !NPC_OBS(inst_valid)) {
+        return;
+    }
+
     uint32_t inst = NPC_OBS(inst);
     uint32_t pc = NPC_OBS(pc);
     uint32_t next_pc = NPC_OBS(next_pc);
