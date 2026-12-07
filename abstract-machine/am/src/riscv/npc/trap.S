@@ -53,7 +53,7 @@ __am_asm_trap:
   STORE t2, OFFSET_EPC(sp)
 
   mv a0, sp
-  call __am_irq_handle
+  call __am_asm_trap
   mv sp, a0
 
   LOAD t1, OFFSET_STATUS(sp)

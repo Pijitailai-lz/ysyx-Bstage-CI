@@ -16,101 +16,9 @@ module ysyx_25110284_ALU (
   wire [31:0] rs1_data = id_to_ex_bits.rs1_data;
   wire [31:0] rs2_data = id_to_ex_bits.rs2_data;
 
-  //使用立即数作为第二个操作数的指令
-  wire use_immediate_operand =
-      idu_bundle.is_addi  ||
-      idu_bundle.is_andi  ||
-      idu_bundle.is_ori   ||
-      idu_bundle.is_xori  ||
-      idu_bundle.is_slti  ||
-      idu_bundle.is_sltiu ||
-      idu_bundle.is_slli  ||
-      idu_bundle.is_srli  ||
-      idu_bundle.is_srai  ||
-      idu_bundle.is_load  ||
-      idu_bundle.is_store ||
-      idu_bundle.is_lui   ||
-      idu_bundle.is_auipc ||
-      idu_bundle.is_jal   ||
-      idu_bundle.is_jalr;
-
-  //使用rs2作为第二个操作数的指令
-  wire use_register_operand =
-      idu_bundle.is_add   ||
-      idu_bundle.is_sub   ||
-      idu_bundle.is_and   ||
-      idu_bundle.is_or    ||
-      idu_bundle.is_xor   ||
-      idu_bundle.is_sll   ||
-      idu_bundle.is_srl   ||
-      idu_bundle.is_sra   ||
-      idu_bundle.is_slt   ||
-      idu_bundle.is_sltu  ||
-      idu_bundle.is_beq   ||
-      idu_bundle.is_bne   ||
-      idu_bundle.is_bgeu  ||
-      idu_bundle.is_blt   ||
-      idu_bundle.is_bltu  ||
-      idu_bundle.is_bge;
-
-  //不使用通用operand的指令
-  wire use_no_operand =
-      idu_bundle.is_csrrs  ||
-      idu_bundle.is_csrrw  ||
-      idu_bundle.is_ecall  ||
-      idu_bundle.is_mret   ||
-      idu_bundle.is_fence_i ||
-      idu_bundle.is_ebreak ||
-      idu_bundle.illegal_inst;
-
-  //第二操作数选择
-  wire [31:0] operand =
-      use_no_operand        ? 32'b0 :
-      use_immediate_operand ? idu_bundle.imm :
-      use_register_operand  ? rs2_data :
-                              32'b0;
-
-  wire [31:0] pc_plus_imm = pc + idu_bundle.imm;
-  wire [31:0] rs1_plus_operand = rs1_data + operand;
-
-  //分支指令与无条件跳转的目标地址 
-  wire [31:0] branch_jal_target = pc_plus_imm;
-
-  //寄存器跳转的目标地址
-  wire [31:0] jalr_target = rs1_plus_operand & 32'hffff_fffe;
-
-  //移位量
-  wire [4:0] shift_count = operand[4:0];
-
-  //逻辑右移
-  wire [31:0] logical_right_shift_result =
-      rs1_data >> shift_count;
-
-  //算术右移
-  wire [31:0] arithmetic_right_shift_result =
-      $signed(rs1_data) >>> shift_count;
-
-  //左移 sll slli
-  wire [31:0] left_shift_result = rs1_data << shift_count;
-
-
-  //无符号比较
-  wire compare_unsigned = rs1_data < operand;
-
-  //有符号比较
-  wire compare_signed = $signed(rs1_data) < $signed(operand);
-
-  //比较相等
-  wire compare_equal = rs1_data == operand;
-
-  //是分支指令
-  wire is_branch =
-      (idu_bundle.is_beq  && compare_equal)       ||
-      (idu_bundle.is_bne  && !compare_equal)      ||
-      (idu_bundle.is_bgeu && !compare_unsigned)   ||
-      (idu_bundle.is_blt  && compare_signed)      ||
-      (idu_bundle.is_bltu && compare_unsigned)    ||
-      (idu_bundle.is_bge  && !compare_signed);
+  wire [31:0] branch_jal_target = pc + idu_bundle.imm;
+  wire [31:0] jalr_target =
+      (rs1_data + idu_bundle.imm) & 32'hffff_fffe;
 
   always @(*) begin
     alu_result = 32'h0;
@@ -119,95 +27,181 @@ module ysyx_25110284_ALU (
     ex_jump_target = pc + 32'd4;
 
     case (1'b1)
-      //加法
+      // ---------------------------------------------------------- 算术 ---
+      // add：通用寄存器加法
       idu_bundle.is_add:
-        alu_result = rs1_plus_operand;
+        alu_result = rs1_data + rs2_data;
 
-      //减法
+      // sub：通用寄存器减法
       idu_bundle.is_sub:
-        alu_result = rs1_data - operand;
+        alu_result = rs1_data - rs2_data;
 
-      //立即数加法和load/store指令
-      (idu_bundle.is_addi || idu_bundle.is_load ||
-       idu_bundle.is_store):
-        alu_result = rs1_plus_operand;
+      // addi：立即数加法
+      idu_bundle.is_addi:
+        alu_result = rs1_data + idu_bundle.imm;
 
-      //位与
-      (idu_bundle.is_and || idu_bundle.is_andi):
-        alu_result = rs1_data & operand;
-      
-      //位异或
-      (idu_bundle.is_xor || idu_bundle.is_xori):
-        alu_result = rs1_data ^ operand;
+      // load：计算访存有效地址
+      idu_bundle.is_load:
+        alu_result = rs1_data + idu_bundle.imm;
 
-      //位或
-      (idu_bundle.is_or || idu_bundle.is_ori):
-        alu_result = rs1_data | operand;
+      // store：计算访存有效地址
+      idu_bundle.is_store:
+        alu_result = rs1_data + idu_bundle.imm;
 
-      //将pc加上立即数，写入rd
+      // auipc：当前 PC 加高位立即数
       idu_bundle.is_auipc:
-        alu_result = pc_plus_imm;
+        alu_result = pc + idu_bundle.imm;
 
-      //将立即数写入rd
+      // lui：将高位立即数写入目标寄存器
       idu_bundle.is_lui:
-        alu_result = operand;
+        alu_result = idu_bundle.imm;
 
-      //无符号比较
-      (idu_bundle.is_sltu || idu_bundle.is_sltiu):
-        alu_result = {31'b0, compare_unsigned};
+      // ---------------------------------------------------------- 逻辑 ---
+      // andi：寄存器与立即数按位与
+      idu_bundle.is_andi:
+        alu_result = rs1_data & idu_bundle.imm;
 
-      //有符号比较
-      (idu_bundle.is_slt || idu_bundle.is_slti):
-        alu_result = {31'b0, compare_signed};
+      // and：两个寄存器按位与
+      idu_bundle.is_and:
+        alu_result = rs1_data & rs2_data;
 
-      //分支指令
-      (idu_bundle.is_beq || idu_bundle.is_bne ||
-       idu_bundle.is_bgeu || idu_bundle.is_blt ||
-       idu_bundle.is_bltu || idu_bundle.is_bge): begin
-        ex_jump_valid = is_branch;
-        ex_jump_target = branch_jal_target;
+      // xori：寄存器与立即数按位异或
+      idu_bundle.is_xori:
+        alu_result = rs1_data ^ idu_bundle.imm;
+
+      // xor：两个寄存器按位异或
+      idu_bundle.is_xor:
+        alu_result = rs1_data ^ rs2_data;
+
+      // ori：寄存器与立即数按位或
+      idu_bundle.is_ori:
+        alu_result = rs1_data | idu_bundle.imm;
+
+      // or：两个寄存器按位或
+      idu_bundle.is_or:
+        alu_result = rs1_data | rs2_data;
+
+      // ------------------------------------------------ 无符号比较 ---
+      // sltiu：寄存器与立即数的无符号小于比较
+      idu_bundle.is_sltiu:
+        alu_result = (rs1_data < idu_bundle.imm) ? 32'd1 : 32'd0;
+
+      // sltu：两个寄存器的无符号小于比较
+      idu_bundle.is_sltu:
+        alu_result = (rs1_data < rs2_data) ? 32'd1 : 32'd0;
+
+      // -------------------------------------------------- 有符号比较 ---
+      // slt：两个寄存器的有符号小于比较
+      idu_bundle.is_slt:
+        alu_result = ($signed(rs1_data) < $signed(rs2_data))
+                   ? 32'd1 : 32'd0;
+
+      // slti：寄存器与立即数的有符号小于比较
+      idu_bundle.is_slti:
+        alu_result = ($signed(rs1_data) < $signed(idu_bundle.imm))
+                   ? 32'd1 : 32'd0;
+
+      // ---------------------------------------------------------- 移位 ---
+      // sll：寄存器逻辑左移，移位量取 rs2[4:0]
+      idu_bundle.is_sll:
+        alu_result = rs1_data << rs2_data[4:0];
+
+      // slli：立即数逻辑左移，移位量取 imm[4:0]
+      idu_bundle.is_slli:
+        alu_result = rs1_data << idu_bundle.imm[4:0];
+
+      // srl：寄存器逻辑右移，移位量取 rs2[4:0]
+      idu_bundle.is_srl:
+        alu_result = rs1_data >> rs2_data[4:0];
+
+      // srli：立即数逻辑右移，移位量取 imm[4:0]
+      idu_bundle.is_srli:
+        alu_result = rs1_data >> idu_bundle.imm[4:0];
+
+      // sra：寄存器算术右移，移位量取 rs2[4:0]
+      idu_bundle.is_sra:
+        alu_result = $signed(rs1_data) >>> rs2_data[4:0];
+
+      // srai：立即数算术右移，移位量取 imm[4:0]
+      idu_bundle.is_srai:
+        alu_result = $signed(rs1_data) >>> idu_bundle.imm[4:0];
+
+      // ---------------------------------------------------------- 分支 ---
+      // beq：两个寄存器相等时跳转
+      idu_bundle.is_beq: begin
+        ex_jump_valid = (rs1_data == rs2_data);
         alu_result = ex_jump_valid ? branch_jal_target : (pc + 32'd4);
+        ex_jump_target = branch_jal_target;
       end
 
-      //无条件跳转
+      // bne：两个寄存器不相等时跳转
+      idu_bundle.is_bne: begin
+        ex_jump_valid = (rs1_data != rs2_data);
+        alu_result = ex_jump_valid ? branch_jal_target : (pc + 32'd4);
+        ex_jump_target = branch_jal_target;
+      end
+
+      // bgeu：无符号大于等于时跳转
+      idu_bundle.is_bgeu: begin
+        ex_jump_valid = (rs1_data >= rs2_data);
+        alu_result = ex_jump_valid ? branch_jal_target : (pc + 32'd4);
+        ex_jump_target = branch_jal_target;
+      end
+
+      // blt：有符号小于时跳转
+      idu_bundle.is_blt: begin
+        ex_jump_valid = ($signed(rs1_data) < $signed(rs2_data));
+        alu_result = ex_jump_valid ? branch_jal_target : (pc + 32'd4);
+        ex_jump_target = branch_jal_target;
+      end
+
+      // bltu：无符号小于时跳转
+      idu_bundle.is_bltu: begin
+        ex_jump_valid = (rs1_data < rs2_data);
+        alu_result = ex_jump_valid ? branch_jal_target : (pc + 32'd4);
+        ex_jump_target = branch_jal_target;
+      end
+
+      // bge：有符号大于等于时跳转
+      idu_bundle.is_bge: begin
+        ex_jump_valid = ($signed(rs1_data) >= $signed(rs2_data));
+        alu_result = ex_jump_valid ? branch_jal_target : (pc + 32'd4);
+        ex_jump_target = branch_jal_target;
+      end
+
+      // ---------------------------------------------------------- 跳转 ---
+      // jal：PC 相对立即数跳转
       idu_bundle.is_jal: begin
         ex_jump_valid = 1'b1;
         ex_jump_target = branch_jal_target;
         alu_result = branch_jal_target;
       end
 
-      //寄存器间接跳转
+      // jalr：寄存器基址加立即数跳转，目标最低位清零
       idu_bundle.is_jalr: begin
         ex_jump_valid = 1'b1;
         ex_jump_target = jalr_target;
         alu_result = jalr_target;
       end
-      
-      //逻辑右移
-      (idu_bundle.is_srl || idu_bundle.is_srli):
-        alu_result = logical_right_shift_result;
-      
-      //算术右移
-      (idu_bundle.is_sra || idu_bundle.is_srai):
-        alu_result = arithmetic_right_shift_result;
 
-      //左移
-      (idu_bundle.is_sll || idu_bundle.is_slli):
-        alu_result = left_shift_result;
-
+      // ----------------------------------------------------- CSR/系统 ---
+      // csrrs：读取 CSR，并按 rs1 置位
       idu_bundle.is_csrrs: begin
         alu_result = CSR_rdata;
         CSR_alu_result = rs1_data | CSR_rdata;
       end
 
+      // csrrw：读取旧 CSR，并写入 rs1
       idu_bundle.is_csrrw: begin
         alu_result = CSR_rdata;
         CSR_alu_result = rs1_data;
       end
 
+      // ecall：环境调用，算术结果置零
       idu_bundle.is_ecall:
         alu_result = 32'b0;
 
+      // mret：从机器异常返回，跳转到 mepc
       idu_bundle.is_mret: begin
         ex_jump_valid = 1'b1;
         ex_jump_target = mepc_data;

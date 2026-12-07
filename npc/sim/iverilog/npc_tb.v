@@ -73,7 +73,7 @@ module tb;
                dut.pc, dut.inst);
       end
       if (dut.inst_valid && (dut.inst == 32'h0010_0073)) begin
-        if (dut.ebreak_code == 32'b1) begin
+        if (dut.ebreak_code == 32'b0) begin
           $display("HIT GOOD TRAP at pc=%08x, cycles=%0d",
                    dut.pc, cycles);
           $finish;
