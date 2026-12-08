@@ -84,10 +84,10 @@ if [[ "${_ysyx_verilator_version:-}" == 5.* ]] && [[ -n "${_ysyx_yosys_version:-
 fi
 
 _ysyx_missing_repos=()
-if [[ ! -x "${_ysyx_oss_current}/bin/verilator" ]] || [[ "${_ysyx_toolchain_ok}" != true ]]; then
+if [[ "${_ysyx_toolchain_ok}" != true ]]; then
   _ysyx_missing_repos+=(oss-cad-suite)
 fi
-# am-kernels / nvboard 现已内联进主仓库(源码跟踪、无 .git)，改为校验目录存在
+# am-kernels / nvboard 由初始化脚本从上游补齐，本地目录不进入主仓库。
 [[ -d "${YSYX_HOME}/am-kernels/benchmarks" ]] || _ysyx_missing_repos+=(am-kernels)
 [[ -d "${NVBOARD_HOME}/src" ]] || _ysyx_missing_repos+=(nvboard)
 # ysyxSoC 使用上游源码加 patch/ysyxSoC 中的补丁
@@ -139,7 +139,7 @@ if (( ${#_ysyx_missing_packages[@]} > 0 )); then
   "${_ysyx_apt[@]}" install -y "${_ysyx_missing_packages[@]}" || return 1
 fi
 
-if [[ ! -x "${_ysyx_oss_current}/bin/verilator" ]] || [[ "${_ysyx_toolchain_ok}" != true ]]; then
+if [[ "${_ysyx_toolchain_ok}" != true ]]; then
   if [[ "$(uname -m)" != x86_64 ]]; then
     echo "Automatic OSS CAD Suite installation currently supports x86_64 Linux only." >&2
     return 1
@@ -169,15 +169,15 @@ print(release["tag_name"] + "\t" + assets[0]["browser_download_url"])
   fi
   ln -sfn "${_ysyx_oss_prefix}" "${_ysyx_oss_current}" || return 1
 fi
-export PATH="${_ysyx_oss_current}/bin:${PATH}"
+if [[ -x "${_ysyx_oss_current}/bin/verilator" ]]; then
+  export PATH="${_ysyx_oss_current}/bin:${PATH}"
+fi
 _ysyx_verilator_version="$(verilator --version | awk 'NR == 1 { print $2 }')"
 _ysyx_yosys_version="$(yosys -V | awk 'NR == 1 { print $2 }')"
 
 _ysyx_clone_latest_branch() {
   local repo_url="$1" branch="$2" destination="$3"
-  # am-kernels / nvboard / yosys-sta 目录已存在即视为就绪：
-  # am-kernels、nvboard 现已内联进主仓库(无.git)，yosys-sta 若已 clone 则直接复用。
-  # 缺失时才 clone 补齐。
+  # 外部测试和工具仓库不进入主仓库；缺失时从上游仓库补齐。
   [[ -e "${destination}" ]] && return 0
   git clone --depth 1 --single-branch --branch "${branch}" \
     "${repo_url}" "${destination}" || return 1
