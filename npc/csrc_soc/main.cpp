@@ -107,6 +107,9 @@ int main(int argc, char **argv) {
     img_size=soc_load_image(bin_file);
 
     Verilated::commandArgs(argc, argv);
+#ifdef CONFIG_SOC_ITRACE
+    init_disasm();
+#endif
 #ifdef CONFIG_SOC_FST_WAVE
     Verilated::traceEverOn(true);
 #endif
