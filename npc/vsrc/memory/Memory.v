@@ -39,7 +39,15 @@ module ysyx_25110284_Memory #(DATA_WIDTH = 32) (
     input [31:0] addr;
     integer word_index;
     begin
-      if ((addr & 32'hffff_fff8) == 32'h1000_0000) begin
+      // 综合网表遵循讲义约定从 SoC 的 0x30000000 复位。
+      // 先执行两条引导指令，再跳到 NPC 程序链接地址 0x80000000。
+      if ((addr & 32'hffff_fff0) == 32'h3000_0000) begin
+        case (addr[3:0])
+          4'd0: memory_read = 32'h8000_02b7; // lui x5, 0x80000
+          4'd4: memory_read = 32'h0002_8067; // jalr x0, 0(x5)
+          default: memory_read = 32'h0000_0013; // nop
+        endcase
+      end else if ((addr & 32'hffff_fff8) == 32'h1000_0000) begin
         memory_read = (addr[7:0] == 8'h00) ? 32'h0000_00ff : 32'h0;
       end else if ((addr >= PMEM_BASE) &&
                    (addr <  PMEM_BASE + 32'h0800_0000)) begin
