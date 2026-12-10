@@ -13,7 +13,7 @@ module ysyx_25110284_IFU (
   //流水线控制信号
   input  id_to_if_stall,
   output reg if_to_id_valid,
-  output var if_to_id_bundle_t if_to_id_bits,
+  output if_to_id_bundle_t if_to_id_bits,
 
   //总线接口
   output axi_m2s_bundle_t axi_m2s,
@@ -46,6 +46,23 @@ module ysyx_25110284_IFU (
   wire [31:0] cache_resp_inst;
   wire cache_resp_error;
 
+  // 控制字段与 payload 分开保存，避免 payload 被推断成带复位触发器。
+  reg [31:0] if_to_id_pc;
+  reg [31:0] if_to_id_inst;
+  reg        if_to_id_exception_valid;
+  reg  [3:0] if_to_id_exception_cause;
+`ifndef YOSYS
+  reg [63:0] if_to_id_fetch_cycle;
+`endif
+
+  assign if_to_id_bits.pc = if_to_id_pc;
+  assign if_to_id_bits.inst = if_to_id_inst;
+  assign if_to_id_bits.exception.valid = if_to_id_exception_valid;
+  assign if_to_id_bits.exception.cause = if_to_id_exception_cause;
+`ifndef YOSYS
+  assign if_to_id_bits.fetch_cycle = if_to_id_fetch_cycle;
+`endif
+
   //IF/ID可接收下游消费；当前指令可流向ID
   wire if_to_id_free = !if_to_id_valid || !id_to_if_stall;
   wire if_can_issue = if_to_id_valid && !redirect_valid;
@@ -58,8 +75,8 @@ module ysyx_25110284_IFU (
 
   //请求的地址
   wire [31:0] cache_req_addr =
-      if_to_id_valid ? (if_to_id_bits.pc + 32'd4)
-                     : if_to_id_bits.pc;
+      if_to_id_valid ? (if_to_id_pc + 32'd4)
+                     : if_to_id_pc;
 
   //ICache响应写入IF
   //IF能接收
@@ -70,66 +87,62 @@ module ysyx_25110284_IFU (
   wire cache_to_if_fire = cache_to_if_free && cache_can_issue;
 
 
-  //取指逻辑
+  // 控制状态：valid 和当前取指 PC 需要复位。
   always @(posedge clk or posedge rst) begin
-    //复位
     if (rst) begin
       if_to_id_valid <= 1'b0;
-      if_to_id_bits.pc <= `ysyx_25110284_PC_START;
-      if_to_id_bits.inst <= 32'b0;
-      if_to_id_bits.exception <= '0;
-
+      if_to_id_pc <= `ysyx_25110284_PC_START;
 `ifndef YOSYS
       sim_cycle <= 64'b0;
-      if_to_id_bits.fetch_cycle <= 64'b0;
 `endif
-
-    //重定向
     end else if (redirect_valid) begin
-      if_to_id_bits.pc <= redirect_target;
+      if_to_id_pc <= redirect_target;
       if_to_id_valid <= 1'b0;
-      if_to_id_bits.exception <= '0;
-
 `ifndef YOSYS
       sim_cycle <= sim_cycle + 64'd1;
-      if_to_id_bits.fetch_cycle <= sim_cycle + 64'd1;
 `endif
-
     end else begin
 `ifndef YOSYS
       sim_cycle <= sim_cycle + 64'd1;
 `endif
-      //新指令写入 IF/ID；若同拍 if_to_id_fire 为 1，
-      //旧指令由 IDU 写入 ID/EX，本分支只负责用新指令覆盖 IF/ID
       if (cache_to_if_fire) begin
-        if_to_id_bits.inst <= cache_resp_inst;
-        if_to_id_bits.pc <= cache_req_addr;
+        if_to_id_pc <= cache_req_addr;
         if_to_id_valid <= 1'b1;
-        //cause 0：指令地址非对齐
-        if (cache_req_addr[1:0] != 2'b00) begin
-          if_to_id_bits.exception.valid <= 1'b1;
-          if_to_id_bits.exception.cause <= 4'd0;
-        end else if 
-        //cause 1：指令访问错误
-        (cache_resp_error) begin
-          if_to_id_bits.exception.valid <= 1'b1;
-          if_to_id_bits.exception.cause <= 4'd1;
-        end else begin
-          if_to_id_bits.exception <= '0;
-        end
-
-`ifndef YOSYS
-        if_to_id_bits.fetch_cycle <= sim_cycle + 64'd1;
-`endif
-      //ID接收当前指令后，按顺序取下一指令
       end else if (if_to_id_fire) begin
-        if_to_id_bits.pc <= if_to_id_bits.pc + 32'd4;
+        if_to_id_pc <= if_to_id_pc + 32'd4;
         if_to_id_valid <= 1'b0;
-
-`ifndef YOSYS
-        if_to_id_bits.fetch_cycle <= sim_cycle + 64'd1;
-`endif
       end
+    end
+  end
+
+  // IF/ID payload 不复位：只有 if_to_id_valid=1 时 ID 才会消费。
+  always @(posedge clk) begin
+    if (redirect_valid) begin
+      if_to_id_exception_valid <= 1'b0;
+      if_to_id_exception_cause <= 4'b0;
+`ifndef YOSYS
+      if_to_id_fetch_cycle <= sim_cycle + 64'd1;
+`endif
+    end else if (cache_to_if_fire) begin
+      if_to_id_inst <= cache_resp_inst;
+      // cause 0：指令地址非对齐；cause 1：指令访问错误。
+      if (cache_req_addr[1:0] != 2'b00) begin
+        if_to_id_exception_valid <= 1'b1;
+        if_to_id_exception_cause <= 4'd0;
+      end else if (cache_resp_error) begin
+        if_to_id_exception_valid <= 1'b1;
+        if_to_id_exception_cause <= 4'd1;
+      end else begin
+        if_to_id_exception_valid <= 1'b0;
+        if_to_id_exception_cause <= 4'b0;
+      end
+`ifndef YOSYS
+      if_to_id_fetch_cycle <= sim_cycle + 64'd1;
+`endif
+    end else if (if_to_id_fire) begin
+`ifndef YOSYS
+      if_to_id_fetch_cycle <= sim_cycle + 64'd1;
+`endif
     end
   end
 
@@ -163,7 +176,7 @@ module ysyx_25110284_IFU (
 
 `ifndef YOSYS
   //仿真观察
-  assign PCTrace_fetch_pc = if_to_id_bits.pc;
+  assign PCTrace_fetch_pc = if_to_id_pc;
 
   localparam [3:0] PCTRACE_FETCH       = 4'd0;
   localparam [3:0] PCTRACE_STALL       = 4'd1;

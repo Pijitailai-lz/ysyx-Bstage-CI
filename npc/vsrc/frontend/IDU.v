@@ -65,29 +65,32 @@ module ysyx_25110284_IDU (
   always @(posedge clk or posedge rst) begin
     if (rst) begin
       id_to_ex_valid <= 1'b0;
-      id_to_ex_bits <= '0;
     end else if (exception_valid) begin
       id_to_ex_valid <= 1'b0;
     end else if (id_to_ex_free) begin
       id_to_ex_valid <= id_can_issue;
-      if (id_to_ex_fire) begin
-        id_to_ex_bits.pc         <= if_to_id_bits.pc;
-        id_to_ex_bits.inst       <= if_to_id_bits.inst;
-        id_to_ex_bits.idu_bundle <= idu_bundle;
-        id_to_ex_bits.rd         <= inst[11:7];
-        id_to_ex_bits.rs1        <= inst[19:15];
-        id_to_ex_bits.rs2        <= inst[24:20];
-        id_to_ex_bits.rs1_data   <= rs1_data;
-        id_to_ex_bits.rs2_data   <= rs2_data;
-        id_to_ex_bits.exception  <= if_to_id_bits.exception;
-        if (!if_to_id_bits.exception.valid && id_exception_valid) begin
-          id_to_ex_bits.exception.valid <= 1'b1;
-          id_to_ex_bits.exception.cause <= id_exception_cause;
-        end
-`ifndef YOSYS
-        id_to_ex_bits.fetch_cycle <= if_to_id_bits.fetch_cycle;
-`endif
+    end
+  end
+
+  // payload 不复位：只有 id_to_ex_valid=1 时 EX 才会消费。
+  always @(posedge clk) begin
+    if (!exception_valid && id_to_ex_free && id_to_ex_fire) begin
+      id_to_ex_bits.pc         <= if_to_id_bits.pc;
+      id_to_ex_bits.inst       <= if_to_id_bits.inst;
+      id_to_ex_bits.idu_bundle <= idu_bundle;
+      id_to_ex_bits.rd         <= inst[11:7];
+      id_to_ex_bits.rs1        <= inst[19:15];
+      id_to_ex_bits.rs2        <= inst[24:20];
+      id_to_ex_bits.rs1_data   <= rs1_data;
+      id_to_ex_bits.rs2_data   <= rs2_data;
+      id_to_ex_bits.exception  <= if_to_id_bits.exception;
+      if (!if_to_id_bits.exception.valid && id_exception_valid) begin
+        id_to_ex_bits.exception.valid <= 1'b1;
+        id_to_ex_bits.exception.cause <= id_exception_cause;
       end
+`ifndef YOSYS
+      id_to_ex_bits.fetch_cycle <= if_to_id_bits.fetch_cycle;
+`endif
     end
   end
 
