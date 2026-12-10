@@ -74,7 +74,10 @@ SYNTH_DEFINES ?= NPC_TARGET YOSYS
 VERILATOR     ?= verilator
 IVERILOG      ?= iverilog
 VVP           ?= vvp
-RISCV_OBJCOPY ?= riscv64-unknown-elf-objcopy
+# CI 安装的是 riscv64-linux-gnu 工具链；本地环境可能使用 unknown-elf。
+RISCV_OBJCOPY ?= $(shell command -v riscv64-unknown-elf-objcopy 2>/dev/null || \
+                         command -v riscv64-linux-gnu-objcopy 2>/dev/null || \
+                         echo riscv64-unknown-elf-objcopy)
 LIBCAPSTONE   = $(NEMU_HOME)/tools/capstone/repo/libcapstone.so.5
 SDL2_CFLAGS  := $(shell sdl2-config --cflags)
 SDL2_LDFLAGS := $(shell sdl2-config --libs)
