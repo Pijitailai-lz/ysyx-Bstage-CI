@@ -99,26 +99,29 @@ module ysyx_25110284_EXU (
   always @(posedge clk or posedge rst) begin
     if (rst) begin
       ex_to_ls_valid <= 1'b0;
-      ex_to_ls_bits  <= '0;
     //发生异常 
     end else if (exception_valid) begin
       ex_to_ls_valid <= 1'b0;
     end else if (ex_to_ls_free) begin
       ex_to_ls_valid <= ex_can_issue;
-      if (ex_to_ls_fire) begin
-        ex_to_ls_bits.pc             <= pc;
-        ex_to_ls_bits.inst           <= id_to_ex_bits.inst;
-        ex_to_ls_bits.idu_bundle     <= idu_bundle;
-        ex_to_ls_bits.rd             <= id_to_ex_bits.rd;
-        ex_to_ls_bits.alu_result     <= alu_result;
-        ex_to_ls_bits.store_data     <= rs2_data;
-        ex_to_ls_bits.CSR_alu_result <= CSR_alu_result;
-        ex_to_ls_bits.next_pc        <= next_pc;
-        ex_to_ls_bits.exception      <= id_to_ex_bits.exception;
+    end
+  end
+
+  // payload 不复位：只有 ex_to_ls_valid=1 时 LSU 才会消费。
+  always @(posedge clk) begin
+    if (!exception_valid && ex_to_ls_free && ex_to_ls_fire) begin
+      ex_to_ls_bits.pc             <= pc;
+      ex_to_ls_bits.inst           <= id_to_ex_bits.inst;
+      ex_to_ls_bits.idu_bundle     <= idu_bundle;
+      ex_to_ls_bits.rd             <= id_to_ex_bits.rd;
+      ex_to_ls_bits.alu_result     <= alu_result;
+      ex_to_ls_bits.store_data     <= rs2_data;
+      ex_to_ls_bits.CSR_alu_result <= CSR_alu_result;
+      ex_to_ls_bits.next_pc        <= next_pc;
+      ex_to_ls_bits.exception      <= id_to_ex_bits.exception;
 `ifndef YOSYS
-        ex_to_ls_bits.fetch_cycle <= id_to_ex_bits.fetch_cycle;
+      ex_to_ls_bits.fetch_cycle <= id_to_ex_bits.fetch_cycle;
 `endif
-      end
     end
   end
 

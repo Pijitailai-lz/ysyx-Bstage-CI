@@ -253,26 +253,29 @@ module ysyx_25110284_LSU (
   always @(posedge clk or posedge rst) begin
     if (rst) begin
       ls_to_wb_valid <= 1'b0;
-      ls_to_wb_bits  <= '0;
     end else if (exception_valid) begin
       ls_to_wb_valid <= 1'b0;
     end else if (ls_to_wb_free) begin
       ls_to_wb_valid <= ls_can_issue;
-      if (ls_to_wb_fire) begin
-        ls_to_wb_bits.pc             <= ex_to_ls_bits.pc;
-        ls_to_wb_bits.inst           <= ex_to_ls_bits.inst;
-        ls_to_wb_bits.idu_bundle     <= idu_bundle;
-        ls_to_wb_bits.rd             <= ex_to_ls_bits.rd;
-        ls_to_wb_bits.alu_result     <= ex_to_ls_bits.alu_result;
-        ls_to_wb_bits.load_data      <= load_data;
-        ls_to_wb_bits.CSR_alu_result <= ex_to_ls_bits.CSR_alu_result;
-        ls_to_wb_bits.next_pc        <= ex_to_ls_bits.next_pc;
-        ls_to_wb_bits.exception.valid <= ls_to_wb_exception_valid;
-        ls_to_wb_bits.exception.cause <= ls_to_wb_exception_cause;
+    end
+  end
+
+  // payload 不复位：只有 ls_to_wb_valid=1 时 WB 才会提交。
+  always @(posedge clk) begin
+    if (!exception_valid && ls_to_wb_free && ls_to_wb_fire) begin
+      ls_to_wb_bits.pc             <= ex_to_ls_bits.pc;
+      ls_to_wb_bits.inst           <= ex_to_ls_bits.inst;
+      ls_to_wb_bits.idu_bundle     <= idu_bundle;
+      ls_to_wb_bits.rd             <= ex_to_ls_bits.rd;
+      ls_to_wb_bits.alu_result     <= ex_to_ls_bits.alu_result;
+      ls_to_wb_bits.load_data      <= load_data;
+      ls_to_wb_bits.CSR_alu_result <= ex_to_ls_bits.CSR_alu_result;
+      ls_to_wb_bits.next_pc        <= ex_to_ls_bits.next_pc;
+      ls_to_wb_bits.exception.valid <= ls_to_wb_exception_valid;
+      ls_to_wb_bits.exception.cause <= ls_to_wb_exception_cause;
 `ifndef YOSYS
-        ls_to_wb_bits.fetch_cycle <= ex_to_ls_bits.fetch_cycle;
+      ls_to_wb_bits.fetch_cycle <= ex_to_ls_bits.fetch_cycle;
 `endif
-      end
     end
   end
 
