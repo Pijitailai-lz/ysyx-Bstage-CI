@@ -28,9 +28,12 @@ module ysyx_25110284_CSR (
   //CSR 状态
   reg [63:0] mcycle_counter;
   reg [31:0] mstatus;
-  reg [31:0] mtvec;
-  reg [31:0] mepc;
-  reg [31:0] mcause;
+  reg [29:0] mtvec_base;
+  reg [29:0] mepc_base;
+  reg  [3:0] mcause_code;
+  wire [31:0] mcause = {28'b0, mcause_code};
+  wire [31:0] mtvec = {mtvec_base, 2'b00};
+  wire [31:0] mepc  = {mepc_base,  2'b00};
   wire [31:0] mvendorid = 32'h79737978;
   wire [31:0] marchid   = 32'h17F270C;
   wire csr_commit = ls_to_wb_valid && csr_write_en;
@@ -52,12 +55,12 @@ module ysyx_25110284_CSR (
   always @(posedge clk or posedge rst) begin
     if (rst) begin
       mstatus <= 32'h1800;
-      mtvec   <= 32'h0;
-      mepc    <= 32'h0;
-      mcause  <= 32'h0;
+      mtvec_base  <= 30'b0;
+      mepc_base   <= 30'b0;
+      mcause_code <= 4'b0;
     end else if (csr_exception_en) begin
-      mepc   <= exception_pc;
-      mcause <= {28'b0, exception_cause};
+      mepc_base <= exception_pc[31:2];
+      mcause_code <= exception_cause;
       mstatus[7]    <= mstatus[3];
       mstatus[3]    <= 1'b0;
       mstatus[12:11] <= 2'b11;
@@ -69,9 +72,9 @@ module ysyx_25110284_CSR (
     end else if (csr_commit) begin
       case (ls_to_wb_addr)
         12'h300: mstatus <= ls_to_wb_wdata;
-        12'h305: mtvec   <= ls_to_wb_wdata;
-        12'h341: mepc    <= ls_to_wb_wdata;
-        12'h342: mcause  <= ls_to_wb_wdata;
+        12'h305: mtvec_base <= ls_to_wb_wdata[31:2];
+        12'h341: mepc_base  <= ls_to_wb_wdata[31:2];
+        12'h342: mcause_code <= ls_to_wb_wdata[3:0];
         default: ;
       endcase
     end
