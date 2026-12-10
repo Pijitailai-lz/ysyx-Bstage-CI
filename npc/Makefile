@@ -79,6 +79,10 @@ LIBCAPSTONE   = $(NEMU_HOME)/tools/capstone/repo/libcapstone.so.5
 SDL2_CFLAGS  := $(shell sdl2-config --cflags)
 SDL2_LDFLAGS := $(shell sdl2-config --libs)
 NVBOARD_HOME ?= $(YSYX_HOME)/nvboard
+# CI 使用 nvboard/no-gui，它会把解码后的 UART 内容再次写到 stdout。
+# ysyxSoC UART 已经通过 $write 输出，因此只在该分支屏蔽 RTL 侧输出。
+NVBOARD_BRANCH := $(shell git -C "$(NVBOARD_HOME)" \
+    rev-parse --abbrev-ref HEAD 2>/dev/null)
 
 HELLO_DIR       := $(YSYX_HOME)/am-kernels/kernels/hello
 YIELD_OS_DIR    := $(YSYX_HOME)/am-kernels/kernels/yield-os
@@ -141,6 +145,10 @@ include $(NVBOARD_HOME)/scripts/nvboard.mk
 VERILATOR_CFLAGS += -CFLAGS -I$(NVBOARD_USR_INC)
 MY_LDFLAGS += $(NVBOARD_ARCHIVE) -lSDL2_image -lSDL2_ttf
 NVBOARD_DEP = $(NVBOARD_ARCHIVE)
+
+ifeq ($(NVBOARD_BRANCH),no-gui)
+  VERILATOR_CFLAGS += -DNVBOARD_NO_GUI
+endif
 endif
 
 MY_LDFLAGS += $(SDL2_LDFLAGS)
