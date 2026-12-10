@@ -28,12 +28,11 @@ module ysyx_25110284_CSR (
   //CSR 状态
   reg        mstatus_mie;
   reg        mstatus_mpie;
-  reg  [1:0] mstatus_mpp;
   reg [29:0] mtvec_base;
   reg [29:0] mepc_base;
   reg  [3:0] mcause_code;
   wire [31:0] mstatus = {
-      19'b0, mstatus_mpp, 3'b0, mstatus_mpie, 3'b0, mstatus_mie, 3'b0
+      19'b0, 2'b11, 3'b0, mstatus_mpie, 3'b0, mstatus_mie, 3'b0
   };
   wire [31:0] mcause = {28'b0, mcause_code};
   wire [31:0] mtvec = {mtvec_base, 2'b00};
@@ -47,7 +46,6 @@ module ysyx_25110284_CSR (
     if (rst) begin
       mstatus_mie   <= 1'b0;
       mstatus_mpie  <= 1'b0;
-      mstatus_mpp   <= 2'b11;
       mtvec_base  <= 30'b0;
       mepc_base   <= 30'b0;
       mcause_code <= 4'b0;
@@ -56,18 +54,15 @@ module ysyx_25110284_CSR (
       mcause_code <= exception_cause;
       mstatus_mpie <= mstatus_mie;
       mstatus_mie  <= 1'b0;
-      mstatus_mpp  <= 2'b11;
     end else if (ls_to_wb_valid &&
                  (ls_to_wb_bundle.op == `YSYX_OP_MRET)) begin
       mstatus_mie  <= mstatus_mpie;
       mstatus_mpie <= 1'b1;
-      mstatus_mpp  <= 2'b00;
     end else if (csr_commit) begin
       case (ls_to_wb_addr)
         12'h300: begin
           mstatus_mie  <= ls_to_wb_wdata[3];
           mstatus_mpie <= ls_to_wb_wdata[7];
-          mstatus_mpp  <= ls_to_wb_wdata[12:11];
         end
         12'h305: mtvec_base <= ls_to_wb_wdata[31:2];
         12'h341: mepc_base  <= ls_to_wb_wdata[31:2];
