@@ -31,12 +31,6 @@ module ysyx_25110284_EXU (
   output ex_redirect_valid,
   output [31:0] ex_redirect_target,
 
-  //BPU更新
-  output        ex_bpu_update_valid,
-  output [31:0] ex_bpu_update_pc,
-  output [31:0] ex_bpu_update_target,
-  output        ex_bpu_update_taken,
-
   //fence.i冲刷icache
   output fence_icache_flush
 );
@@ -82,31 +76,11 @@ module ysyx_25110284_EXU (
   assign fence_icache_flush =
       id_to_ex_valid && idu_bundle.is_fence_i && ex_to_ls_free;
 
-  //可被BPU预测的控制流指令
-  wire ex_is_branch = inst_is_branch(idu_bundle);
-  wire ex_is_jal = idu_bundle.is_jal;
-  wire ex_bpu_predictable = ex_is_branch || ex_is_jal;
-
-  //预测结果正确：任何指令出现taken预测时都需要在EX校验并纠正。
-  wire ex_bpu_prediction_correct =
-      ((id_to_ex_bits.bpu_taken == ex_jump_valid) &&
-       (!ex_jump_valid ||
-        (id_to_ex_bits.bpu_target == ex_jump_target)));
-
-  //训练BPU
-  assign ex_bpu_update_valid =
-      ex_to_ls_fire && ex_bpu_predictable && !id_to_ex_bits.exception.valid;
-  assign ex_bpu_update_pc = pc;
-  assign ex_bpu_update_target = ex_jump_target;
-  assign ex_bpu_update_taken =
-      ex_is_branch ? id_to_ex_bits.inst[31] : 1'b1;
-
-  //分支重定向
+  //分支、跳转和 fence.i 在 EX 阶段解决后重定向。
   assign ex_redirect_valid =
       id_to_ex_valid &&
       !id_to_ex_bits.exception.valid &&
-      (!ex_bpu_prediction_correct ||
-       fence_icache_flush);
+      (ex_jump_valid || fence_icache_flush);
   assign ex_redirect_target =
       idu_bundle.is_fence_i ? (pc + 32'd4) :
       ex_jump_valid          ? ex_jump_target :

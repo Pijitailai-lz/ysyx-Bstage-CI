@@ -78,9 +78,6 @@ module ysyx_25110284_IDU (
         id_to_ex_bits.rs1_data   <= rs1_data;
         id_to_ex_bits.rs2_data   <= rs2_data;
         id_to_ex_bits.exception  <= if_to_id_bits.exception;
-        id_to_ex_bits.bpu_hit           <= if_to_id_bits.bpu_hit;
-        id_to_ex_bits.bpu_taken         <= if_to_id_bits.bpu_taken;
-        id_to_ex_bits.bpu_target        <= if_to_id_bits.bpu_target;
         if (!if_to_id_bits.exception.valid && id_exception_valid) begin
           id_to_ex_bits.exception.valid <= 1'b1;
           id_to_ex_bits.exception.cause <= id_exception_cause;

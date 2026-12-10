@@ -158,9 +158,6 @@ typedef struct packed {
     logic [31:0] pc;
     logic [31:0] inst;
     exception_bundle_t exception;
-    logic        bpu_hit;
-    logic        bpu_taken;
-    logic [31:0] bpu_target;
 `ifndef YOSYS
     logic [63:0] fetch_cycle;
 `endif
@@ -177,9 +174,6 @@ typedef struct packed {
     logic [31:0] rs1_data;
     logic [31:0] rs2_data;
     exception_bundle_t exception;
-    logic        bpu_hit;
-    logic        bpu_taken;
-    logic [31:0] bpu_target;
 `ifndef YOSYS
     logic [63:0] fetch_cycle;
 `endif

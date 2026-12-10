@@ -18,12 +18,6 @@ module ysyx_25110284_IFU #(
   output reg if_to_id_valid,
   output var if_to_id_bundle_t if_to_id_bits,
 
-  //分支预测
-  output [31:0] bpu_pc,
-  input        bpu_hit,
-  input        bpu_taken,
-  input [31:0] bpu_target,
-
   //总线接口
   output axi_m2s_bundle_t axi_m2s,
   input  axi_s2m_bundle_t axi_s2m
@@ -65,18 +59,10 @@ module ysyx_25110284_IFU #(
   //IF请求
   wire cache_req_valid = if_to_id_free && !redirect_valid;
 
-  //当前指令预测的下一 PC
-  wire [31:0] bpu_next_pc =
-      if_to_id_bits.bpu_taken
-          ? if_to_id_bits.bpu_target
-          : (if_to_id_bits.pc + 32'd4);
-
   //请求的地址
   wire [31:0] cache_req_addr =
-      if_to_id_valid ? bpu_next_pc
+      if_to_id_valid ? (if_to_id_bits.pc + 32'd4)
                      : if_to_id_bits.pc;
-
-  assign bpu_pc = cache_req_addr;
 
   //ICache响应写入IF
   //IF能接收
@@ -95,9 +81,6 @@ module ysyx_25110284_IFU #(
       if_to_id_bits.pc <= `ysyx_25110284_PC_START;
       if_to_id_bits.inst <= 32'b0;
       if_to_id_bits.exception <= '0;
-      if_to_id_bits.bpu_hit <= 1'b0;
-      if_to_id_bits.bpu_taken <= 1'b0;
-      if_to_id_bits.bpu_target <= 32'b0;
 
 `ifndef YOSYS
       sim_cycle <= 64'b0;
@@ -109,9 +92,6 @@ module ysyx_25110284_IFU #(
       if_to_id_bits.pc <= redirect_target;
       if_to_id_valid <= 1'b0;
       if_to_id_bits.exception <= '0;
-      if_to_id_bits.bpu_hit <= 1'b0;
-      if_to_id_bits.bpu_taken <= 1'b0;
-      if_to_id_bits.bpu_target <= 32'b0;
 
 `ifndef YOSYS
       sim_cycle <= sim_cycle + 64'd1;
@@ -128,9 +108,6 @@ module ysyx_25110284_IFU #(
         if_to_id_bits.inst <= cache_resp_inst;
         if_to_id_bits.pc <= cache_req_addr;
         if_to_id_valid <= 1'b1;
-        if_to_id_bits.bpu_hit <= bpu_hit;
-        if_to_id_bits.bpu_taken <= bpu_taken;
-        if_to_id_bits.bpu_target <= bpu_target;
         //cause 0：指令地址非对齐
         if (cache_req_addr[1:0] != 2'b00) begin
           if_to_id_bits.exception.valid <= 1'b1;
@@ -149,7 +126,7 @@ module ysyx_25110284_IFU #(
 `endif
       //ID接收当前指令后，按顺序取下一指令
       end else if (if_to_id_fire) begin
-        if_to_id_bits.pc <= bpu_next_pc;
+        if_to_id_bits.pc <= if_to_id_bits.pc + 32'd4;
         if_to_id_valid <= 1'b0;
 
 `ifndef YOSYS

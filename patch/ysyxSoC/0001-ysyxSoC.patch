@@ -1,8 +1,9 @@
-From 32afec8963718303a9626c4f4ec51a82001b2761 Mon Sep 17 00:00:00 2001
-From: ysyx_25110284-LiZhe <2315935583@qq.com>
-Date: Fri, 4 Dec 2026 01:01:37 +0800
-Subject: [PATCH] =?UTF-8?q?=E9=80=82=E9=85=8D=E5=8F=8C=20rank=20SDRAM=20?=
- =?UTF-8?q?=E5=B9=B6=E6=9B=B4=E6=96=B0=E5=A4=96=E8=AE=BE=E6=8E=A5=E5=8F=A3?=
+From 355877fc4dd0d3f3bb69ed4f16ad56c274fa6aa9 Mon Sep 17 00:00:00 2001
+From: 202401201147-LiZhe <2315935583@qq.com>
+Date: Thu, 10 Dec 2026 15:11:11 +0800
+Subject: [PATCH] =?UTF-8?q?ysyxSoC:=20=E9=80=82=E9=85=8D=E5=8F=8C=20rank?=
+ =?UTF-8?q?=20SDRAM=E3=80=81=E5=A4=96=E8=AE=BE=E6=8E=A5=E5=8F=A3=E5=92=8C?=
+ =?UTF-8?q?=20100MHz=20=E6=80=BB=E7=BA=BF=E5=BB=B6=E8=BF=9F?=
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit
@@ -30,13 +31,13 @@ Content-Transfer-Encoding: 8bit
  19 files changed, 1316 insertions(+), 162 deletions(-)
 
 diff --git a/perip/amba/apb_delayer.v b/perip/amba/apb_delayer.v
-index c0d2076..0a798f4 100644
+index c0d2076..fe9516c 100644
 --- a/perip/amba/apb_delayer.v
 +++ b/perip/amba/apb_delayer.v
 @@ -1,4 +1,8 @@
 -module apb_delayer(
 +module apb_delayer #(
-+  parameter integer CPU_FREQ_MHZ    = 600,
++  parameter integer CPU_FREQ_MHZ    = 100,
 +  parameter integer DEVICE_FREQ_MHZ = 100,
 +  parameter integer SCALE_SHIFT     = 8
 +) (
@@ -148,13 +149,13 @@ index c0d2076..0a798f4 100644
  
  endmodule
 diff --git a/perip/amba/axi4_delayer.v b/perip/amba/axi4_delayer.v
-index f692803..1dfe05f 100644
+index f692803..7391fc5 100644
 --- a/perip/amba/axi4_delayer.v
 +++ b/perip/amba/axi4_delayer.v
 @@ -1,4 +1,8 @@
 -module axi4_delayer(
 +module axi4_delayer #(
-+  parameter integer CPU_FREQ_MHZ    = 600,
++  parameter integer CPU_FREQ_MHZ    = 100,
 +  parameter integer DEVICE_FREQ_MHZ = 100,
 +  parameter integer SCALE_SHIFT     = 8
 +) (

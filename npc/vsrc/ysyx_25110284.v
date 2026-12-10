@@ -89,10 +89,6 @@ module ysyx_25110284 #(
   wire if_to_id_valid;
   wire id_to_if_stall;
   if_to_id_bundle_t if_to_id_bits;
-  wire [31:0] bpu_pc;
-  wire        bpu_hit;
-  wire        bpu_taken;
-  wire [31:0] bpu_target;
 
   // ---------------------------------------------------------------- ID ---
   inst_decode_bundle_t idu_bundle;
@@ -109,10 +105,6 @@ module ysyx_25110284 #(
   wire ex_redirect_valid;
   wire [31:0] ex_redirect_target;
   wire [31:0] ex_forward_data;
-  wire        ex_bpu_update_valid;
-  wire [31:0] ex_bpu_update_pc;
-  wire [31:0] ex_bpu_update_target;
-  wire        ex_bpu_update_taken;
 
   wire                ex_to_ls_valid;
   wire                ls_to_ex_stall;
@@ -179,10 +171,6 @@ module ysyx_25110284 #(
     .id_to_if_stall(id_to_if_stall),
     .if_to_id_valid(if_to_id_valid),
     .if_to_id_bits(if_to_id_bits),
-    .bpu_pc(bpu_pc),
-    .bpu_hit(bpu_hit),
-    .bpu_taken(bpu_taken),
-    .bpu_target(bpu_target),
     .axi_m2s(ifu_m2s),
     .axi_s2m(ifu_s2m)
 `ifndef YOSYS
@@ -195,21 +183,6 @@ module ysyx_25110284 #(
     .STA_ifu_miss_wait(STA_ifu_miss_wait)
 `endif
 `endif
-  );
-
-  // ================================================================ BPU ===
-  ysyx_25110284_BPU bpu_inst (
-    .clk(clock),
-    .rst(reset),
-    .flush(fence_icache_flush),
-    .lookup_pc(bpu_pc),
-    .lookup_hit(bpu_hit),
-    .lookup_predict_taken(bpu_taken),
-    .lookup_target(bpu_target),
-    .update_valid(ex_bpu_update_valid),
-    .update_pc(ex_bpu_update_pc),
-    .update_target(ex_bpu_update_target),
-    .update_predict_taken(ex_bpu_update_taken)
   );
 
   // ------------------------------------------------------- RegisterFile ---
@@ -287,10 +260,6 @@ module ysyx_25110284 #(
     .mepc_data(mepc_data),
     .ex_redirect_valid(ex_redirect_valid),
     .ex_redirect_target(ex_redirect_target),
-    .ex_bpu_update_valid(ex_bpu_update_valid),
-    .ex_bpu_update_pc(ex_bpu_update_pc),
-    .ex_bpu_update_target(ex_bpu_update_target),
-    .ex_bpu_update_taken(ex_bpu_update_taken),
     .fence_icache_flush(fence_icache_flush)
   );
 
@@ -600,9 +569,6 @@ module ysyx_25110284 #(
   wire [31:0] if_to_id_inst = if_to_id_bits.inst;
   wire        if_to_id_exception_valid = if_to_id_bits.exception.valid;
   wire  [3:0] if_to_id_exception_cause = if_to_id_bits.exception.cause;
-  wire        if_to_id_bpu_hit = if_to_id_bits.bpu_hit;
-  wire        if_to_id_bpu_taken = if_to_id_bits.bpu_taken;
-  wire [31:0] if_to_id_bpu_target = if_to_id_bits.bpu_target;
   wire [63:0] if_to_id_fetch_cycle = if_to_id_bits.fetch_cycle;
 
   // IDU 译码 bundle
@@ -664,9 +630,6 @@ module ysyx_25110284 #(
   wire [31:0] id_to_ex_rs2_data = id_to_ex_bits.rs2_data;
   wire        id_to_ex_exception_valid = id_to_ex_bits.exception.valid;
   wire  [3:0] id_to_ex_exception_cause = id_to_ex_bits.exception.cause;
-  wire        id_to_ex_bpu_hit = id_to_ex_bits.bpu_hit;
-  wire        id_to_ex_bpu_taken = id_to_ex_bits.bpu_taken;
-  wire [31:0] id_to_ex_bpu_target = id_to_ex_bits.bpu_target;
   wire [63:0] id_to_ex_fetch_cycle = id_to_ex_bits.fetch_cycle;
 
   // EX -> LS bundle 顶层字段
@@ -848,24 +811,6 @@ module ysyx_25110284 #(
   wire STA_id_to_ex_fire = id_to_ex_fire;
   wire STA_ex_to_ls_fire = ex_to_ls_fire;
   wire STA_ls_to_wb_fire = ls_to_wb_fire;
-
-  // BPU 统计：JALR 按默认不跳转口径计入，但不训练 BPU。
-  wire STA_bpu_predict_eval =
-      STA_ex_to_ls_fire &&
-      !id_to_ex_bits.exception.valid &&
-      (inst_is_branch(id_to_ex_bits.idu_bundle) ||
-       id_to_ex_bits.idu_bundle.is_jal ||
-       id_to_ex_bits.idu_bundle.is_jalr);
-  wire STA_bpu_predict_btb_hit =
-      STA_bpu_predict_eval && id_to_ex_bits.bpu_hit;
-  wire STA_bpu_predict_correct =
-      STA_bpu_predict_eval && !ex_redirect_valid;
-  wire STA_bpu_predict_is_branch =
-      STA_bpu_predict_eval && inst_is_branch(id_to_ex_bits.idu_bundle);
-  wire STA_bpu_predict_is_jal =
-      STA_bpu_predict_eval && id_to_ex_bits.idu_bundle.is_jal;
-  wire STA_bpu_predict_is_jalr =
-      STA_bpu_predict_eval && id_to_ex_bits.idu_bundle.is_jalr;
 
   wire [2:0] STA_if_no_send_reason =
       redirect_valid ? `ysyx_25110284_STAGE_REASON_REDIRECT :
