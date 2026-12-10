@@ -88,45 +88,39 @@ module ysyx_25110284_ICache #(
       lookup_word_index_full[WORD_INDEX_BITS-1:0];
 
   //地址属性
-  function automatic is_cacheable;
-    input [31:0] addr;
-    begin
+  wire lookup_cacheable =
 `ifdef NPC_TARGET
-      is_cacheable = (addr >= 32'h8000_0000) &&
-                     (addr <  32'ha000_0000);
+      (req_addr >= 32'h8000_0000) &&
+      (req_addr <  32'ha000_0000);
 `elsif SOC_TARGET
-      is_cacheable =
-          ((addr >= 32'h2000_0000) && (addr < 32'h2000_1000)) ||
-          ((addr >= 32'h3000_0000) && (addr < 32'h4000_0000)) ||
-          ((addr >= 32'h8000_0000) && (addr < 32'h8040_0000)) ||
-          ((addr >= 32'ha000_0000) && (addr < 32'ha800_0000)) ||
-           (addr >= 32'hc000_0000);
+      ((req_addr >= 32'h2000_0000) &&
+       (req_addr < 32'h2000_1000)) ||
+      ((req_addr >= 32'h3000_0000) &&
+       (req_addr < 32'h4000_0000)) ||
+      ((req_addr >= 32'h8000_0000) &&
+       (req_addr < 32'h8040_0000)) ||
+      ((req_addr >= 32'ha000_0000) &&
+       (req_addr < 32'ha800_0000)) ||
+       (req_addr >= 32'hc000_0000);
 `else
-      is_cacheable = 1'b0;
+      1'b0;
 `endif
-    end
-  endfunction
 
-  function automatic is_burst_addr;
-    input [31:0] addr;
-    begin
-      // SoC 的 Flash/PSRAM 经 AXI4ToAPB 访问，该桥只支持单拍传输。
-      // 因此只有本地 NPC 存储器或 SoC SDRAM 使用突发填块。
+  // SoC 的 Flash/PSRAM 经 AXI4ToAPB 访问，该桥只支持单拍传输。
+  // 因此只有本地 NPC 存储器或 SoC SDRAM 使用突发填块。
+  wire lookup_burst_addr =
 `ifdef NPC_TARGET
-      is_burst_addr = (addr >= 32'h8000_0000) &&
-                      (addr <  32'ha000_0000);
+      (req_addr >= 32'h8000_0000) &&
+      (req_addr <  32'ha000_0000);
 `elsif SOC_TARGET
-      is_burst_addr = (addr >= 32'ha000_0000) &&
-                      (addr <  32'ha800_0000);
+      (req_addr >= 32'ha000_0000) &&
+      (req_addr <  32'ha800_0000);
 `else
-      is_burst_addr = 1'b0;
+      1'b0;
 `endif
-    end
-  endfunction
 
   //命中判断
-  wire lookup_cacheable = is_cacheable(req_addr);
-  wire lookup_burst = lookup_cacheable && is_burst_addr(req_addr);
+  wire lookup_burst = lookup_cacheable && lookup_burst_addr;
   wire [31:0] request_block_base = request_addr & BLOCK_MASK;
   wire [31:0] request_word_base = request_addr & 32'hffff_fffc;
   wire [31:0] request_fill_base = request_cacheable
