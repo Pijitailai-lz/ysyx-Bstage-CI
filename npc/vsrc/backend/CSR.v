@@ -26,7 +26,6 @@ module ysyx_25110284_CSR (
 );
 
   //CSR 状态
-  reg [63:0] mcycle_counter;
   reg        mstatus_mie;
   reg        mstatus_mpie;
   reg  [1:0] mstatus_mpp;
@@ -42,19 +41,6 @@ module ysyx_25110284_CSR (
   wire [31:0] mvendorid = 32'h79737978;
   wire [31:0] marchid   = 32'h17F270C;
   wire csr_commit = ls_to_wb_valid && csr_write_en;
-
-  //mcycle 计数
-  always @(posedge clk or posedge rst) begin
-    if (rst) begin
-      mcycle_counter <= 64'b0;
-    end else if (csr_commit && (ls_to_wb_addr == 12'hB00)) begin
-      mcycle_counter[31:0] <= ls_to_wb_wdata;
-    end else if (csr_commit && (ls_to_wb_addr == 12'hB80)) begin
-      mcycle_counter[63:32] <= ls_to_wb_wdata;
-    end else begin
-      mcycle_counter <= mcycle_counter + 1;
-    end
-  end
 
   //异常和普通 CSR 写入
   always @(posedge clk or posedge rst) begin
@@ -96,8 +82,6 @@ module ysyx_25110284_CSR (
     rdata = 32'b0;
     if (id_to_ex_valid) begin
       case (id_to_ex_addr)
-        12'hB00: rdata = mcycle_counter[31:0];
-        12'hB80: rdata = mcycle_counter[63:32];
         12'hF11: rdata = mvendorid;
         12'hF12: rdata = marchid;
         12'h300: rdata = mstatus;
