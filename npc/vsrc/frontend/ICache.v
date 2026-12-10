@@ -1,9 +1,6 @@
 `include "NPC_defines.v"
 
-module ysyx_25110284_ICache #(
-  parameter integer INDEX_BITS = 1,
-  parameter integer BLOCK_BYTES = 16
-) (
+module ysyx_25110284_ICache (
   input clk, input rst,
 
   //控制
@@ -40,12 +37,10 @@ module ysyx_25110284_ICache #(
 );
 
   //容量参数
-  localparam OFFSET_BITS       = $clog2(BLOCK_BYTES);
-  localparam WORDS_PER_BLOCK   = BLOCK_BYTES / 4;
-  localparam WORD_INDEX_BITS   = (WORDS_PER_BLOCK > 1)
-                               ? $clog2(WORDS_PER_BLOCK) : 1;
-  localparam TAG_BITS          = 32 - OFFSET_BITS - INDEX_BITS;
-  localparam BLOCKS            = 1 << INDEX_BITS;
+  localparam OFFSET_BITS       = 4;   // 16B cache line
+  localparam WORDS_PER_BLOCK   = 4;
+  localparam WORD_INDEX_BITS   = 2;
+  localparam TAG_BITS          = 28;
   localparam [31:0] BLOCK_MASK = ~((32'd1 << OFFSET_BITS) - 1);
   localparam [7:0] BURST_LEN   =
       (8'd1 << (OFFSET_BITS - 2)) - 8'd1;
@@ -61,7 +56,6 @@ module ysyx_25110284_ICache #(
   reg req_ready;
   reg [31:0] request_addr;
   reg [TAG_BITS-1:0] request_tag;
-  reg [INDEX_BITS-1:0] request_index;
   reg [WORD_INDEX_BITS-1:0] filling_word_index;
   reg request_cacheable;
   reg request_burst;
@@ -73,15 +67,13 @@ module ysyx_25110284_ICache #(
   reg discard_response;
 
   //Cache存储
-  reg [31:0] cache_data [0:BLOCKS-1][0:WORDS_PER_BLOCK-1];
-  reg [TAG_BITS-1:0] cache_tag [0:BLOCKS-1];
-  reg cache_valid [0:BLOCKS-1];
+  reg [31:0] cache_data [0:WORDS_PER_BLOCK-1];
+  reg [TAG_BITS-1:0] cache_tag;
+  reg cache_valid;
 
   //Cache查询
-  wire [INDEX_BITS-1:0] lookup_index =
-      req_addr[OFFSET_BITS+INDEX_BITS-1:OFFSET_BITS];
   wire [TAG_BITS-1:0] lookup_tag =
-      req_addr[31:OFFSET_BITS+INDEX_BITS];
+      req_addr[31:OFFSET_BITS];
   wire [31:0] lookup_word_index_full =
       (req_addr >> 2) & (WORDS_PER_BLOCK - 1);
   wire [WORD_INDEX_BITS-1:0] lookup_word_index =
@@ -133,8 +125,8 @@ module ysyx_25110284_ICache #(
   wire fill_last_word =
       (WORDS_PER_BLOCK == 1) || (&filling_word_index);
   wire lookup_hit = lookup_cacheable &&
-                    cache_valid[lookup_index] &&
-                    (cache_tag[lookup_index] == lookup_tag);
+                    cache_valid &&
+                    (cache_tag == lookup_tag);
   wire r_fire = axi_s2m.rvalid && axi_m2s.rready;
 
   //请求与响应
@@ -155,7 +147,7 @@ module ysyx_25110284_ICache #(
   wire direct_hit_fire = direct_hit && req_ready && resp_ready;
   assign resp_valid = response_valid || direct_hit_fire;
   assign resp_inst = direct_hit_fire
-                   ? cache_data[lookup_index][lookup_word_index]
+                   ? cache_data[lookup_word_index]
                    : response_inst;
   assign resp_error = direct_hit_fire
                     ? 1'b0
@@ -174,13 +166,11 @@ module ysyx_25110284_ICache #(
   end
 
   //状态机
-  integer i;
   always @(posedge clk or posedge rst) begin
     if (rst) begin
       state <= IDLE;
       request_addr <= 32'b0;
       request_tag <= {TAG_BITS{1'b0}};
-      request_index <= {INDEX_BITS{1'b0}};
       filling_word_index <= {WORD_INDEX_BITS{1'b0}};
       request_cacheable <= 1'b0;
       request_burst <= 1'b0;
@@ -188,15 +178,11 @@ module ysyx_25110284_ICache #(
       response_valid <= 1'b0;
       response_error <= 1'b0;
       discard_response <= 1'b0;
-      for (i = 0; i < BLOCKS; i = i + 1) begin
-        cache_valid[i] <= 1'b0;
-      end
+      cache_valid <= 1'b0;
     end else begin
       //fence.i 无条件失效整个ICache
       if (fence_icache_flush) begin
-        for (i = 0; i < BLOCKS; i = i + 1) begin
-          cache_valid[i] <= 1'b0;
-        end
+        cache_valid <= 1'b0;
       end
 
       //fence.i 也包含在 cancel 中，未完成填块统一走 discard 收尾
@@ -206,7 +192,7 @@ module ysyx_25110284_ICache #(
           state <= IDLE;
         end else if (state == MISS_AR || state == MISS_R) begin
           discard_response <= 1'b1;
-          cache_valid[request_index] <= 1'b0;
+          cache_valid <= 1'b0;
         end
       end
 
@@ -216,7 +202,6 @@ module ysyx_25110284_ICache #(
             discard_response <= 1'b0;
             request_addr <= req_addr;
             request_tag <= lookup_tag;
-            request_index <= lookup_index;
             request_cacheable <= lookup_cacheable;
             request_burst <= lookup_burst;
             filling_word_index <= {WORD_INDEX_BITS{1'b0}};
@@ -246,8 +231,7 @@ module ysyx_25110284_ICache #(
             //是否写入 cache
             if (request_cacheable &&
                 !cancel && !discard_response) begin
-              cache_data[request_index][filling_word_index] <=
-                  axi_s2m.rdata;
+              cache_data[filling_word_index] <= axi_s2m.rdata;
             end
 
             //是否为这次请求真正需要的指令
@@ -260,15 +244,15 @@ module ysyx_25110284_ICache #(
             if (!request_cacheable ||
                 (request_burst ? axi_s2m.rlast : fill_last_word)) begin
               if (cancel || discard_response) begin
-                cache_valid[request_index] <= 1'b0;
+                cache_valid <= 1'b0;
                 response_valid <= 1'b0;
                 discard_response <= 1'b0;
                 state <= IDLE;
               end else begin
                 if (request_cacheable &&
                     !(response_error || axi_s2m.rresp[1])) begin
-                  cache_tag[request_index] <= request_tag;
-                  cache_valid[request_index] <= 1'b1;
+                  cache_tag <= request_tag;
+                  cache_valid <= 1'b1;
                 end
                 response_valid <= 1'b1;
                 state <= FILL_RESP;

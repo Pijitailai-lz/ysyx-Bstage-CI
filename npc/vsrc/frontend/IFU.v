@@ -1,9 +1,6 @@
 `include "NPC_defines.v"
 
-module ysyx_25110284_IFU #(
-  parameter integer ICACHE_INDEX_BITS = 1,
-  parameter integer ICACHE_BLOCK_BYTES = 16
-) (
+module ysyx_25110284_IFU (
   input clk, input rst,
 
   //重定向
@@ -137,10 +134,7 @@ module ysyx_25110284_IFU #(
   end
 
   // 例化 ICache
-  ysyx_25110284_ICache #(
-    .INDEX_BITS(ICACHE_INDEX_BITS),
-    .BLOCK_BYTES(ICACHE_BLOCK_BYTES)
-  ) cache (
+  ysyx_25110284_ICache cache (
     .clk(clk),
     .rst(rst),
     .fence_icache_flush(fence_icache_flush),

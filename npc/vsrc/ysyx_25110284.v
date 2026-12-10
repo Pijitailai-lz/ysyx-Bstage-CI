@@ -1,9 +1,6 @@
 `include "NPC_defines.v"
 
-module ysyx_25110284 #(
-  parameter integer ICACHE_INDEX_BITS = 1,
-  parameter integer ICACHE_BLOCK_BYTES = 16
-) (
+module ysyx_25110284 (
   input  clock,
   input  reset,
   input  io_interrupt,
@@ -159,10 +156,7 @@ module ysyx_25110284 #(
       exception_valid ? mtvec_data : ex_redirect_target;
 
   // ================================================================ IF ===
-  ysyx_25110284_IFU #(
-    .ICACHE_INDEX_BITS(ICACHE_INDEX_BITS),
-    .ICACHE_BLOCK_BYTES(ICACHE_BLOCK_BYTES)
-  ) ifu_inst (
+  ysyx_25110284_IFU ifu_inst (
     .clk(clock),
     .rst(reset),
     .redirect_valid(redirect_valid),
