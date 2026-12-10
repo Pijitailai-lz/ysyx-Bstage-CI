@@ -61,7 +61,8 @@ module ysyx_25110284_CSR (
       mstatus[7]    <= mstatus[3];
       mstatus[3]    <= 1'b0;
       mstatus[12:11] <= 2'b11;
-    end else if (ls_to_wb_valid && ls_to_wb_bundle.is_mret) begin
+    end else if (ls_to_wb_valid &&
+                 (ls_to_wb_bundle.op == `YSYX_OP_MRET)) begin
       mstatus[3]    <= mstatus[7];
       mstatus[7]    <= 1'b1;
       mstatus[12:11] <= 2'b00;

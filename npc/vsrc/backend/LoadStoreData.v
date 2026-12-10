@@ -14,29 +14,32 @@ module ysyx_25110284_LoadStoreData (
   // Load数据格式化：总线返回32位字，根据地址选择字段并扩展。
   always @(*) begin
     load_data = 32'b0;
-    if (idu_bundle.is_load) begin
-      if (idu_bundle.is_lbu) begin
+    case (idu_bundle.op)
+      `YSYX_OP_LBU: begin
         case (addr[1:0])
           2'b00: load_data = {24'b0, rdata[7:0]};
           2'b01: load_data = {24'b0, rdata[15:8]};
           2'b10: load_data = {24'b0, rdata[23:16]};
           2'b11: load_data = {24'b0, rdata[31:24]};
         endcase
-      end else if (idu_bundle.is_lw) begin
+      end
+      `YSYX_OP_LW:
         load_data = rdata;
-      end else if (idu_bundle.is_lh) begin
+      `YSYX_OP_LH: begin
         case (addr[1:0])
           2'b00: load_data = {{16{rdata[15]}}, rdata[15:0]};
           2'b10: load_data = {{16{rdata[31]}}, rdata[31:16]};
           default: load_data = 32'b0;
         endcase
-      end else if (idu_bundle.is_lhu) begin
+      end
+      `YSYX_OP_LHU: begin
         case (addr[1:0])
           2'b00: load_data = {{16{1'b0}}, rdata[15:0]};
           2'b10: load_data = {{16{1'b0}}, rdata[31:16]};
           default: load_data = 32'b0;
         endcase
-      end else if (idu_bundle.is_lb) begin
+      end
+      `YSYX_OP_LB: begin
         case (addr[1:0])
           2'b00: load_data = {{24{rdata[7]}}, rdata[7:0]};
           2'b01: load_data = {{24{rdata[15]}}, rdata[15:8]};
@@ -44,32 +47,36 @@ module ysyx_25110284_LoadStoreData (
           2'b11: load_data = {{24{rdata[31]}}, rdata[31:24]};
         endcase
       end
-    end
+      default: ;
+    endcase
   end
 
   // Store数据格式化：生成WDATA和字节使能。
   always @(*) begin
     store_data = 32'b0;
     wmask = 4'b0000;
-    if (idu_bundle.is_store) begin
-      if (idu_bundle.is_sb) begin
+    case (idu_bundle.op)
+      `YSYX_OP_SB: begin
         case (addr[1:0])
           2'b00: begin wmask = 4'b0001; store_data = rs2_data << 0; end
           2'b01: begin wmask = 4'b0010; store_data = rs2_data << 8; end
           2'b10: begin wmask = 4'b0100; store_data = rs2_data << 16; end
           2'b11: begin wmask = 4'b1000; store_data = rs2_data << 24; end
         endcase
-      end else if (idu_bundle.is_sw) begin
+      end
+      `YSYX_OP_SW: begin
         wmask = 4'b1111;
         store_data = rs2_data;
-      end else if (idu_bundle.is_sh) begin
+      end
+      `YSYX_OP_SH: begin
         case (addr[1:0])
           2'b00: begin wmask = 4'b0011; store_data = rs2_data; end
           2'b10: begin wmask = 4'b1100; store_data = rs2_data << 16; end
           default: begin wmask = 4'b0000; store_data = 32'b0; end
         endcase
       end
-    end
+      default: ;
+    endcase
   end
 
 endmodule

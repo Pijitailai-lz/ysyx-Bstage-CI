@@ -59,7 +59,8 @@ module ysyx_25110284_EXU (
 
   //EX阶段可提供的最终写回结果；load结果此时尚未就绪。
   assign ex_forward_data =
-      (idu_bundle.is_jal || idu_bundle.is_jalr)
+      (idu_bundle.op == `YSYX_OP_JAL ||
+       idu_bundle.op == `YSYX_OP_JALR)
           ? (id_to_ex_bits.pc + 32'd4)
           : alu_result;
 
@@ -74,7 +75,9 @@ module ysyx_25110284_EXU (
 
   //fence.i冲刷icache
   assign fence_icache_flush =
-      id_to_ex_valid && idu_bundle.is_fence_i && ex_to_ls_free;
+      id_to_ex_valid &&
+      (idu_bundle.op == `YSYX_OP_FENCE_I) &&
+      ex_to_ls_free;
 
   //分支、跳转和 fence.i 在 EX 阶段解决后重定向。
   assign ex_redirect_valid =
@@ -82,13 +85,13 @@ module ysyx_25110284_EXU (
       !id_to_ex_bits.exception.valid &&
       (ex_jump_valid || fence_icache_flush);
   assign ex_redirect_target =
-      idu_bundle.is_fence_i ? (pc + 32'd4) :
-      ex_jump_valid          ? ex_jump_target :
-                               (pc + 32'd4);
+      (idu_bundle.op == `YSYX_OP_FENCE_I) ? (pc + 32'd4) :
+      ex_jump_valid                       ? ex_jump_target :
+                                            (pc + 32'd4);
 
   //仿真环境使用
   wire [31:0] next_pc =
-      (id_to_ex_valid && idu_bundle.is_ebreak) ? pc :
+      (id_to_ex_valid && (idu_bundle.op == `YSYX_OP_EBREAK)) ? pc :
       ex_jump_valid ? ex_jump_target :
       (pc + 32'd4);
 

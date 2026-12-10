@@ -38,13 +38,15 @@ module ysyx_25110284_IDU (
   );
 
   //异常信息
-  wire       id_exception_valid = idu_bundle.illegal_inst //cause 2：非法指令
-                                  || idu_bundle.is_ebreak //cause 3：断点
-                                  || idu_bundle.is_ecall; //M-mode ecall
-  wire [3:0] id_exception_cause = idu_bundle.illegal_inst ? 4'd2 :
-                                  idu_bundle.is_ebreak    ? 4'd3 :
-                                  idu_bundle.is_ecall     ? 4'd11 :
-                                                             4'd0;
+  wire       id_exception_valid =
+      idu_bundle.illegal_inst ||
+      (idu_bundle.op == `YSYX_OP_EBREAK) ||
+      (idu_bundle.op == `YSYX_OP_ECALL);
+  wire [3:0] id_exception_cause =
+      idu_bundle.illegal_inst              ? 4'd2 :
+      (idu_bundle.op == `YSYX_OP_EBREAK)   ? 4'd3 :
+      (idu_bundle.op == `YSYX_OP_ECALL)    ? 4'd11 :
+                                             4'd0;
 
   //ID/EX 寄存器可以接收新指令
   wire id_to_ex_free = !id_to_ex_valid || !ex_to_id_stall;
