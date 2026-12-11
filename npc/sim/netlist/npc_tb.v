@@ -18,6 +18,9 @@ module tb;
   wire sim_halt;
   wire [31:0] sim_halt_code;
 
+  assign sim_halt = dut.ysyx_25110284_sim_halt;
+  assign sim_halt_code = dut.ysyx_25110284_sim_halt_code;
+
   ysyx_25110284 dut (
     .clock(clock),
     .reset(reset),
@@ -51,9 +54,7 @@ module tb;
     .io_master_rresp(cpu_s2m.rresp),
     .io_master_rdata(cpu_s2m.rdata),
     .io_master_rlast(cpu_s2m.rlast),
-    .io_master_rid(cpu_s2m.rid),
-    .io_slave_rvalid(sim_halt),
-    .io_slave_rdata(sim_halt_code)
+    .io_master_rid(cpu_s2m.rid)
   );
 
   ysyx_25110284_Memory memory (

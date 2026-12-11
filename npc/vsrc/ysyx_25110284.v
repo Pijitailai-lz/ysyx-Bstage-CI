@@ -362,19 +362,17 @@ module ysyx_25110284 (
   assign io_slave_bresp   = 2'b0;
   assign io_slave_bid     = 4'b0;
   assign io_slave_arready = 1'b0;
+  assign io_slave_rvalid  = 1'b0;
   assign io_slave_rresp   = 2'b0;
-`ifdef ysyx_25110284_NETLIST_SIM
-  wire sim_halt =
+  assign io_slave_rdata   = 32'b0;
+
+  // 网表 testbench 通过层次路径读取；保留信号不改变正式端口行为。
+  (* keep *) wire ysyx_25110284_sim_halt =
       ls_to_wb_valid &&
       (ls_to_wb_bits.idu_bundle.op == `ysyx_25110284_OP_EBREAK) &&
       (mtvec_data == 32'b0);
-  // 复用未使用的 slave 读通道输出网表仿真终止状态。
-  assign io_slave_rvalid = sim_halt;
-  assign io_slave_rdata  = ebreak_code;
-`else
-  assign io_slave_rvalid = 1'b0;
-  assign io_slave_rdata  = 32'b0;
-`endif
+  (* keep *) wire [31:0] ysyx_25110284_sim_halt_code = ebreak_code;
+
   assign io_slave_rlast   = 1'b0;
   assign io_slave_rid     = 4'b0;
 
