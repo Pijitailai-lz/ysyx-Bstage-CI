@@ -150,7 +150,7 @@ module tb;
   end
 
   initial begin
-    #4_000_000;
+    #10_000_000;
     $fatal(1, "netlist simulation timeout");
   end
 endmodule

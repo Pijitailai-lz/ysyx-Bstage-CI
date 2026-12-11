@@ -67,7 +67,7 @@ module ysyx_25110284 (
   output        io_slave_rlast,
   output  [3:0] io_slave_rid
 
-`ifdef NPC_TARGET
+`ifdef YSYX_SYNTHESIS
   // 仿真停机指示；进入异常处理后保持为低。
   , output        sim_halt,
   output [31:0]   sim_halt_code
@@ -960,7 +960,7 @@ module ysyx_25110284 (
 `endif
 `endif
 
-`ifdef NPC_TARGET
+`ifdef YSYX_SYNTHESIS
   assign sim_halt =
       ls_to_wb_valid &&
       (ls_to_wb_bits.idu_bundle.op == `YSYX_OP_EBREAK) &&
