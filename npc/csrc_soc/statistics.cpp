@@ -146,42 +146,6 @@ void statistics_sample(VysyxSoCFull *top) {
     }
     if (CPU(STA_ifu_miss_wait)) statistics_data.icache_miss_wait_cycles++;
 
-    if (CPU(STA_bpu_predict_eval)) {
-        statistics_data.bpu_predictions++;
-        if (CPU(STA_bpu_predict_btb_hit))
-            statistics_data.bpu_btb_hits++;
-        if (CPU(STA_bpu_predict_correct))
-            statistics_data.bpu_correct++;
-        else
-            statistics_data.bpu_wrong++;
-
-        if (CPU(STA_bpu_predict_is_branch)) {
-            statistics_data.bpu_branch_predictions++;
-            if (CPU(STA_bpu_predict_btb_hit))
-                statistics_data.bpu_branch_btb_hits++;
-            if (CPU(STA_bpu_predict_correct))
-                statistics_data.bpu_branch_correct++;
-            else
-                statistics_data.bpu_branch_wrong++;
-        } else if (CPU(STA_bpu_predict_is_jal)) {
-            statistics_data.bpu_jal_predictions++;
-            if (CPU(STA_bpu_predict_btb_hit))
-                statistics_data.bpu_jal_btb_hits++;
-            if (CPU(STA_bpu_predict_correct))
-                statistics_data.bpu_jal_correct++;
-            else
-                statistics_data.bpu_jal_wrong++;
-        } else if (CPU(STA_bpu_predict_is_jalr)) {
-            statistics_data.bpu_jalr_predictions++;
-            if (CPU(STA_bpu_predict_btb_hit))
-                statistics_data.bpu_jalr_btb_hits++;
-            if (CPU(STA_bpu_predict_correct))
-                statistics_data.bpu_jalr_correct++;
-            else
-                statistics_data.bpu_jalr_wrong++;
-        }
-    }
-
     if (CPU(inst_valid)) {
         InstClass current_class = classify_inst(top);
         uint64_t fetch_cycle = CPU(commit_fetch_cycle);
@@ -345,36 +309,6 @@ static void print_category(const char *label, uint64_t count,
     print_table_row(cells, widths, right_align, 4);
 }
 
-static void print_bpu_row(const char *label, uint64_t predictions,
-                          uint64_t btb_hits, uint64_t correct,
-                          uint64_t wrong) {
-    static const int widths[] = {8, 10, 12, 10, 10};
-    static const bool right_align[] = {false, true, true, true, true};
-    char count_text[32];
-    char hit_text[32];
-    char correct_text[32];
-    char wrong_text[32];
-    double hit_rate = predictions == 0
-                    ? 0.0
-                    : 100.0 * btb_hits / predictions;
-    double correct_rate = predictions == 0
-                        ? 0.0
-                        : 100.0 * correct / predictions;
-    double wrong_rate = predictions == 0
-                      ? 0.0
-                      : 100.0 * wrong / predictions;
-
-    snprintf(count_text, sizeof(count_text), "%llu",
-             (unsigned long long)predictions);
-    snprintf(hit_text, sizeof(hit_text), "%.2f%%", hit_rate);
-    snprintf(correct_text, sizeof(correct_text), "%.2f%%", correct_rate);
-    snprintf(wrong_text, sizeof(wrong_text), "%.2f%%", wrong_rate);
-    const char *cells[] = {
-        label, count_text, hit_text, correct_text, wrong_text
-    };
-    print_table_row(cells, widths, right_align, 5);
-}
-
 void statistics(void) {
     uint64_t decoded =
         statistics_data.compute + statistics_data.load + statistics_data.store +
@@ -524,30 +458,6 @@ void statistics(void) {
     };
     print_table_row(amat_row, icache_widths, icache_right, 3);
     print_table_rule(icache_widths, 3);
-
-    static const int bpu_widths[] = {8, 10, 12, 10, 10};
-    const char *bpu_headers[] = {
-        "类型", "次数", "BTB命中率", "正确率", "错误率"
-    };
-    print_table_header("BPU 统计", bpu_headers, bpu_widths, 5,
-                       ANSI_FG_MAGENTA);
-    print_bpu_row("总计", statistics_data.bpu_predictions,
-                  statistics_data.bpu_btb_hits,
-                  statistics_data.bpu_correct,
-                  statistics_data.bpu_wrong);
-    print_bpu_row("B型", statistics_data.bpu_branch_predictions,
-                  statistics_data.bpu_branch_btb_hits,
-                  statistics_data.bpu_branch_correct,
-                  statistics_data.bpu_branch_wrong);
-    print_bpu_row("JAL", statistics_data.bpu_jal_predictions,
-                  statistics_data.bpu_jal_btb_hits,
-                  statistics_data.bpu_jal_correct,
-                  statistics_data.bpu_jal_wrong);
-    print_bpu_row("JALR", statistics_data.bpu_jalr_predictions,
-                  statistics_data.bpu_jalr_btb_hits,
-                  statistics_data.bpu_jalr_correct,
-                  statistics_data.bpu_jalr_wrong);
-    print_table_rule(bpu_widths, 5);
 
     double average_load = statistics_data.load == 0
                         ? 0.0

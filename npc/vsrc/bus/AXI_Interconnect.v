@@ -59,12 +59,12 @@ module ysyx_25110284_AXI_Interconnect (
 
   //NPC与SOC共用：是否为CLINT地址
   function is_clint_addr;
-`ifdef  NPC_TARGET
+`ifdef  ysyx_25110284_NPC_TARGET
     input [31:0] addr;
     begin
       is_clint_addr = (addr == 32'h1000_0018) | (addr == 32'h1000_001c);
     end
-`elsif SOC_TARGET
+`elsif ysyx_25110284_SOC_TARGET
     input [31:0] addr;
     begin
       is_clint_addr = (addr >= 32'h0200_0000) & (addr < 32'h0200_FFFF);
@@ -75,13 +75,13 @@ module ysyx_25110284_AXI_Interconnect (
   //根据地址译码出目标从机
   function [1:0] decode_target;
     input [31:0] addr;
-`ifdef  NPC_TARGET
+`ifdef  ysyx_25110284_NPC_TARGET
     begin
       if (is_clint_addr(addr)) decode_target = TARGET_CLINT;
       else if (is_mem_addr(addr)) decode_target = TARGET_MEM;
       else decode_target = TARGET_ERR;
     end
-`elsif SOC_TARGET
+`elsif ysyx_25110284_SOC_TARGET
     begin
       if (is_clint_addr(addr)) decode_target = TARGET_CLINT;   // 本地 CLINT
       else decode_target = TARGET_MEM;     // 其余全部交给 ysyxSoC 总线
@@ -367,12 +367,12 @@ module ysyx_25110284_AXI_Interconnect (
   );
 
   //连接 MEM
-`ifdef SOC_TARGET
+`ifdef ysyx_25110284_SOC_TARGET
   always @(*) begin
     soc_m2s = mem_m2s;
     mem_s2m = soc_s2m;
   end
-`elsif NPC_TARGET
+`elsif ysyx_25110284_NPC_TARGET
 `ifdef YOSYS
   always @(*) begin
     soc_m2s = mem_m2s;

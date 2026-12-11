@@ -1,23 +1,23 @@
 `ifndef ysyx_25110284_NPC_DEFINES_V
 `define ysyx_25110284_NPC_DEFINES_V
 
-// 裸 RTL 默认作为 SoC 集成文件使用；独立 NPC 仿真必须显式定义 NPC_TARGET。
-`ifdef NPC_TARGET
-  `ifdef SOC_TARGET
-    `error "NPC_TARGET and SOC_TARGET cannot both be defined"
+// 裸 RTL 默认作为 SoC 集成文件使用；独立 NPC 仿真必须显式定义 ysyx_25110284_NPC_TARGET。
+`ifdef ysyx_25110284_NPC_TARGET
+  `ifdef ysyx_25110284_SOC_TARGET
+    `error "ysyx_25110284_NPC_TARGET and ysyx_25110284_SOC_TARGET cannot both be defined"
   `endif
 `else
-  `ifndef SOC_TARGET
-    `define SOC_TARGET
+  `ifndef ysyx_25110284_SOC_TARGET
+    `define ysyx_25110284_SOC_TARGET
   `endif
 `endif
 
 //基础参数
 `define ysyx_25110284_NPC_MEM_DELAY 3'd0
 
-`ifdef NPC_TARGET
+`ifdef ysyx_25110284_NPC_TARGET
   `define ysyx_25110284_PC_START 32'h80000000
-`elsif SOC_TARGET
+`elsif ysyx_25110284_SOC_TARGET
   `define ysyx_25110284_PC_START 32'h30000000
 `endif
 
@@ -75,76 +75,56 @@ typedef struct packed {
     logic  [3:0] rid;
 } axi_s2m_bundle_t;
 
-//译码信号捆
+// 指令操作编码。流水线只保存 op，不再保存大量 one-hot is_* 标志。
+`define ysyx_25110284_OP_INVALID 6'd0
+`define ysyx_25110284_OP_ADD     6'd1
+`define ysyx_25110284_OP_SUB     6'd2
+`define ysyx_25110284_OP_SLL     6'd3
+`define ysyx_25110284_OP_SLT     6'd4
+`define ysyx_25110284_OP_SLTU    6'd5
+`define ysyx_25110284_OP_XOR     6'd6
+`define ysyx_25110284_OP_SRL     6'd7
+`define ysyx_25110284_OP_SRA     6'd8
+`define ysyx_25110284_OP_OR      6'd9
+`define ysyx_25110284_OP_AND     6'd10
+`define ysyx_25110284_OP_ADDI    6'd11
+`define ysyx_25110284_OP_SLLI    6'd12
+`define ysyx_25110284_OP_SLTI    6'd13
+`define ysyx_25110284_OP_SLTIU   6'd14
+`define ysyx_25110284_OP_XORI    6'd15
+`define ysyx_25110284_OP_SRLI    6'd16
+`define ysyx_25110284_OP_SRAI    6'd17
+`define ysyx_25110284_OP_ORI     6'd18
+`define ysyx_25110284_OP_ANDI    6'd19
+`define ysyx_25110284_OP_LB      6'd20
+`define ysyx_25110284_OP_LH      6'd21
+`define ysyx_25110284_OP_LW      6'd22
+`define ysyx_25110284_OP_LBU     6'd23
+`define ysyx_25110284_OP_LHU     6'd24
+`define ysyx_25110284_OP_SB      6'd25
+`define ysyx_25110284_OP_SH      6'd26
+`define ysyx_25110284_OP_SW      6'd27
+`define ysyx_25110284_OP_BEQ     6'd28
+`define ysyx_25110284_OP_BNE     6'd29
+`define ysyx_25110284_OP_BLT     6'd30
+`define ysyx_25110284_OP_BGE     6'd31
+`define ysyx_25110284_OP_BLTU    6'd32
+`define ysyx_25110284_OP_BGEU    6'd33
+`define ysyx_25110284_OP_LUI     6'd34
+`define ysyx_25110284_OP_AUIPC   6'd35
+`define ysyx_25110284_OP_JAL     6'd36
+`define ysyx_25110284_OP_JALR    6'd37
+`define ysyx_25110284_OP_CSRRS   6'd38
+`define ysyx_25110284_OP_CSRRW   6'd39
+`define ysyx_25110284_OP_ECALL   6'd40
+`define ysyx_25110284_OP_MRET    6'd41
+`define ysyx_25110284_OP_FENCE_I 6'd42
+`define ysyx_25110284_OP_EBREAK  6'd43
+
 typedef struct packed {
-    // 立即数
     logic [31:0] imm;
-
-    // R-type
-    logic is_add;
-    logic is_sub;
-    logic is_sll;
-    logic is_slt;
-    logic is_sltu;
-    logic is_xor;
-    logic is_srl;
-    logic is_sra;
-    logic is_or;
-    logic is_and;
-
-    // I-type arithmetic
-    logic is_addi;
-    logic is_slli;
-    logic is_slti;
-    logic is_sltiu;
-    logic is_xori;
-    logic is_srli;
-    logic is_srai;
-    logic is_ori;
-    logic is_andi;
-
-    // I-type load
-    logic is_load;
-    logic is_lb;
-    logic is_lh;
-    logic is_lw;
-    logic is_lbu;
-    logic is_lhu;
-
-    // S-type store
-    logic is_store;
-    logic is_sb;
-    logic is_sh;
-    logic is_sw;
-
-    // B-type branch
-    logic is_beq;
-    logic is_bne;
-    logic is_blt;
-    logic is_bge;
-    logic is_bltu;
-    logic is_bgeu;
-
-    // U-type
-    logic is_lui;
-    logic is_auipc;
-
-    // J-type / I-type jump
-    logic is_jal;
-    logic is_jalr;
-
-    // CSR
-    logic is_csrrs;
-    logic is_csrrw;
-    logic is_ecall;
-    logic is_mret;
-    logic is_fence_i;
-
-    // System
-    logic is_ebreak;
-
-    // Validity
-    logic illegal_inst;
+    logic  [5:0] op;
+    logic        illegal_inst;
 } inst_decode_bundle_t;
 
 // 随指令向流水线下游传递的异常信息。
@@ -158,9 +138,6 @@ typedef struct packed {
     logic [31:0] pc;
     logic [31:0] inst;
     exception_bundle_t exception;
-    logic        bpu_hit;
-    logic        bpu_taken;
-    logic [31:0] bpu_target;
 `ifndef YOSYS
     logic [63:0] fetch_cycle;
 `endif
@@ -177,9 +154,6 @@ typedef struct packed {
     logic [31:0] rs1_data;
     logic [31:0] rs2_data;
     exception_bundle_t exception;
-    logic        bpu_hit;
-    logic        bpu_taken;
-    logic [31:0] bpu_target;
 `ifndef YOSYS
     logic [63:0] fetch_cycle;
 `endif
@@ -216,51 +190,6 @@ typedef struct packed {
     logic [63:0] fetch_cycle;
 `endif
 } ls_to_wb_bundle_t;
-
-function automatic logic inst_writes_rd(input inst_decode_bundle_t d);
-    inst_writes_rd =
-        d.is_add || d.is_addi || d.is_lui || d.is_load ||
-        d.is_jalr || d.is_auipc || d.is_jal || d.is_sub ||
-        d.is_sltiu || d.is_sltu || d.is_xor || d.is_or ||
-        d.is_srai || d.is_andi || d.is_sll || d.is_and ||
-        d.is_xori || d.is_srli || d.is_slli || d.is_slt ||
-        d.is_sra || d.is_srl || d.is_ori || d.is_slti ||
-        d.is_csrrs || d.is_csrrw;
-endfunction
-
-function automatic logic inst_uses_rs1(input inst_decode_bundle_t d);
-    inst_uses_rs1 =
-        d.is_load || d.is_store || d.is_jalr ||
-        d.is_add || d.is_sub || d.is_sll || d.is_slt ||
-        d.is_sltu || d.is_xor || d.is_srl || d.is_sra ||
-        d.is_or || d.is_and || d.is_addi || d.is_slli ||
-        d.is_slti || d.is_sltiu || d.is_xori || d.is_srli ||
-        d.is_srai || d.is_ori || d.is_andi ||
-        d.is_beq || d.is_bne || d.is_blt || d.is_bge ||
-        d.is_bltu || d.is_bgeu || d.is_csrrs || d.is_csrrw;
-endfunction
-
-function automatic logic inst_uses_rs2(input inst_decode_bundle_t d);
-    inst_uses_rs2 =
-        d.is_store ||
-        d.is_add || d.is_sub || d.is_sll || d.is_slt ||
-        d.is_sltu || d.is_xor || d.is_srl || d.is_sra ||
-        d.is_or || d.is_and ||
-        d.is_beq || d.is_bne || d.is_blt || d.is_bge ||
-        d.is_bltu || d.is_bgeu;
-endfunction
-
-function automatic logic inst_is_branch(input inst_decode_bundle_t d);
-    inst_is_branch =
-        d.is_beq || d.is_bne || d.is_blt || d.is_bge ||
-        d.is_bltu || d.is_bgeu;
-endfunction
-
-function automatic logic inst_is_csr(input inst_decode_bundle_t d);
-    //ecall和mret也依赖CSR状态，需要参与CSR顺序冒险
-    inst_is_csr =
-        d.is_csrrs || d.is_csrrw || d.is_ecall || d.is_mret;
-endfunction
 
 // ID 最终操作数来源。
 `define ysyx_25110284_OPERAND_FROM_REG  2'd0

@@ -33,11 +33,30 @@ module ysyx_25110284_WBU (
 `endif
 `endif
 
+  wire [5:0] op = ls_to_wb_bits.idu_bundle.op;
+  wire is_load =
+      op == `ysyx_25110284_OP_LB || op == `ysyx_25110284_OP_LH || op == `ysyx_25110284_OP_LW ||
+      op == `ysyx_25110284_OP_LBU || op == `ysyx_25110284_OP_LHU;
+  wire writes_rd =
+      op == `ysyx_25110284_OP_LB || op == `ysyx_25110284_OP_LH || op == `ysyx_25110284_OP_LW ||
+      op == `ysyx_25110284_OP_LBU || op == `ysyx_25110284_OP_LHU ||
+      op == `ysyx_25110284_OP_ADD || op == `ysyx_25110284_OP_SUB || op == `ysyx_25110284_OP_SLL ||
+      op == `ysyx_25110284_OP_SLT || op == `ysyx_25110284_OP_SLTU || op == `ysyx_25110284_OP_XOR ||
+      op == `ysyx_25110284_OP_SRL || op == `ysyx_25110284_OP_SRA || op == `ysyx_25110284_OP_OR ||
+      op == `ysyx_25110284_OP_AND || op == `ysyx_25110284_OP_ADDI || op == `ysyx_25110284_OP_SLLI ||
+      op == `ysyx_25110284_OP_SLTI || op == `ysyx_25110284_OP_SLTIU ||
+      op == `ysyx_25110284_OP_XORI || op == `ysyx_25110284_OP_SRLI ||
+      op == `ysyx_25110284_OP_SRAI || op == `ysyx_25110284_OP_ORI ||
+      op == `ysyx_25110284_OP_ANDI || op == `ysyx_25110284_OP_LUI ||
+      op == `ysyx_25110284_OP_AUIPC || op == `ysyx_25110284_OP_JAL ||
+      op == `ysyx_25110284_OP_JALR || op == `ysyx_25110284_OP_CSRRS ||
+      op == `ysyx_25110284_OP_CSRRW;
+
   //写回数据选择
   always @(*) begin
-    if (ls_to_wb_bits.idu_bundle.is_jal || ls_to_wb_bits.idu_bundle.is_jalr)
+    if (op == `ysyx_25110284_OP_JAL || op == `ysyx_25110284_OP_JALR)
       write_data = ls_to_wb_bits.pc + 32'd4;
-    else if (ls_to_wb_bits.idu_bundle.is_load)
+    else if (is_load)
       write_data = ls_to_wb_bits.load_data;
     else
       write_data = ls_to_wb_bits.alu_result;
@@ -56,21 +75,21 @@ module ysyx_25110284_WBU (
 
   //通用寄存器写使能
   assign write_en = wb_fire && !exception_valid &&
-      inst_writes_rd(ls_to_wb_bits.idu_bundle);
+      writes_rd;
 
   //CSR 写回
   assign CSR_wdata = ls_to_wb_bits.CSR_alu_result;
   assign csr_write_en =
       !exception_valid &&
-      (ls_to_wb_bits.idu_bundle.is_csrrw ||
-       (ls_to_wb_bits.idu_bundle.is_csrrs &&
+      (op == `ysyx_25110284_OP_CSRRW ||
+       (op == `ysyx_25110284_OP_CSRRS &&
         (ls_to_wb_bits.inst[19:15] != 5'd0)));
 
 `ifndef YOSYS
 `ifndef IVERILOG
   //仿真结束
   always @(posedge clk or posedge rst) begin
-    if (!rst && wb_fire && ls_to_wb_bits.idu_bundle.is_ebreak &&
+    if (!rst && wb_fire && (op == `ysyx_25110284_OP_EBREAK) &&
         (mtvec == 32'b0))
       notify_ebreak(ebreak_code, ls_to_wb_bits.pc);
   end

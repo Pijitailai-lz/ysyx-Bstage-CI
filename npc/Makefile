@@ -58,7 +58,6 @@ SIM_NETLIST_BUILD_DIR := $(abspath $(BUILD_DIR)/sim-iverilog-netlist)
 SIM_NETLIST_HEX := $(SIM_NETLIST_BUILD_DIR)/program.hex
 SIM_NETLIST_EXE := $(SIM_NETLIST_BUILD_DIR)/program_sim
 SIM_NETLIST_FILE = $(if $(NETLIST),$(if $(wildcard $(abspath $(NETLIST)).sim),$(abspath $(NETLIST)).sim,$(abspath $(NETLIST))))
-SIM_NETLIST_HALT_DEF := $(if $(NETLIST),$(if $(shell grep -q sim_halt "$(SIM_NETLIST_FILE)" 2>/dev/null && echo y),-DNETLIST_HAS_SIM_HALT))
 PERF_SOC_CONFIG := $(abspath $(BUILD_DIR)/perf/soc.config)
 PERF_SOC_AUTOCONF := $(abspath $(BUILD_DIR)/perf/include/autoconf.h)
 YSYX_HOME    ?= $(abspath $(CURDIR)/..)
@@ -69,16 +68,20 @@ YOSYS_STA_COMPAT := $(abspath ./scripts/yosys-sta)
 YOSYS_INCLUDE_DIRS := $(abspath ./vsrc)
 CLK_FREQ_MHZ  ?= 1000
 # perf 的仿真固定走 SoC；面积和时序固定评估 NPC。
-SYNTH_DEFINES ?= NPC_TARGET YOSYS
+SYNTH_DEFINES ?= ysyx_25110284_NPC_TARGET YOSYS
 
 VERILATOR     ?= verilator
 IVERILOG      ?= iverilog
 VVP           ?= vvp
-RISCV_OBJCOPY ?= riscv64-unknown-elf-objcopy
+RISCV_OBJCOPY ?= riscv64-linux-gnu-objcopy
 LIBCAPSTONE   = $(NEMU_HOME)/tools/capstone/repo/libcapstone.so.5
 SDL2_CFLAGS  := $(shell sdl2-config --cflags)
 SDL2_LDFLAGS := $(shell sdl2-config --libs)
 NVBOARD_HOME ?= $(YSYX_HOME)/nvboard
+# CI 使用 nvboard/no-gui，它会把解码后的 UART 内容再次写到 stdout。
+# ysyxSoC UART 已经通过 $write 输出，因此只在该分支屏蔽 RTL 侧输出。
+NVBOARD_BRANCH := $(shell git -C "$(NVBOARD_HOME)" \
+    rev-parse --abbrev-ref HEAD 2>/dev/null)
 
 HELLO_DIR       := $(YSYX_HOME)/am-kernels/kernels/hello
 YIELD_OS_DIR    := $(YSYX_HOME)/am-kernels/kernels/yield-os
@@ -99,7 +102,7 @@ NPC_VSRCS = $(shell find $(abspath ./vsrc) -type f -name "*.v")
 ifeq ($(TARGET),soc)
   TOPNAME    = ysyxSoCFull
   AM_ARCH    = riscv32e-ysyxsoc
-  TARGET_DEF = -DSOC_TARGET
+  TARGET_DEF = -Dysyx_25110284_SOC_TARGET
   VSRCS      = $(shell find $(YSYXSOC_PERIP) -type f -name "*.v") \
                $(YSYXSOC_FULL) \
                $(NPC_VSRCS)
@@ -113,7 +116,7 @@ ifeq ($(TARGET),soc)
 else
   TOPNAME    = ysyx_25110284
   AM_ARCH    = riscv32e-npc
-  TARGET_DEF = -DNPC_TARGET
+  TARGET_DEF = -Dysyx_25110284_NPC_TARGET
   VSRCS      = $(NPC_VSRCS)
   TARGET_INC = -I$(abspath ./vsrc)
   CSRCS      = $(shell find $(abspath ./csrc) -name "*.cpp")
@@ -141,11 +144,15 @@ include $(NVBOARD_HOME)/scripts/nvboard.mk
 VERILATOR_CFLAGS += -CFLAGS -I$(NVBOARD_USR_INC)
 MY_LDFLAGS += $(NVBOARD_ARCHIVE) -lSDL2_image -lSDL2_ttf
 NVBOARD_DEP = $(NVBOARD_ARCHIVE)
+
+ifeq ($(NVBOARD_BRANCH),no-gui)
+  VERILATOR_CFLAGS += -DNVBOARD_NO_GUI
+endif
 endif
 
 MY_LDFLAGS += $(SDL2_LDFLAGS)
 
-RTL_STAT_DEFINE = $(if $(filter y,$(CONFIG_STATISTICS) $(CONFIG_SOC_STATISTICS)),-DRTL_STATISTICS)
+RTL_STAT_DEFINE = $(if $(filter y,$(CONFIG_STATISTICS) $(CONFIG_SOC_STATISTICS)),-Dysyx_25110284_RTL_STATISTICS)
 VERILATOR_CFLAGS += $(RTL_STAT_DEFINE)
 
 # FST 波形
@@ -251,10 +258,10 @@ lint: verilog
 	    -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
 	    $(VERILOG_FILE)
 	@$(VERILATOR) --lint-only --top-module ysyx_25110284 \
-	    -DSOC_TARGET $(RTL_STAT_DEFINE) -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
+	    -Dysyx_25110284_SOC_TARGET $(RTL_STAT_DEFINE) -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
 	    $(VERILOG_FILE)
 	@$(VERILATOR) --lint-only --top-module ysyx_25110284 \
-	    -DNPC_TARGET $(RTL_STAT_DEFINE) -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
+	    -Dysyx_25110284_NPC_TARGET $(RTL_STAT_DEFINE) -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
 	    $(VERILOG_FILE)
 
 sim-iverilog: verilog
@@ -263,7 +270,7 @@ sim-iverilog: verilog
 	@$(RISCV_OBJCOPY) -I binary -O verilog \
 	    --verilog-data-width=4 --reverse-bytes=4 \
 	    $(abspath $(IMG)) $(SIM_IVERILOG_HEX)
-	@$(IVERILOG) -g2012 -DNPC_TARGET -DIVERILOG -s tb \
+	@$(IVERILOG) -g2012 -Dysyx_25110284_NPC_TARGET -DIVERILOG -s tb \
 	    -o $(SIM_IVERILOG_EXE) \
 	    $(VERILOG_FILE) $(IVERILOG_DIR)/npc_tb.v
 	@$(VVP) $(SIM_IVERILOG_EXE) +MEM_FILE=$(SIM_IVERILOG_HEX)
@@ -276,7 +283,7 @@ sim-iverilog-netlist:
 	@$(RISCV_OBJCOPY) -I binary -O verilog \
 	    --verilog-data-width=4 --reverse-bytes=4 \
 	    $(abspath $(IMG)) $(SIM_NETLIST_HEX)
-	@$(IVERILOG) -g2012 -Dfunctional -DNPC_TARGET -DIVERILOG $(SIM_NETLIST_HALT_DEF) -s tb \
+	@$(IVERILOG) -g2012 -Dfunctional -Dysyx_25110284_NPC_TARGET -DIVERILOG -s tb \
 	    -I $(abspath ./vsrc) \
 	    -o $(SIM_NETLIST_EXE) \
 	    $(abspath $(CELLS)) $(SIM_NETLIST_FILE) \

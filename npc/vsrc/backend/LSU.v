@@ -28,7 +28,7 @@ module ysyx_25110284_LSU (
   output [1:0] MTrace_complete,
   output [31:0] MTrace_wdata,
   output [3:0] MTrace_wmask
-`ifdef RTL_STATISTICS
+`ifdef ysyx_25110284_RTL_STATISTICS
   ,
   output [1:0] STA_lsu_access_type,
   output [1:0] STA_lsu_complete,
@@ -42,6 +42,16 @@ module ysyx_25110284_LSU (
   wire [31:0] store_data;
   wire [31:0] load_data;
   wire inst_decode_bundle_t idu_bundle = ex_to_ls_bits.idu_bundle;
+  wire [5:0] op = idu_bundle.op;
+  wire decoded_load =
+      op == `ysyx_25110284_OP_LB || op == `ysyx_25110284_OP_LH || op == `ysyx_25110284_OP_LW ||
+      op == `ysyx_25110284_OP_LBU || op == `ysyx_25110284_OP_LHU;
+  wire decoded_store =
+      op == `ysyx_25110284_OP_SB || op == `ysyx_25110284_OP_SH || op == `ysyx_25110284_OP_SW;
+  wire byte_access =
+      op == `ysyx_25110284_OP_LB || op == `ysyx_25110284_OP_LBU || op == `ysyx_25110284_OP_SB;
+  wire half_access =
+      op == `ysyx_25110284_OP_LH || op == `ysyx_25110284_OP_LHU || op == `ysyx_25110284_OP_SH;
   wire [31:0] alu_result = ex_to_ls_bits.alu_result;
   wire [31:0] rs2_data = ex_to_ls_bits.store_data;
   wire [31:0] addr = alu_result;
@@ -69,22 +79,22 @@ module ysyx_25110284_LSU (
   reg aw_done, w_done;
 
   wire [2:0] access_size =
-      (idu_bundle.is_lb | idu_bundle.is_lbu | idu_bundle.is_sb) ? 3'b000 :
-      (idu_bundle.is_lh | idu_bundle.is_lhu | idu_bundle.is_sh) ? 3'b001 :
-      3'b010;
+      byte_access ? 3'b000 :
+      half_access ? 3'b001 :
+                    3'b010;
 
   //访问地址对齐检查
   wire access_misaligned =
-      (idu_bundle.is_load &&
-       (((idu_bundle.is_lh || idu_bundle.is_lhu) && addr[0]) ||
-        (idu_bundle.is_lw && (addr[1:0] != 2'b00)))) ||
-      (idu_bundle.is_store &&
-       ((idu_bundle.is_sh && addr[0]) ||
-        (idu_bundle.is_sw && (addr[1:0] != 2'b00))));
+      (decoded_load &&
+       ((half_access && addr[0]) ||
+        (!byte_access && !half_access && addr[1:0] != 2'b00))) ||
+      (decoded_store &&
+       ((half_access && addr[0]) ||
+        (!byte_access && !half_access && addr[1:0] != 2'b00)));
 
   //地址对齐异常
   wire [3:0] addr_exception_cause =
-      idu_bundle.is_store ? 4'd6 : 4'd4; //cause 4：load地址非对齐，cause 6：store地址非对齐
+      decoded_store ? 4'd6 : 4'd4; //cause 4：load地址非对齐，cause 6：store地址非对齐
 
   //地址对齐异常有效
   wire addr_exception_valid =
@@ -93,12 +103,12 @@ module ysyx_25110284_LSU (
   //访问有效：当前指令是 load/store，且 LSU 空闲，且没有异常或地址对齐错误
   wire access_valid =
       (lsu_state == LSU_IDLE) && ex_to_ls_valid &&
-      (idu_bundle.is_load || idu_bundle.is_store) &&
+      (decoded_load || decoded_store) &&
       !ex_to_ls_bits.exception.valid &&
       !access_misaligned && !exception_valid;
 
-  wire is_load  = access_valid && idu_bundle.is_load;
-  wire is_store = access_valid && idu_bundle.is_store;
+  wire is_load  = access_valid && decoded_load;
+  wire is_store = access_valid && decoded_store;
 
   // LSU 使用完整的五个 AXI 通道。当前只发起单拍事务，ID、ARLEN、AWLEN默认清零。
   always @(*) begin
@@ -134,11 +144,11 @@ module ysyx_25110284_LSU (
   //load数据只在无错误的R通道握手时可用；其他指令的写回结果已经生成。
   assign ls_forward_ready =
       ex_to_ls_valid &&
-      (!idu_bundle.is_load ||
+      (!decoded_load ||
        (lsu_r_fire && !axi_s2m.rresp[1]));
   assign ls_forward_data =
-      idu_bundle.is_load ? load_data :
-      (idu_bundle.is_jal || idu_bundle.is_jalr)
+      decoded_load ? load_data :
+      (op == `ysyx_25110284_OP_JAL || op == `ysyx_25110284_OP_JALR)
           ? (ex_to_ls_bits.pc + 32'd4)
           : alu_result;
 
@@ -243,26 +253,29 @@ module ysyx_25110284_LSU (
   always @(posedge clk or posedge rst) begin
     if (rst) begin
       ls_to_wb_valid <= 1'b0;
-      ls_to_wb_bits  <= '0;
     end else if (exception_valid) begin
       ls_to_wb_valid <= 1'b0;
     end else if (ls_to_wb_free) begin
       ls_to_wb_valid <= ls_can_issue;
-      if (ls_to_wb_fire) begin
-        ls_to_wb_bits.pc             <= ex_to_ls_bits.pc;
-        ls_to_wb_bits.inst           <= ex_to_ls_bits.inst;
-        ls_to_wb_bits.idu_bundle     <= ex_to_ls_bits.idu_bundle;
-        ls_to_wb_bits.rd             <= ex_to_ls_bits.rd;
-        ls_to_wb_bits.alu_result     <= ex_to_ls_bits.alu_result;
-        ls_to_wb_bits.load_data      <= load_data;
-        ls_to_wb_bits.CSR_alu_result <= ex_to_ls_bits.CSR_alu_result;
-        ls_to_wb_bits.next_pc        <= ex_to_ls_bits.next_pc;
-        ls_to_wb_bits.exception.valid <= ls_to_wb_exception_valid;
-        ls_to_wb_bits.exception.cause <= ls_to_wb_exception_cause;
+    end
+  end
+
+  // payload 不复位：只有 ls_to_wb_valid=1 时 WB 才会提交。
+  always @(posedge clk) begin
+    if (!exception_valid && ls_to_wb_free && ls_to_wb_fire) begin
+      ls_to_wb_bits.pc             <= ex_to_ls_bits.pc;
+      ls_to_wb_bits.inst           <= ex_to_ls_bits.inst;
+      ls_to_wb_bits.idu_bundle     <= idu_bundle;
+      ls_to_wb_bits.rd             <= ex_to_ls_bits.rd;
+      ls_to_wb_bits.alu_result     <= ex_to_ls_bits.alu_result;
+      ls_to_wb_bits.load_data      <= load_data;
+      ls_to_wb_bits.CSR_alu_result <= ex_to_ls_bits.CSR_alu_result;
+      ls_to_wb_bits.next_pc        <= ex_to_ls_bits.next_pc;
+      ls_to_wb_bits.exception.valid <= ls_to_wb_exception_valid;
+      ls_to_wb_bits.exception.cause <= ls_to_wb_exception_cause;
 `ifndef YOSYS
-        ls_to_wb_bits.fetch_cycle <= ex_to_ls_bits.fetch_cycle;
+      ls_to_wb_bits.fetch_cycle <= ex_to_ls_bits.fetch_cycle;
 `endif
-      end
     end
   end
 
@@ -277,10 +290,10 @@ module ysyx_25110284_LSU (
                    LSU_ACCESS_NONE;
   assign MTrace_wmask = wmask;
   assign MTrace_wdata = store_data;
-`ifdef RTL_STATISTICS
+`ifdef ysyx_25110284_RTL_STATISTICS
   assign STA_lsu_access_type =
-      idu_bundle.is_load  ? LSU_ACCESS_LOAD :
-      idu_bundle.is_store ? LSU_ACCESS_STORE :
+      decoded_load  ? LSU_ACCESS_LOAD :
+      decoded_store ? LSU_ACCESS_STORE :
                             LSU_ACCESS_NONE;
   assign STA_lsu_complete = MTrace_complete;
   assign STA_lsu_stalled =

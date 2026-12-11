@@ -18,8 +18,8 @@ module ysyx_25110284_BPU (
   input        update_predict_taken
 );
 
-  localparam integer INDEX_BITS = 3;
-  localparam integer ENTRIES = 8;
+  localparam integer INDEX_BITS = 4;
+  localparam integer ENTRIES = 16;
   localparam integer TAG_BITS = 16;
 
   //BTB表项
@@ -29,16 +29,16 @@ module ysyx_25110284_BPU (
   reg        predict_taken [0:ENTRIES-1];
 
   //预测索引
-  wire [INDEX_BITS-1:0] lookup_index = lookup_pc[4:2];
-  //预测tag：将未参与索引的PC位异或折叠成固定16位。
+  wire [INDEX_BITS-1:0] lookup_index = lookup_pc[5:2];
+  //预测tag：将未参与索引的26位PC异或折叠成固定16位。
   wire [TAG_BITS-1:0] lookup_tag =
-      lookup_pc[20:5] ^
+      {1'b0, lookup_pc[20:6]} ^
       {5'b0, lookup_pc[31:21]};
   //更新索引
-  wire [INDEX_BITS-1:0] update_index = update_pc[4:2];
+  wire [INDEX_BITS-1:0] update_index = update_pc[5:2];
   //更新tag：使用与查询相同的折叠方式。
   wire [TAG_BITS-1:0] update_tag =
-      update_pc[20:5] ^
+      {1'b0, update_pc[20:6]} ^
       {5'b0, update_pc[31:21]};
   //分支和JAL的跳转范围都能由有符号21位偏移精确表示。
   wire [31:0] lookup_target_offset =
