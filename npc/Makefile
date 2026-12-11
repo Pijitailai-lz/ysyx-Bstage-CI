@@ -58,7 +58,6 @@ SIM_NETLIST_BUILD_DIR := $(abspath $(BUILD_DIR)/sim-iverilog-netlist)
 SIM_NETLIST_HEX := $(SIM_NETLIST_BUILD_DIR)/program.hex
 SIM_NETLIST_EXE := $(SIM_NETLIST_BUILD_DIR)/program_sim
 SIM_NETLIST_FILE = $(if $(NETLIST),$(if $(wildcard $(abspath $(NETLIST)).sim),$(abspath $(NETLIST)).sim,$(abspath $(NETLIST))))
-SIM_NETLIST_HALT_DEF := $(if $(NETLIST),-DNETLIST_HAS_SIM_HALT)
 PERF_SOC_CONFIG := $(abspath $(BUILD_DIR)/perf/soc.config)
 PERF_SOC_AUTOCONF := $(abspath $(BUILD_DIR)/perf/include/autoconf.h)
 YSYX_HOME    ?= $(abspath $(CURDIR)/..)
@@ -284,7 +283,7 @@ sim-iverilog-netlist:
 	@$(RISCV_OBJCOPY) -I binary -O verilog \
 	    --verilog-data-width=4 --reverse-bytes=4 \
 	    $(abspath $(IMG)) $(SIM_NETLIST_HEX)
-	@$(IVERILOG) -g2012 -Dfunctional -DNPC_TARGET -DIVERILOG $(SIM_NETLIST_HALT_DEF) -s tb \
+	@$(IVERILOG) -g2012 -Dfunctional -DNPC_TARGET -DIVERILOG -s tb \
 	    -I $(abspath ./vsrc) \
 	    -o $(SIM_NETLIST_EXE) \
 	    $(abspath $(CELLS)) $(SIM_NETLIST_FILE) \
