@@ -66,12 +66,6 @@ module ysyx_25110284 (
   output [31:0] io_slave_rdata,
   output        io_slave_rlast,
   output  [3:0] io_slave_rid
-
-`ifdef YSYX_SYNTHESIS
-  // 仿真停机指示；进入异常处理后保持为低。
-  , output        sim_halt,
-  output [31:0]   sim_halt_code
-`endif
 );
 
   //总线信号
@@ -368,9 +362,19 @@ module ysyx_25110284 (
   assign io_slave_bresp   = 2'b0;
   assign io_slave_bid     = 4'b0;
   assign io_slave_arready = 1'b0;
-  assign io_slave_rvalid  = 1'b0;
   assign io_slave_rresp   = 2'b0;
-  assign io_slave_rdata   = 32'b0;
+`ifdef YSYX_SYNTHESIS
+  wire sim_halt =
+      ls_to_wb_valid &&
+      (ls_to_wb_bits.idu_bundle.op == `YSYX_OP_EBREAK) &&
+      (mtvec_data == 32'b0);
+  // 复用未使用的 slave 读通道输出网表仿真终止状态。
+  assign io_slave_rvalid = sim_halt;
+  assign io_slave_rdata  = ebreak_code;
+`else
+  assign io_slave_rvalid = 1'b0;
+  assign io_slave_rdata  = 32'b0;
+`endif
   assign io_slave_rlast   = 1'b0;
   assign io_slave_rid     = 4'b0;
 
@@ -958,14 +962,6 @@ module ysyx_25110284 (
     .STA_other_cycles(STA_ls_stats_other)
   );
 `endif
-`endif
-
-`ifdef YSYX_SYNTHESIS
-  assign sim_halt =
-      ls_to_wb_valid &&
-      (ls_to_wb_bits.idu_bundle.op == `YSYX_OP_EBREAK) &&
-      (mtvec_data == 32'b0);
-  assign sim_halt_code = ebreak_code;
 `endif
 
 endmodule

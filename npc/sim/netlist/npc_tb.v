@@ -55,8 +55,8 @@ module tb;
     .io_master_rlast(cpu_s2m.rlast),
     .io_master_rid(cpu_s2m.rid)
 `ifdef NETLIST_HAS_SIM_HALT
-    , .sim_halt(sim_halt),
-      .sim_halt_code(sim_halt_code)
+    , .io_slave_rvalid(sim_halt),
+      .io_slave_rdata(sim_halt_code)
 `endif
   );
 
