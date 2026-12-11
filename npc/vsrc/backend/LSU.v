@@ -28,7 +28,7 @@ module ysyx_25110284_LSU (
   output [1:0] MTrace_complete,
   output [31:0] MTrace_wdata,
   output [3:0] MTrace_wmask
-`ifdef RTL_STATISTICS
+`ifdef ysyx_25110284_RTL_STATISTICS
   ,
   output [1:0] STA_lsu_access_type,
   output [1:0] STA_lsu_complete,
@@ -44,14 +44,14 @@ module ysyx_25110284_LSU (
   wire inst_decode_bundle_t idu_bundle = ex_to_ls_bits.idu_bundle;
   wire [5:0] op = idu_bundle.op;
   wire decoded_load =
-      op == `YSYX_OP_LB || op == `YSYX_OP_LH || op == `YSYX_OP_LW ||
-      op == `YSYX_OP_LBU || op == `YSYX_OP_LHU;
+      op == `ysyx_25110284_OP_LB || op == `ysyx_25110284_OP_LH || op == `ysyx_25110284_OP_LW ||
+      op == `ysyx_25110284_OP_LBU || op == `ysyx_25110284_OP_LHU;
   wire decoded_store =
-      op == `YSYX_OP_SB || op == `YSYX_OP_SH || op == `YSYX_OP_SW;
+      op == `ysyx_25110284_OP_SB || op == `ysyx_25110284_OP_SH || op == `ysyx_25110284_OP_SW;
   wire byte_access =
-      op == `YSYX_OP_LB || op == `YSYX_OP_LBU || op == `YSYX_OP_SB;
+      op == `ysyx_25110284_OP_LB || op == `ysyx_25110284_OP_LBU || op == `ysyx_25110284_OP_SB;
   wire half_access =
-      op == `YSYX_OP_LH || op == `YSYX_OP_LHU || op == `YSYX_OP_SH;
+      op == `ysyx_25110284_OP_LH || op == `ysyx_25110284_OP_LHU || op == `ysyx_25110284_OP_SH;
   wire [31:0] alu_result = ex_to_ls_bits.alu_result;
   wire [31:0] rs2_data = ex_to_ls_bits.store_data;
   wire [31:0] addr = alu_result;
@@ -148,7 +148,7 @@ module ysyx_25110284_LSU (
        (lsu_r_fire && !axi_s2m.rresp[1]));
   assign ls_forward_data =
       decoded_load ? load_data :
-      (op == `YSYX_OP_JAL || op == `YSYX_OP_JALR)
+      (op == `ysyx_25110284_OP_JAL || op == `ysyx_25110284_OP_JALR)
           ? (ex_to_ls_bits.pc + 32'd4)
           : alu_result;
 
@@ -290,7 +290,7 @@ module ysyx_25110284_LSU (
                    LSU_ACCESS_NONE;
   assign MTrace_wmask = wmask;
   assign MTrace_wdata = store_data;
-`ifdef RTL_STATISTICS
+`ifdef ysyx_25110284_RTL_STATISTICS
   assign STA_lsu_access_type =
       decoded_load  ? LSU_ACCESS_LOAD :
       decoded_store ? LSU_ACCESS_STORE :

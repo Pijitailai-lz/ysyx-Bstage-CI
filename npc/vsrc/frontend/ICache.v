@@ -23,7 +23,7 @@ module ysyx_25110284_ICache (
   output PCTrace_hit_resp_phase,
   output PCTrace_fill_resp_phase,
   output PCTrace_bypass_resp_phase
-`ifdef RTL_STATISTICS
+`ifdef ysyx_25110284_RTL_STATISTICS
   ,
   output [1:0] STA_cache_result,
   output       STA_miss_wait
@@ -73,10 +73,10 @@ module ysyx_25110284_ICache (
 
   // 当前地址区域是否允许写入 ICache。
   assign req_can_cache =
-`ifdef NPC_TARGET
+`ifdef ysyx_25110284_NPC_TARGET
       (req_addr >= 32'h8000_0000) &&
       (req_addr <  32'ha000_0000);
-`elsif SOC_TARGET
+`elsif ysyx_25110284_SOC_TARGET
       ((req_addr >= 32'h2000_0000) &&
        (req_addr <  32'h2000_1000)) ||
       ((req_addr >= 32'h3000_0000) &&
@@ -92,11 +92,11 @@ module ysyx_25110284_ICache (
 
   // 当前地址区域是否支持用一条 AXI burst 读取两个字。
   assign req_can_burst =
-`ifdef NPC_TARGET
+`ifdef ysyx_25110284_NPC_TARGET
       req_can_cache &&
       (req_addr >= 32'h8000_0000) &&
       (req_addr <  32'ha000_0000);
-`elsif SOC_TARGET
+`elsif ysyx_25110284_SOC_TARGET
       req_can_cache &&
       (req_addr >= 32'ha000_0000) &&
       (req_addr <  32'ha800_0000);
@@ -273,7 +273,7 @@ module ysyx_25110284_ICache (
   assign PCTrace_bypass_resp_phase =
       (state == RETURN_FILL) && !fill_write_cache;
 
-`ifdef RTL_STATISTICS
+`ifdef ysyx_25110284_RTL_STATISTICS
   assign STA_cache_result =
       (req_accept && cache_hit) ? 2'd1 :
       (req_accept && req_can_cache && !cache_hit) ? 2'd2 :

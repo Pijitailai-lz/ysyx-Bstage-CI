@@ -68,7 +68,7 @@ YOSYS_STA_COMPAT := $(abspath ./scripts/yosys-sta)
 YOSYS_INCLUDE_DIRS := $(abspath ./vsrc)
 CLK_FREQ_MHZ  ?= 1000
 # perf 的仿真固定走 SoC；面积和时序固定评估 NPC。
-SYNTH_DEFINES ?= NPC_TARGET YOSYS
+SYNTH_DEFINES ?= ysyx_25110284_NPC_TARGET YOSYS
 
 VERILATOR     ?= verilator
 IVERILOG      ?= iverilog
@@ -102,7 +102,7 @@ NPC_VSRCS = $(shell find $(abspath ./vsrc) -type f -name "*.v")
 ifeq ($(TARGET),soc)
   TOPNAME    = ysyxSoCFull
   AM_ARCH    = riscv32e-ysyxsoc
-  TARGET_DEF = -DSOC_TARGET
+  TARGET_DEF = -Dysyx_25110284_SOC_TARGET
   VSRCS      = $(shell find $(YSYXSOC_PERIP) -type f -name "*.v") \
                $(YSYXSOC_FULL) \
                $(NPC_VSRCS)
@@ -116,7 +116,7 @@ ifeq ($(TARGET),soc)
 else
   TOPNAME    = ysyx_25110284
   AM_ARCH    = riscv32e-npc
-  TARGET_DEF = -DNPC_TARGET
+  TARGET_DEF = -Dysyx_25110284_NPC_TARGET
   VSRCS      = $(NPC_VSRCS)
   TARGET_INC = -I$(abspath ./vsrc)
   CSRCS      = $(shell find $(abspath ./csrc) -name "*.cpp")
@@ -152,7 +152,7 @@ endif
 
 MY_LDFLAGS += $(SDL2_LDFLAGS)
 
-RTL_STAT_DEFINE = $(if $(filter y,$(CONFIG_STATISTICS) $(CONFIG_SOC_STATISTICS)),-DRTL_STATISTICS)
+RTL_STAT_DEFINE = $(if $(filter y,$(CONFIG_STATISTICS) $(CONFIG_SOC_STATISTICS)),-Dysyx_25110284_RTL_STATISTICS)
 VERILATOR_CFLAGS += $(RTL_STAT_DEFINE)
 
 # FST 波形
@@ -258,10 +258,10 @@ lint: verilog
 	    -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
 	    $(VERILOG_FILE)
 	@$(VERILATOR) --lint-only --top-module ysyx_25110284 \
-	    -DSOC_TARGET $(RTL_STAT_DEFINE) -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
+	    -Dysyx_25110284_SOC_TARGET $(RTL_STAT_DEFINE) -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
 	    $(VERILOG_FILE)
 	@$(VERILATOR) --lint-only --top-module ysyx_25110284 \
-	    -DNPC_TARGET $(RTL_STAT_DEFINE) -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
+	    -Dysyx_25110284_NPC_TARGET $(RTL_STAT_DEFINE) -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
 	    $(VERILOG_FILE)
 
 sim-iverilog: verilog
@@ -270,7 +270,7 @@ sim-iverilog: verilog
 	@$(RISCV_OBJCOPY) -I binary -O verilog \
 	    --verilog-data-width=4 --reverse-bytes=4 \
 	    $(abspath $(IMG)) $(SIM_IVERILOG_HEX)
-	@$(IVERILOG) -g2012 -DNPC_TARGET -DIVERILOG -s tb \
+	@$(IVERILOG) -g2012 -Dysyx_25110284_NPC_TARGET -DIVERILOG -s tb \
 	    -o $(SIM_IVERILOG_EXE) \
 	    $(VERILOG_FILE) $(IVERILOG_DIR)/npc_tb.v
 	@$(VVP) $(SIM_IVERILOG_EXE) +MEM_FILE=$(SIM_IVERILOG_HEX)
@@ -283,7 +283,7 @@ sim-iverilog-netlist:
 	@$(RISCV_OBJCOPY) -I binary -O verilog \
 	    --verilog-data-width=4 --reverse-bytes=4 \
 	    $(abspath $(IMG)) $(SIM_NETLIST_HEX)
-	@$(IVERILOG) -g2012 -Dfunctional -DNPC_TARGET -DIVERILOG -s tb \
+	@$(IVERILOG) -g2012 -Dfunctional -Dysyx_25110284_NPC_TARGET -DIVERILOG -s tb \
 	    -I $(abspath ./vsrc) \
 	    -o $(SIM_NETLIST_EXE) \
 	    $(abspath $(CELLS)) $(SIM_NETLIST_FILE) \

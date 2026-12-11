@@ -18,20 +18,20 @@ module ysyx_25110284_Decoder (
   reg [5:0] op;
 
   always @(*) begin
-    op = `YSYX_OP_INVALID;
+    op = `ysyx_25110284_OP_INVALID;
 
     case (opcode)
       // 寄存器-寄存器运算
       7'b0110011: begin
         case (funct3)
-          3'b000: op = funct7_5 ? `YSYX_OP_SUB  : `YSYX_OP_ADD;
-          3'b001: op = `YSYX_OP_SLL;
-          3'b010: op = `YSYX_OP_SLT;
-          3'b011: op = `YSYX_OP_SLTU;
-          3'b100: op = `YSYX_OP_XOR;
-          3'b101: op = funct7_5 ? `YSYX_OP_SRA  : `YSYX_OP_SRL;
-          3'b110: op = `YSYX_OP_OR;
-          3'b111: op = `YSYX_OP_AND;
+          3'b000: op = funct7_5 ? `ysyx_25110284_OP_SUB  : `ysyx_25110284_OP_ADD;
+          3'b001: op = `ysyx_25110284_OP_SLL;
+          3'b010: op = `ysyx_25110284_OP_SLT;
+          3'b011: op = `ysyx_25110284_OP_SLTU;
+          3'b100: op = `ysyx_25110284_OP_XOR;
+          3'b101: op = funct7_5 ? `ysyx_25110284_OP_SRA  : `ysyx_25110284_OP_SRL;
+          3'b110: op = `ysyx_25110284_OP_OR;
+          3'b111: op = `ysyx_25110284_OP_AND;
           default: ;
         endcase
       end
@@ -39,14 +39,14 @@ module ysyx_25110284_Decoder (
       // 寄存器-立即数运算
       7'b0010011: begin
         case (funct3)
-          3'b000: op = `YSYX_OP_ADDI;
-          3'b001: op = `YSYX_OP_SLLI;
-          3'b010: op = `YSYX_OP_SLTI;
-          3'b011: op = `YSYX_OP_SLTIU;
-          3'b100: op = `YSYX_OP_XORI;
-          3'b101: op = funct7_5 ? `YSYX_OP_SRAI : `YSYX_OP_SRLI;
-          3'b110: op = `YSYX_OP_ORI;
-          3'b111: op = `YSYX_OP_ANDI;
+          3'b000: op = `ysyx_25110284_OP_ADDI;
+          3'b001: op = `ysyx_25110284_OP_SLLI;
+          3'b010: op = `ysyx_25110284_OP_SLTI;
+          3'b011: op = `ysyx_25110284_OP_SLTIU;
+          3'b100: op = `ysyx_25110284_OP_XORI;
+          3'b101: op = funct7_5 ? `ysyx_25110284_OP_SRAI : `ysyx_25110284_OP_SRLI;
+          3'b110: op = `ysyx_25110284_OP_ORI;
+          3'b111: op = `ysyx_25110284_OP_ANDI;
           default: ;
         endcase
       end
@@ -54,11 +54,11 @@ module ysyx_25110284_Decoder (
       // Load
       7'b0000011: begin
         case (funct3)
-          3'b000: op = `YSYX_OP_LB;
-          3'b001: op = `YSYX_OP_LH;
-          3'b010: op = `YSYX_OP_LW;
-          3'b100: op = `YSYX_OP_LBU;
-          3'b101: op = `YSYX_OP_LHU;
+          3'b000: op = `ysyx_25110284_OP_LB;
+          3'b001: op = `ysyx_25110284_OP_LH;
+          3'b010: op = `ysyx_25110284_OP_LW;
+          3'b100: op = `ysyx_25110284_OP_LBU;
+          3'b101: op = `ysyx_25110284_OP_LHU;
           default: ;
         endcase
       end
@@ -66,9 +66,9 @@ module ysyx_25110284_Decoder (
       // Store
       7'b0100011: begin
         case (funct3)
-          3'b000: op = `YSYX_OP_SB;
-          3'b001: op = `YSYX_OP_SH;
-          3'b010: op = `YSYX_OP_SW;
+          3'b000: op = `ysyx_25110284_OP_SB;
+          3'b001: op = `ysyx_25110284_OP_SH;
+          3'b010: op = `ysyx_25110284_OP_SW;
           default: ;
         endcase
       end
@@ -76,44 +76,44 @@ module ysyx_25110284_Decoder (
       // Branch
       7'b1100011: begin
         case (funct3)
-          3'b000: op = `YSYX_OP_BEQ;
-          3'b001: op = `YSYX_OP_BNE;
-          3'b100: op = `YSYX_OP_BLT;
-          3'b101: op = `YSYX_OP_BGE;
-          3'b110: op = `YSYX_OP_BLTU;
-          3'b111: op = `YSYX_OP_BGEU;
+          3'b000: op = `ysyx_25110284_OP_BEQ;
+          3'b001: op = `ysyx_25110284_OP_BNE;
+          3'b100: op = `ysyx_25110284_OP_BLT;
+          3'b101: op = `ysyx_25110284_OP_BGE;
+          3'b110: op = `ysyx_25110284_OP_BLTU;
+          3'b111: op = `ysyx_25110284_OP_BGEU;
           default: ;
         endcase
       end
 
       // U/J 型
-      7'b0110111: op = `YSYX_OP_LUI;
-      7'b0010111: op = `YSYX_OP_AUIPC;
-      7'b1101111: op = `YSYX_OP_JAL;
+      7'b0110111: op = `ysyx_25110284_OP_LUI;
+      7'b0010111: op = `ysyx_25110284_OP_AUIPC;
+      7'b1101111: op = `ysyx_25110284_OP_JAL;
 
       7'b1100111:
         if (funct3 == 3'b000)
-          op = `YSYX_OP_JALR;
+          op = `ysyx_25110284_OP_JALR;
 
       // CSR 和系统指令
       7'b1110011: begin
         case (funct3)
-          3'b001: op = `YSYX_OP_CSRRW;
-          3'b010: op = `YSYX_OP_CSRRS;
+          3'b001: op = `ysyx_25110284_OP_CSRRW;
+          3'b010: op = `ysyx_25110284_OP_CSRRS;
           3'b000:
             if (inst == 32'h0000_0073)
-              op = `YSYX_OP_ECALL;
+              op = `ysyx_25110284_OP_ECALL;
             else if (inst == 32'h0010_0073)
-              op = `YSYX_OP_EBREAK;
+              op = `ysyx_25110284_OP_EBREAK;
             else if (inst == 32'h3020_0073)
-              op = `YSYX_OP_MRET;
+              op = `ysyx_25110284_OP_MRET;
           default: ;
         endcase
       end
 
       7'b0001111:
         if (inst == 32'h0000_100f)
-          op = `YSYX_OP_FENCE_I;
+          op = `ysyx_25110284_OP_FENCE_I;
 
       default: ;
     endcase
@@ -132,6 +132,6 @@ module ysyx_25110284_Decoder (
 
   assign idu_bundle.imm = imm;
   assign idu_bundle.op = op;
-  assign idu_bundle.illegal_inst = (op == `YSYX_OP_INVALID);
+  assign idu_bundle.illegal_inst = (op == `ysyx_25110284_OP_INVALID);
 
 endmodule

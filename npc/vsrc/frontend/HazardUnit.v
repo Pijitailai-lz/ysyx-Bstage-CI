@@ -29,35 +29,35 @@ module ysyx_25110284_HazardUnit (
   wire [3:0] id_rs2_idx = if_to_id_bits.inst[23:20];
   wire [5:0] id_op = idu_bundle.op;
   wire id_op_uses_rs1 =
-      id_op == `YSYX_OP_LB || id_op == `YSYX_OP_LH ||
-      id_op == `YSYX_OP_LW || id_op == `YSYX_OP_LBU ||
-      id_op == `YSYX_OP_LHU || id_op == `YSYX_OP_SB ||
-      id_op == `YSYX_OP_SH || id_op == `YSYX_OP_SW ||
-      id_op == `YSYX_OP_ADD || id_op == `YSYX_OP_SUB ||
-      id_op == `YSYX_OP_SLL || id_op == `YSYX_OP_SLT ||
-      id_op == `YSYX_OP_SLTU || id_op == `YSYX_OP_XOR ||
-      id_op == `YSYX_OP_SRL || id_op == `YSYX_OP_SRA ||
-      id_op == `YSYX_OP_OR || id_op == `YSYX_OP_AND ||
-      id_op == `YSYX_OP_ADDI || id_op == `YSYX_OP_SLLI ||
-      id_op == `YSYX_OP_SLTI || id_op == `YSYX_OP_SLTIU ||
-      id_op == `YSYX_OP_XORI || id_op == `YSYX_OP_SRLI ||
-      id_op == `YSYX_OP_SRAI || id_op == `YSYX_OP_ORI ||
-      id_op == `YSYX_OP_ANDI || id_op == `YSYX_OP_BEQ ||
-      id_op == `YSYX_OP_BNE || id_op == `YSYX_OP_BLT ||
-      id_op == `YSYX_OP_BGE || id_op == `YSYX_OP_BLTU ||
-      id_op == `YSYX_OP_BGEU || id_op == `YSYX_OP_JALR ||
-      id_op == `YSYX_OP_CSRRS || id_op == `YSYX_OP_CSRRW;
+      id_op == `ysyx_25110284_OP_LB || id_op == `ysyx_25110284_OP_LH ||
+      id_op == `ysyx_25110284_OP_LW || id_op == `ysyx_25110284_OP_LBU ||
+      id_op == `ysyx_25110284_OP_LHU || id_op == `ysyx_25110284_OP_SB ||
+      id_op == `ysyx_25110284_OP_SH || id_op == `ysyx_25110284_OP_SW ||
+      id_op == `ysyx_25110284_OP_ADD || id_op == `ysyx_25110284_OP_SUB ||
+      id_op == `ysyx_25110284_OP_SLL || id_op == `ysyx_25110284_OP_SLT ||
+      id_op == `ysyx_25110284_OP_SLTU || id_op == `ysyx_25110284_OP_XOR ||
+      id_op == `ysyx_25110284_OP_SRL || id_op == `ysyx_25110284_OP_SRA ||
+      id_op == `ysyx_25110284_OP_OR || id_op == `ysyx_25110284_OP_AND ||
+      id_op == `ysyx_25110284_OP_ADDI || id_op == `ysyx_25110284_OP_SLLI ||
+      id_op == `ysyx_25110284_OP_SLTI || id_op == `ysyx_25110284_OP_SLTIU ||
+      id_op == `ysyx_25110284_OP_XORI || id_op == `ysyx_25110284_OP_SRLI ||
+      id_op == `ysyx_25110284_OP_SRAI || id_op == `ysyx_25110284_OP_ORI ||
+      id_op == `ysyx_25110284_OP_ANDI || id_op == `ysyx_25110284_OP_BEQ ||
+      id_op == `ysyx_25110284_OP_BNE || id_op == `ysyx_25110284_OP_BLT ||
+      id_op == `ysyx_25110284_OP_BGE || id_op == `ysyx_25110284_OP_BLTU ||
+      id_op == `ysyx_25110284_OP_BGEU || id_op == `ysyx_25110284_OP_JALR ||
+      id_op == `ysyx_25110284_OP_CSRRS || id_op == `ysyx_25110284_OP_CSRRW;
   wire id_op_uses_rs2 =
-      id_op == `YSYX_OP_SB || id_op == `YSYX_OP_SH ||
-      id_op == `YSYX_OP_SW || id_op == `YSYX_OP_ADD ||
-      id_op == `YSYX_OP_SUB || id_op == `YSYX_OP_SLL ||
-      id_op == `YSYX_OP_SLT || id_op == `YSYX_OP_SLTU ||
-      id_op == `YSYX_OP_XOR || id_op == `YSYX_OP_SRL ||
-      id_op == `YSYX_OP_SRA || id_op == `YSYX_OP_OR ||
-      id_op == `YSYX_OP_AND || id_op == `YSYX_OP_BEQ ||
-      id_op == `YSYX_OP_BNE || id_op == `YSYX_OP_BLT ||
-      id_op == `YSYX_OP_BGE || id_op == `YSYX_OP_BLTU ||
-      id_op == `YSYX_OP_BGEU;
+      id_op == `ysyx_25110284_OP_SB || id_op == `ysyx_25110284_OP_SH ||
+      id_op == `ysyx_25110284_OP_SW || id_op == `ysyx_25110284_OP_ADD ||
+      id_op == `ysyx_25110284_OP_SUB || id_op == `ysyx_25110284_OP_SLL ||
+      id_op == `ysyx_25110284_OP_SLT || id_op == `ysyx_25110284_OP_SLTU ||
+      id_op == `ysyx_25110284_OP_XOR || id_op == `ysyx_25110284_OP_SRL ||
+      id_op == `ysyx_25110284_OP_SRA || id_op == `ysyx_25110284_OP_OR ||
+      id_op == `ysyx_25110284_OP_AND || id_op == `ysyx_25110284_OP_BEQ ||
+      id_op == `ysyx_25110284_OP_BNE || id_op == `ysyx_25110284_OP_BLT ||
+      id_op == `ysyx_25110284_OP_BGE || id_op == `ysyx_25110284_OP_BLTU ||
+      id_op == `ysyx_25110284_OP_BGEU;
   wire id_uses_rs1 =
       id_op_uses_rs1 && (id_rs1_idx != 4'd0);
   wire id_uses_rs2 =
@@ -70,38 +70,38 @@ module ysyx_25110284_HazardUnit (
   wire id_to_ex_writes_rd =
       id_to_ex_valid &&
       !id_to_ex_bits.exception.valid &&
-      !(id_to_ex_op == `YSYX_OP_SB || id_to_ex_op == `YSYX_OP_SH ||
-        id_to_ex_op == `YSYX_OP_SW || id_to_ex_op == `YSYX_OP_BEQ ||
-        id_to_ex_op == `YSYX_OP_BNE || id_to_ex_op == `YSYX_OP_BLT ||
-        id_to_ex_op == `YSYX_OP_BGE || id_to_ex_op == `YSYX_OP_BLTU ||
-        id_to_ex_op == `YSYX_OP_BGEU || id_to_ex_op == `YSYX_OP_ECALL ||
-        id_to_ex_op == `YSYX_OP_MRET || id_to_ex_op == `YSYX_OP_FENCE_I ||
-        id_to_ex_op == `YSYX_OP_EBREAK ||
-        id_to_ex_op == `YSYX_OP_INVALID) &&
+      !(id_to_ex_op == `ysyx_25110284_OP_SB || id_to_ex_op == `ysyx_25110284_OP_SH ||
+        id_to_ex_op == `ysyx_25110284_OP_SW || id_to_ex_op == `ysyx_25110284_OP_BEQ ||
+        id_to_ex_op == `ysyx_25110284_OP_BNE || id_to_ex_op == `ysyx_25110284_OP_BLT ||
+        id_to_ex_op == `ysyx_25110284_OP_BGE || id_to_ex_op == `ysyx_25110284_OP_BLTU ||
+        id_to_ex_op == `ysyx_25110284_OP_BGEU || id_to_ex_op == `ysyx_25110284_OP_ECALL ||
+        id_to_ex_op == `ysyx_25110284_OP_MRET || id_to_ex_op == `ysyx_25110284_OP_FENCE_I ||
+        id_to_ex_op == `ysyx_25110284_OP_EBREAK ||
+        id_to_ex_op == `ysyx_25110284_OP_INVALID) &&
       (id_to_ex_bits.rd[3:0] != 4'd0);
   wire ex_to_ls_writes_rd =
       ex_to_ls_valid &&
       !ex_to_ls_bits.exception.valid &&
-      !(ex_to_ls_op == `YSYX_OP_SB || ex_to_ls_op == `YSYX_OP_SH ||
-        ex_to_ls_op == `YSYX_OP_SW || ex_to_ls_op == `YSYX_OP_BEQ ||
-        ex_to_ls_op == `YSYX_OP_BNE || ex_to_ls_op == `YSYX_OP_BLT ||
-        ex_to_ls_op == `YSYX_OP_BGE || ex_to_ls_op == `YSYX_OP_BLTU ||
-        ex_to_ls_op == `YSYX_OP_BGEU || ex_to_ls_op == `YSYX_OP_ECALL ||
-        ex_to_ls_op == `YSYX_OP_MRET || ex_to_ls_op == `YSYX_OP_FENCE_I ||
-        ex_to_ls_op == `YSYX_OP_EBREAK ||
-        ex_to_ls_op == `YSYX_OP_INVALID) &&
+      !(ex_to_ls_op == `ysyx_25110284_OP_SB || ex_to_ls_op == `ysyx_25110284_OP_SH ||
+        ex_to_ls_op == `ysyx_25110284_OP_SW || ex_to_ls_op == `ysyx_25110284_OP_BEQ ||
+        ex_to_ls_op == `ysyx_25110284_OP_BNE || ex_to_ls_op == `ysyx_25110284_OP_BLT ||
+        ex_to_ls_op == `ysyx_25110284_OP_BGE || ex_to_ls_op == `ysyx_25110284_OP_BLTU ||
+        ex_to_ls_op == `ysyx_25110284_OP_BGEU || ex_to_ls_op == `ysyx_25110284_OP_ECALL ||
+        ex_to_ls_op == `ysyx_25110284_OP_MRET || ex_to_ls_op == `ysyx_25110284_OP_FENCE_I ||
+        ex_to_ls_op == `ysyx_25110284_OP_EBREAK ||
+        ex_to_ls_op == `ysyx_25110284_OP_INVALID) &&
       (ex_to_ls_bits.rd[3:0] != 4'd0);
   wire ls_to_wb_writes_rd =
       ls_to_wb_valid &&
       !ls_to_wb_bits.exception.valid &&
-      !(ls_to_wb_op == `YSYX_OP_SB || ls_to_wb_op == `YSYX_OP_SH ||
-        ls_to_wb_op == `YSYX_OP_SW || ls_to_wb_op == `YSYX_OP_BEQ ||
-        ls_to_wb_op == `YSYX_OP_BNE || ls_to_wb_op == `YSYX_OP_BLT ||
-        ls_to_wb_op == `YSYX_OP_BGE || ls_to_wb_op == `YSYX_OP_BLTU ||
-        ls_to_wb_op == `YSYX_OP_BGEU || ls_to_wb_op == `YSYX_OP_ECALL ||
-        ls_to_wb_op == `YSYX_OP_MRET || ls_to_wb_op == `YSYX_OP_FENCE_I ||
-        ls_to_wb_op == `YSYX_OP_EBREAK ||
-        ls_to_wb_op == `YSYX_OP_INVALID) &&
+      !(ls_to_wb_op == `ysyx_25110284_OP_SB || ls_to_wb_op == `ysyx_25110284_OP_SH ||
+        ls_to_wb_op == `ysyx_25110284_OP_SW || ls_to_wb_op == `ysyx_25110284_OP_BEQ ||
+        ls_to_wb_op == `ysyx_25110284_OP_BNE || ls_to_wb_op == `ysyx_25110284_OP_BLT ||
+        ls_to_wb_op == `ysyx_25110284_OP_BGE || ls_to_wb_op == `ysyx_25110284_OP_BLTU ||
+        ls_to_wb_op == `ysyx_25110284_OP_BGEU || ls_to_wb_op == `ysyx_25110284_OP_ECALL ||
+        ls_to_wb_op == `ysyx_25110284_OP_MRET || ls_to_wb_op == `ysyx_25110284_OP_FENCE_I ||
+        ls_to_wb_op == `ysyx_25110284_OP_EBREAK ||
+        ls_to_wb_op == `ysyx_25110284_OP_INVALID) &&
       (ls_to_wb_bits.rd[3:0] != 4'd0);
 
   // 分别检查每一级是否产生当前指令需要的寄存器
@@ -168,9 +168,9 @@ module ysyx_25110284_HazardUnit (
   wire rs1_from_reg_ready =
       (rs1_operand_sel == `ysyx_25110284_OPERAND_FROM_REG);
   wire id_to_ex_is_load =
-      id_to_ex_op == `YSYX_OP_LB || id_to_ex_op == `YSYX_OP_LH ||
-      id_to_ex_op == `YSYX_OP_LW || id_to_ex_op == `YSYX_OP_LBU ||
-      id_to_ex_op == `YSYX_OP_LHU;
+      id_to_ex_op == `ysyx_25110284_OP_LB || id_to_ex_op == `ysyx_25110284_OP_LH ||
+      id_to_ex_op == `ysyx_25110284_OP_LW || id_to_ex_op == `ysyx_25110284_OP_LBU ||
+      id_to_ex_op == `ysyx_25110284_OP_LHU;
   wire rs1_from_ex_ready =
       (rs1_operand_sel == `ysyx_25110284_OPERAND_FROM_EX) &&
       !id_to_ex_is_load;
@@ -204,17 +204,17 @@ module ysyx_25110284_HazardUnit (
 
   // CSR指令依赖前面在途CSR指令的执行结果。
   wire id_is_csr =
-      id_op == `YSYX_OP_CSRRS || id_op == `YSYX_OP_CSRRW ||
-      id_op == `YSYX_OP_ECALL || id_op == `YSYX_OP_MRET;
+      id_op == `ysyx_25110284_OP_CSRRS || id_op == `ysyx_25110284_OP_CSRRW ||
+      id_op == `ysyx_25110284_OP_ECALL || id_op == `ysyx_25110284_OP_MRET;
   wire id_to_ex_is_csr =
-      id_to_ex_op == `YSYX_OP_CSRRS || id_to_ex_op == `YSYX_OP_CSRRW ||
-      id_to_ex_op == `YSYX_OP_ECALL || id_to_ex_op == `YSYX_OP_MRET;
+      id_to_ex_op == `ysyx_25110284_OP_CSRRS || id_to_ex_op == `ysyx_25110284_OP_CSRRW ||
+      id_to_ex_op == `ysyx_25110284_OP_ECALL || id_to_ex_op == `ysyx_25110284_OP_MRET;
   wire ex_to_ls_is_csr =
-      ex_to_ls_op == `YSYX_OP_CSRRS || ex_to_ls_op == `YSYX_OP_CSRRW ||
-      ex_to_ls_op == `YSYX_OP_ECALL || ex_to_ls_op == `YSYX_OP_MRET;
+      ex_to_ls_op == `ysyx_25110284_OP_CSRRS || ex_to_ls_op == `ysyx_25110284_OP_CSRRW ||
+      ex_to_ls_op == `ysyx_25110284_OP_ECALL || ex_to_ls_op == `ysyx_25110284_OP_MRET;
   wire ls_to_wb_is_csr =
-      ls_to_wb_op == `YSYX_OP_CSRRS || ls_to_wb_op == `YSYX_OP_CSRRW ||
-      ls_to_wb_op == `YSYX_OP_ECALL || ls_to_wb_op == `YSYX_OP_MRET;
+      ls_to_wb_op == `ysyx_25110284_OP_CSRRS || ls_to_wb_op == `ysyx_25110284_OP_CSRRW ||
+      ls_to_wb_op == `ysyx_25110284_OP_ECALL || ls_to_wb_op == `ysyx_25110284_OP_MRET;
   wire csr_hazard =
       if_to_id_valid && id_is_csr &&
       ((id_to_ex_valid && id_to_ex_is_csr) ||

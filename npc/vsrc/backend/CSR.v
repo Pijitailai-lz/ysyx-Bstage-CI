@@ -55,7 +55,7 @@ module ysyx_25110284_CSR (
       mstatus_mpie <= mstatus_mie;
       mstatus_mie  <= 1'b0;
     end else if (ls_to_wb_valid &&
-                 (ls_to_wb_bundle.op == `YSYX_OP_MRET)) begin
+                 (ls_to_wb_bundle.op == `ysyx_25110284_OP_MRET)) begin
       mstatus_mie  <= mstatus_mpie;
       mstatus_mpie <= 1'b1;
     end else if (csr_commit) begin

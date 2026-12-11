@@ -1,23 +1,23 @@
 `ifndef ysyx_25110284_NPC_DEFINES_V
 `define ysyx_25110284_NPC_DEFINES_V
 
-// 裸 RTL 默认作为 SoC 集成文件使用；独立 NPC 仿真必须显式定义 NPC_TARGET。
-`ifdef NPC_TARGET
-  `ifdef SOC_TARGET
-    `error "NPC_TARGET and SOC_TARGET cannot both be defined"
+// 裸 RTL 默认作为 SoC 集成文件使用；独立 NPC 仿真必须显式定义 ysyx_25110284_NPC_TARGET。
+`ifdef ysyx_25110284_NPC_TARGET
+  `ifdef ysyx_25110284_SOC_TARGET
+    `error "ysyx_25110284_NPC_TARGET and ysyx_25110284_SOC_TARGET cannot both be defined"
   `endif
 `else
-  `ifndef SOC_TARGET
-    `define SOC_TARGET
+  `ifndef ysyx_25110284_SOC_TARGET
+    `define ysyx_25110284_SOC_TARGET
   `endif
 `endif
 
 //基础参数
 `define ysyx_25110284_NPC_MEM_DELAY 3'd0
 
-`ifdef NPC_TARGET
+`ifdef ysyx_25110284_NPC_TARGET
   `define ysyx_25110284_PC_START 32'h80000000
-`elsif SOC_TARGET
+`elsif ysyx_25110284_SOC_TARGET
   `define ysyx_25110284_PC_START 32'h30000000
 `endif
 
@@ -76,50 +76,50 @@ typedef struct packed {
 } axi_s2m_bundle_t;
 
 // 指令操作编码。流水线只保存 op，不再保存大量 one-hot is_* 标志。
-`define YSYX_OP_INVALID 6'd0
-`define YSYX_OP_ADD     6'd1
-`define YSYX_OP_SUB     6'd2
-`define YSYX_OP_SLL     6'd3
-`define YSYX_OP_SLT     6'd4
-`define YSYX_OP_SLTU    6'd5
-`define YSYX_OP_XOR     6'd6
-`define YSYX_OP_SRL     6'd7
-`define YSYX_OP_SRA     6'd8
-`define YSYX_OP_OR      6'd9
-`define YSYX_OP_AND     6'd10
-`define YSYX_OP_ADDI    6'd11
-`define YSYX_OP_SLLI    6'd12
-`define YSYX_OP_SLTI    6'd13
-`define YSYX_OP_SLTIU   6'd14
-`define YSYX_OP_XORI    6'd15
-`define YSYX_OP_SRLI    6'd16
-`define YSYX_OP_SRAI    6'd17
-`define YSYX_OP_ORI     6'd18
-`define YSYX_OP_ANDI    6'd19
-`define YSYX_OP_LB      6'd20
-`define YSYX_OP_LH      6'd21
-`define YSYX_OP_LW      6'd22
-`define YSYX_OP_LBU     6'd23
-`define YSYX_OP_LHU     6'd24
-`define YSYX_OP_SB      6'd25
-`define YSYX_OP_SH      6'd26
-`define YSYX_OP_SW      6'd27
-`define YSYX_OP_BEQ     6'd28
-`define YSYX_OP_BNE     6'd29
-`define YSYX_OP_BLT     6'd30
-`define YSYX_OP_BGE     6'd31
-`define YSYX_OP_BLTU    6'd32
-`define YSYX_OP_BGEU    6'd33
-`define YSYX_OP_LUI     6'd34
-`define YSYX_OP_AUIPC   6'd35
-`define YSYX_OP_JAL     6'd36
-`define YSYX_OP_JALR    6'd37
-`define YSYX_OP_CSRRS   6'd38
-`define YSYX_OP_CSRRW   6'd39
-`define YSYX_OP_ECALL   6'd40
-`define YSYX_OP_MRET    6'd41
-`define YSYX_OP_FENCE_I 6'd42
-`define YSYX_OP_EBREAK  6'd43
+`define ysyx_25110284_OP_INVALID 6'd0
+`define ysyx_25110284_OP_ADD     6'd1
+`define ysyx_25110284_OP_SUB     6'd2
+`define ysyx_25110284_OP_SLL     6'd3
+`define ysyx_25110284_OP_SLT     6'd4
+`define ysyx_25110284_OP_SLTU    6'd5
+`define ysyx_25110284_OP_XOR     6'd6
+`define ysyx_25110284_OP_SRL     6'd7
+`define ysyx_25110284_OP_SRA     6'd8
+`define ysyx_25110284_OP_OR      6'd9
+`define ysyx_25110284_OP_AND     6'd10
+`define ysyx_25110284_OP_ADDI    6'd11
+`define ysyx_25110284_OP_SLLI    6'd12
+`define ysyx_25110284_OP_SLTI    6'd13
+`define ysyx_25110284_OP_SLTIU   6'd14
+`define ysyx_25110284_OP_XORI    6'd15
+`define ysyx_25110284_OP_SRLI    6'd16
+`define ysyx_25110284_OP_SRAI    6'd17
+`define ysyx_25110284_OP_ORI     6'd18
+`define ysyx_25110284_OP_ANDI    6'd19
+`define ysyx_25110284_OP_LB      6'd20
+`define ysyx_25110284_OP_LH      6'd21
+`define ysyx_25110284_OP_LW      6'd22
+`define ysyx_25110284_OP_LBU     6'd23
+`define ysyx_25110284_OP_LHU     6'd24
+`define ysyx_25110284_OP_SB      6'd25
+`define ysyx_25110284_OP_SH      6'd26
+`define ysyx_25110284_OP_SW      6'd27
+`define ysyx_25110284_OP_BEQ     6'd28
+`define ysyx_25110284_OP_BNE     6'd29
+`define ysyx_25110284_OP_BLT     6'd30
+`define ysyx_25110284_OP_BGE     6'd31
+`define ysyx_25110284_OP_BLTU    6'd32
+`define ysyx_25110284_OP_BGEU    6'd33
+`define ysyx_25110284_OP_LUI     6'd34
+`define ysyx_25110284_OP_AUIPC   6'd35
+`define ysyx_25110284_OP_JAL     6'd36
+`define ysyx_25110284_OP_JALR    6'd37
+`define ysyx_25110284_OP_CSRRS   6'd38
+`define ysyx_25110284_OP_CSRRW   6'd39
+`define ysyx_25110284_OP_ECALL   6'd40
+`define ysyx_25110284_OP_MRET    6'd41
+`define ysyx_25110284_OP_FENCE_I 6'd42
+`define ysyx_25110284_OP_EBREAK  6'd43
 
 typedef struct packed {
     logic [31:0] imm;

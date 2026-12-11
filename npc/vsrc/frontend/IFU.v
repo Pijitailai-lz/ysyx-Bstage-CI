@@ -25,7 +25,7 @@ module ysyx_25110284_IFU (
   output [31:0] PCTrace_fetch_pc,
   output reg [3:0] PCTrace_status
 
-`ifdef RTL_STATISTICS
+`ifdef ysyx_25110284_RTL_STATISTICS
   ,
   output [1:0] STA_ifu_cache_result,
   output       STA_ifu_miss_wait
@@ -166,7 +166,7 @@ module ysyx_25110284_IFU (
     .PCTrace_hit_resp_phase(PCTrace_cache_hit_resp_phase),
     .PCTrace_fill_resp_phase(PCTrace_cache_fill_resp_phase),
     .PCTrace_bypass_resp_phase(PCTrace_cache_bypass_resp_phase)
-`ifdef RTL_STATISTICS
+`ifdef ysyx_25110284_RTL_STATISTICS
     ,
     .STA_cache_result(STA_ifu_cache_result),
     .STA_miss_wait(STA_ifu_miss_wait)

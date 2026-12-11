@@ -130,7 +130,7 @@ module ysyx_25110284 (
   wire  [1:0] MTrace_lsu_complete;
   wire [31:0] MTrace_wdata;
   wire  [3:0] MTrace_wmask;
-`ifdef RTL_STATISTICS
+`ifdef ysyx_25110284_RTL_STATISTICS
   wire  [1:0] STA_ifu_cache_result;
   wire        STA_ifu_miss_wait;
   wire  [1:0] STA_lsu_access_type;
@@ -165,7 +165,7 @@ module ysyx_25110284 (
     ,
     .PCTrace_fetch_pc(PCTrace_fetch_pc),
     .PCTrace_status(PCTrace_ifu_status)
-`ifdef RTL_STATISTICS
+`ifdef ysyx_25110284_RTL_STATISTICS
     ,
     .STA_ifu_cache_result(STA_ifu_cache_result),
     .STA_ifu_miss_wait(STA_ifu_miss_wait)
@@ -270,7 +270,7 @@ module ysyx_25110284 (
     .MTrace_complete(MTrace_lsu_complete),
     .MTrace_wdata(MTrace_wdata),
     .MTrace_wmask(MTrace_wmask)
-`ifdef RTL_STATISTICS
+`ifdef ysyx_25110284_RTL_STATISTICS
     ,
     .STA_lsu_access_type(STA_lsu_access_type),
     .STA_lsu_complete(STA_lsu_complete),
@@ -363,10 +363,10 @@ module ysyx_25110284 (
   assign io_slave_bid     = 4'b0;
   assign io_slave_arready = 1'b0;
   assign io_slave_rresp   = 2'b0;
-`ifdef NETLIST_SIM
+`ifdef ysyx_25110284_NETLIST_SIM
   wire sim_halt =
       ls_to_wb_valid &&
-      (ls_to_wb_bits.idu_bundle.op == `YSYX_OP_EBREAK) &&
+      (ls_to_wb_bits.idu_bundle.op == `ysyx_25110284_OP_EBREAK) &&
       (mtvec_data == 32'b0);
   // 复用未使用的 slave 读通道输出网表仿真终止状态。
   assign io_slave_rvalid = sim_halt;
@@ -409,15 +409,15 @@ module ysyx_25110284 (
   assign alu_result = ls_to_wb_bits.alu_result;
   assign commit_fetch_cycle = ls_to_wb_bits.fetch_cycle;
   assign ls_ren =
-      ls_to_wb_bits.idu_bundle.op == `YSYX_OP_LB ||
-      ls_to_wb_bits.idu_bundle.op == `YSYX_OP_LH ||
-      ls_to_wb_bits.idu_bundle.op == `YSYX_OP_LW ||
-      ls_to_wb_bits.idu_bundle.op == `YSYX_OP_LBU ||
-      ls_to_wb_bits.idu_bundle.op == `YSYX_OP_LHU;
+      ls_to_wb_bits.idu_bundle.op == `ysyx_25110284_OP_LB ||
+      ls_to_wb_bits.idu_bundle.op == `ysyx_25110284_OP_LH ||
+      ls_to_wb_bits.idu_bundle.op == `ysyx_25110284_OP_LW ||
+      ls_to_wb_bits.idu_bundle.op == `ysyx_25110284_OP_LBU ||
+      ls_to_wb_bits.idu_bundle.op == `ysyx_25110284_OP_LHU;
   assign ls_wen =
-      ls_to_wb_bits.idu_bundle.op == `YSYX_OP_SB ||
-      ls_to_wb_bits.idu_bundle.op == `YSYX_OP_SH ||
-      ls_to_wb_bits.idu_bundle.op == `YSYX_OP_SW;
+      ls_to_wb_bits.idu_bundle.op == `ysyx_25110284_OP_SB ||
+      ls_to_wb_bits.idu_bundle.op == `ysyx_25110284_OP_SH ||
+      ls_to_wb_bits.idu_bundle.op == `ysyx_25110284_OP_SW;
   assign MTrace_addr =
       (MTrace_lsu_complete == 2'd2) ? lsu_m2s.awaddr : lsu_m2s.araddr;
 
@@ -620,243 +620,243 @@ module ysyx_25110284 (
 
   // ------------------------------------------------------- IDU 译码展开 ---
   // R-type
-  wire idu_bundle_is_add  = idu_bundle.op == `YSYX_OP_ADD;
-  wire idu_bundle_is_sub  = idu_bundle.op == `YSYX_OP_SUB;
-  wire idu_bundle_is_sll  = idu_bundle.op == `YSYX_OP_SLL;
-  wire idu_bundle_is_slt  = idu_bundle.op == `YSYX_OP_SLT;
-  wire idu_bundle_is_sltu = idu_bundle.op == `YSYX_OP_SLTU;
-  wire idu_bundle_is_xor  = idu_bundle.op == `YSYX_OP_XOR;
-  wire idu_bundle_is_srl  = idu_bundle.op == `YSYX_OP_SRL;
-  wire idu_bundle_is_sra  = idu_bundle.op == `YSYX_OP_SRA;
-  wire idu_bundle_is_or   = idu_bundle.op == `YSYX_OP_OR;
-  wire idu_bundle_is_and  = idu_bundle.op == `YSYX_OP_AND;
+  wire idu_bundle_is_add  = idu_bundle.op == `ysyx_25110284_OP_ADD;
+  wire idu_bundle_is_sub  = idu_bundle.op == `ysyx_25110284_OP_SUB;
+  wire idu_bundle_is_sll  = idu_bundle.op == `ysyx_25110284_OP_SLL;
+  wire idu_bundle_is_slt  = idu_bundle.op == `ysyx_25110284_OP_SLT;
+  wire idu_bundle_is_sltu = idu_bundle.op == `ysyx_25110284_OP_SLTU;
+  wire idu_bundle_is_xor  = idu_bundle.op == `ysyx_25110284_OP_XOR;
+  wire idu_bundle_is_srl  = idu_bundle.op == `ysyx_25110284_OP_SRL;
+  wire idu_bundle_is_sra  = idu_bundle.op == `ysyx_25110284_OP_SRA;
+  wire idu_bundle_is_or   = idu_bundle.op == `ysyx_25110284_OP_OR;
+  wire idu_bundle_is_and  = idu_bundle.op == `ysyx_25110284_OP_AND;
 
   // I-type arithmetic
-  wire idu_bundle_is_addi  = idu_bundle.op == `YSYX_OP_ADDI;
-  wire idu_bundle_is_slli  = idu_bundle.op == `YSYX_OP_SLLI;
-  wire idu_bundle_is_slti  = idu_bundle.op == `YSYX_OP_SLTI;
-  wire idu_bundle_is_sltiu = idu_bundle.op == `YSYX_OP_SLTIU;
-  wire idu_bundle_is_xori  = idu_bundle.op == `YSYX_OP_XORI;
-  wire idu_bundle_is_srli  = idu_bundle.op == `YSYX_OP_SRLI;
-  wire idu_bundle_is_srai  = idu_bundle.op == `YSYX_OP_SRAI;
-  wire idu_bundle_is_ori   = idu_bundle.op == `YSYX_OP_ORI;
-  wire idu_bundle_is_andi  = idu_bundle.op == `YSYX_OP_ANDI;
+  wire idu_bundle_is_addi  = idu_bundle.op == `ysyx_25110284_OP_ADDI;
+  wire idu_bundle_is_slli  = idu_bundle.op == `ysyx_25110284_OP_SLLI;
+  wire idu_bundle_is_slti  = idu_bundle.op == `ysyx_25110284_OP_SLTI;
+  wire idu_bundle_is_sltiu = idu_bundle.op == `ysyx_25110284_OP_SLTIU;
+  wire idu_bundle_is_xori  = idu_bundle.op == `ysyx_25110284_OP_XORI;
+  wire idu_bundle_is_srli  = idu_bundle.op == `ysyx_25110284_OP_SRLI;
+  wire idu_bundle_is_srai  = idu_bundle.op == `ysyx_25110284_OP_SRAI;
+  wire idu_bundle_is_ori   = idu_bundle.op == `ysyx_25110284_OP_ORI;
+  wire idu_bundle_is_andi  = idu_bundle.op == `ysyx_25110284_OP_ANDI;
 
   // Load
-  wire idu_bundle_is_lb  = idu_bundle.op == `YSYX_OP_LB;
-  wire idu_bundle_is_lh  = idu_bundle.op == `YSYX_OP_LH;
-  wire idu_bundle_is_lw  = idu_bundle.op == `YSYX_OP_LW;
-  wire idu_bundle_is_lbu = idu_bundle.op == `YSYX_OP_LBU;
-  wire idu_bundle_is_lhu = idu_bundle.op == `YSYX_OP_LHU;
+  wire idu_bundle_is_lb  = idu_bundle.op == `ysyx_25110284_OP_LB;
+  wire idu_bundle_is_lh  = idu_bundle.op == `ysyx_25110284_OP_LH;
+  wire idu_bundle_is_lw  = idu_bundle.op == `ysyx_25110284_OP_LW;
+  wire idu_bundle_is_lbu = idu_bundle.op == `ysyx_25110284_OP_LBU;
+  wire idu_bundle_is_lhu = idu_bundle.op == `ysyx_25110284_OP_LHU;
   wire idu_bundle_is_load =
       idu_bundle_is_lb || idu_bundle_is_lh || idu_bundle_is_lw ||
       idu_bundle_is_lbu || idu_bundle_is_lhu;
 
   // Store
-  wire idu_bundle_is_sb  = idu_bundle.op == `YSYX_OP_SB;
-  wire idu_bundle_is_sh  = idu_bundle.op == `YSYX_OP_SH;
-  wire idu_bundle_is_sw  = idu_bundle.op == `YSYX_OP_SW;
+  wire idu_bundle_is_sb  = idu_bundle.op == `ysyx_25110284_OP_SB;
+  wire idu_bundle_is_sh  = idu_bundle.op == `ysyx_25110284_OP_SH;
+  wire idu_bundle_is_sw  = idu_bundle.op == `ysyx_25110284_OP_SW;
   wire idu_bundle_is_store =
       idu_bundle_is_sb || idu_bundle_is_sh || idu_bundle_is_sw;
 
   // Branch
-  wire idu_bundle_is_beq  = idu_bundle.op == `YSYX_OP_BEQ;
-  wire idu_bundle_is_bne  = idu_bundle.op == `YSYX_OP_BNE;
-  wire idu_bundle_is_blt  = idu_bundle.op == `YSYX_OP_BLT;
-  wire idu_bundle_is_bge  = idu_bundle.op == `YSYX_OP_BGE;
-  wire idu_bundle_is_bltu = idu_bundle.op == `YSYX_OP_BLTU;
-  wire idu_bundle_is_bgeu = idu_bundle.op == `YSYX_OP_BGEU;
+  wire idu_bundle_is_beq  = idu_bundle.op == `ysyx_25110284_OP_BEQ;
+  wire idu_bundle_is_bne  = idu_bundle.op == `ysyx_25110284_OP_BNE;
+  wire idu_bundle_is_blt  = idu_bundle.op == `ysyx_25110284_OP_BLT;
+  wire idu_bundle_is_bge  = idu_bundle.op == `ysyx_25110284_OP_BGE;
+  wire idu_bundle_is_bltu = idu_bundle.op == `ysyx_25110284_OP_BLTU;
+  wire idu_bundle_is_bgeu = idu_bundle.op == `ysyx_25110284_OP_BGEU;
 
   // U/J type
-  wire idu_bundle_is_lui   = idu_bundle.op == `YSYX_OP_LUI;
-  wire idu_bundle_is_auipc = idu_bundle.op == `YSYX_OP_AUIPC;
-  wire idu_bundle_is_jal   = idu_bundle.op == `YSYX_OP_JAL;
-  wire idu_bundle_is_jalr  = idu_bundle.op == `YSYX_OP_JALR;
+  wire idu_bundle_is_lui   = idu_bundle.op == `ysyx_25110284_OP_LUI;
+  wire idu_bundle_is_auipc = idu_bundle.op == `ysyx_25110284_OP_AUIPC;
+  wire idu_bundle_is_jal   = idu_bundle.op == `ysyx_25110284_OP_JAL;
+  wire idu_bundle_is_jalr  = idu_bundle.op == `ysyx_25110284_OP_JALR;
 
   // CSR/System
-  wire idu_bundle_is_csrrs   = idu_bundle.op == `YSYX_OP_CSRRS;
-  wire idu_bundle_is_csrrw   = idu_bundle.op == `YSYX_OP_CSRRW;
-  wire idu_bundle_is_ecall   = idu_bundle.op == `YSYX_OP_ECALL;
-  wire idu_bundle_is_mret    = idu_bundle.op == `YSYX_OP_MRET;
-  wire idu_bundle_is_fence_i = idu_bundle.op == `YSYX_OP_FENCE_I;
-  wire idu_bundle_is_ebreak  = idu_bundle.op == `YSYX_OP_EBREAK;
+  wire idu_bundle_is_csrrs   = idu_bundle.op == `ysyx_25110284_OP_CSRRS;
+  wire idu_bundle_is_csrrw   = idu_bundle.op == `ysyx_25110284_OP_CSRRW;
+  wire idu_bundle_is_ecall   = idu_bundle.op == `ysyx_25110284_OP_ECALL;
+  wire idu_bundle_is_mret    = idu_bundle.op == `ysyx_25110284_OP_MRET;
+  wire idu_bundle_is_fence_i = idu_bundle.op == `ysyx_25110284_OP_FENCE_I;
+  wire idu_bundle_is_ebreak  = idu_bundle.op == `ysyx_25110284_OP_EBREAK;
 
   // -------------------------------------------------- ID -> EX 译码展开 ---
   wire [5:0] id_to_ex_op = id_to_ex_bits.idu_bundle.op;
 
-  wire id_to_ex_idu_is_add  = id_to_ex_op == `YSYX_OP_ADD;
-  wire id_to_ex_idu_is_sub  = id_to_ex_op == `YSYX_OP_SUB;
-  wire id_to_ex_idu_is_sll  = id_to_ex_op == `YSYX_OP_SLL;
-  wire id_to_ex_idu_is_slt  = id_to_ex_op == `YSYX_OP_SLT;
-  wire id_to_ex_idu_is_sltu = id_to_ex_op == `YSYX_OP_SLTU;
-  wire id_to_ex_idu_is_xor  = id_to_ex_op == `YSYX_OP_XOR;
-  wire id_to_ex_idu_is_srl  = id_to_ex_op == `YSYX_OP_SRL;
-  wire id_to_ex_idu_is_sra  = id_to_ex_op == `YSYX_OP_SRA;
-  wire id_to_ex_idu_is_or   = id_to_ex_op == `YSYX_OP_OR;
-  wire id_to_ex_idu_is_and  = id_to_ex_op == `YSYX_OP_AND;
+  wire id_to_ex_idu_is_add  = id_to_ex_op == `ysyx_25110284_OP_ADD;
+  wire id_to_ex_idu_is_sub  = id_to_ex_op == `ysyx_25110284_OP_SUB;
+  wire id_to_ex_idu_is_sll  = id_to_ex_op == `ysyx_25110284_OP_SLL;
+  wire id_to_ex_idu_is_slt  = id_to_ex_op == `ysyx_25110284_OP_SLT;
+  wire id_to_ex_idu_is_sltu = id_to_ex_op == `ysyx_25110284_OP_SLTU;
+  wire id_to_ex_idu_is_xor  = id_to_ex_op == `ysyx_25110284_OP_XOR;
+  wire id_to_ex_idu_is_srl  = id_to_ex_op == `ysyx_25110284_OP_SRL;
+  wire id_to_ex_idu_is_sra  = id_to_ex_op == `ysyx_25110284_OP_SRA;
+  wire id_to_ex_idu_is_or   = id_to_ex_op == `ysyx_25110284_OP_OR;
+  wire id_to_ex_idu_is_and  = id_to_ex_op == `ysyx_25110284_OP_AND;
 
-  wire id_to_ex_idu_is_addi  = id_to_ex_op == `YSYX_OP_ADDI;
-  wire id_to_ex_idu_is_slli  = id_to_ex_op == `YSYX_OP_SLLI;
-  wire id_to_ex_idu_is_slti  = id_to_ex_op == `YSYX_OP_SLTI;
-  wire id_to_ex_idu_is_sltiu = id_to_ex_op == `YSYX_OP_SLTIU;
-  wire id_to_ex_idu_is_xori  = id_to_ex_op == `YSYX_OP_XORI;
-  wire id_to_ex_idu_is_srli  = id_to_ex_op == `YSYX_OP_SRLI;
-  wire id_to_ex_idu_is_srai  = id_to_ex_op == `YSYX_OP_SRAI;
-  wire id_to_ex_idu_is_ori   = id_to_ex_op == `YSYX_OP_ORI;
-  wire id_to_ex_idu_is_andi  = id_to_ex_op == `YSYX_OP_ANDI;
+  wire id_to_ex_idu_is_addi  = id_to_ex_op == `ysyx_25110284_OP_ADDI;
+  wire id_to_ex_idu_is_slli  = id_to_ex_op == `ysyx_25110284_OP_SLLI;
+  wire id_to_ex_idu_is_slti  = id_to_ex_op == `ysyx_25110284_OP_SLTI;
+  wire id_to_ex_idu_is_sltiu = id_to_ex_op == `ysyx_25110284_OP_SLTIU;
+  wire id_to_ex_idu_is_xori  = id_to_ex_op == `ysyx_25110284_OP_XORI;
+  wire id_to_ex_idu_is_srli  = id_to_ex_op == `ysyx_25110284_OP_SRLI;
+  wire id_to_ex_idu_is_srai  = id_to_ex_op == `ysyx_25110284_OP_SRAI;
+  wire id_to_ex_idu_is_ori   = id_to_ex_op == `ysyx_25110284_OP_ORI;
+  wire id_to_ex_idu_is_andi  = id_to_ex_op == `ysyx_25110284_OP_ANDI;
 
-  wire id_to_ex_idu_is_lb  = id_to_ex_op == `YSYX_OP_LB;
-  wire id_to_ex_idu_is_lh  = id_to_ex_op == `YSYX_OP_LH;
-  wire id_to_ex_idu_is_lw  = id_to_ex_op == `YSYX_OP_LW;
-  wire id_to_ex_idu_is_lbu = id_to_ex_op == `YSYX_OP_LBU;
-  wire id_to_ex_idu_is_lhu = id_to_ex_op == `YSYX_OP_LHU;
+  wire id_to_ex_idu_is_lb  = id_to_ex_op == `ysyx_25110284_OP_LB;
+  wire id_to_ex_idu_is_lh  = id_to_ex_op == `ysyx_25110284_OP_LH;
+  wire id_to_ex_idu_is_lw  = id_to_ex_op == `ysyx_25110284_OP_LW;
+  wire id_to_ex_idu_is_lbu = id_to_ex_op == `ysyx_25110284_OP_LBU;
+  wire id_to_ex_idu_is_lhu = id_to_ex_op == `ysyx_25110284_OP_LHU;
   wire id_to_ex_idu_is_load =
       id_to_ex_idu_is_lb || id_to_ex_idu_is_lh || id_to_ex_idu_is_lw ||
       id_to_ex_idu_is_lbu || id_to_ex_idu_is_lhu;
 
-  wire id_to_ex_idu_is_sb  = id_to_ex_op == `YSYX_OP_SB;
-  wire id_to_ex_idu_is_sh  = id_to_ex_op == `YSYX_OP_SH;
-  wire id_to_ex_idu_is_sw  = id_to_ex_op == `YSYX_OP_SW;
+  wire id_to_ex_idu_is_sb  = id_to_ex_op == `ysyx_25110284_OP_SB;
+  wire id_to_ex_idu_is_sh  = id_to_ex_op == `ysyx_25110284_OP_SH;
+  wire id_to_ex_idu_is_sw  = id_to_ex_op == `ysyx_25110284_OP_SW;
   wire id_to_ex_idu_is_store =
       id_to_ex_idu_is_sb || id_to_ex_idu_is_sh || id_to_ex_idu_is_sw;
 
-  wire id_to_ex_idu_is_beq  = id_to_ex_op == `YSYX_OP_BEQ;
-  wire id_to_ex_idu_is_bne  = id_to_ex_op == `YSYX_OP_BNE;
-  wire id_to_ex_idu_is_blt  = id_to_ex_op == `YSYX_OP_BLT;
-  wire id_to_ex_idu_is_bge  = id_to_ex_op == `YSYX_OP_BGE;
-  wire id_to_ex_idu_is_bltu = id_to_ex_op == `YSYX_OP_BLTU;
-  wire id_to_ex_idu_is_bgeu = id_to_ex_op == `YSYX_OP_BGEU;
+  wire id_to_ex_idu_is_beq  = id_to_ex_op == `ysyx_25110284_OP_BEQ;
+  wire id_to_ex_idu_is_bne  = id_to_ex_op == `ysyx_25110284_OP_BNE;
+  wire id_to_ex_idu_is_blt  = id_to_ex_op == `ysyx_25110284_OP_BLT;
+  wire id_to_ex_idu_is_bge  = id_to_ex_op == `ysyx_25110284_OP_BGE;
+  wire id_to_ex_idu_is_bltu = id_to_ex_op == `ysyx_25110284_OP_BLTU;
+  wire id_to_ex_idu_is_bgeu = id_to_ex_op == `ysyx_25110284_OP_BGEU;
 
-  wire id_to_ex_idu_is_lui   = id_to_ex_op == `YSYX_OP_LUI;
-  wire id_to_ex_idu_is_auipc = id_to_ex_op == `YSYX_OP_AUIPC;
-  wire id_to_ex_idu_is_jal   = id_to_ex_op == `YSYX_OP_JAL;
-  wire id_to_ex_idu_is_jalr  = id_to_ex_op == `YSYX_OP_JALR;
+  wire id_to_ex_idu_is_lui   = id_to_ex_op == `ysyx_25110284_OP_LUI;
+  wire id_to_ex_idu_is_auipc = id_to_ex_op == `ysyx_25110284_OP_AUIPC;
+  wire id_to_ex_idu_is_jal   = id_to_ex_op == `ysyx_25110284_OP_JAL;
+  wire id_to_ex_idu_is_jalr  = id_to_ex_op == `ysyx_25110284_OP_JALR;
 
-  wire id_to_ex_idu_is_csrrs   = id_to_ex_op == `YSYX_OP_CSRRS;
-  wire id_to_ex_idu_is_csrrw   = id_to_ex_op == `YSYX_OP_CSRRW;
-  wire id_to_ex_idu_is_ecall   = id_to_ex_op == `YSYX_OP_ECALL;
-  wire id_to_ex_idu_is_mret    = id_to_ex_op == `YSYX_OP_MRET;
-  wire id_to_ex_idu_is_fence_i = id_to_ex_op == `YSYX_OP_FENCE_I;
-  wire id_to_ex_idu_is_ebreak  = id_to_ex_op == `YSYX_OP_EBREAK;
+  wire id_to_ex_idu_is_csrrs   = id_to_ex_op == `ysyx_25110284_OP_CSRRS;
+  wire id_to_ex_idu_is_csrrw   = id_to_ex_op == `ysyx_25110284_OP_CSRRW;
+  wire id_to_ex_idu_is_ecall   = id_to_ex_op == `ysyx_25110284_OP_ECALL;
+  wire id_to_ex_idu_is_mret    = id_to_ex_op == `ysyx_25110284_OP_MRET;
+  wire id_to_ex_idu_is_fence_i = id_to_ex_op == `ysyx_25110284_OP_FENCE_I;
+  wire id_to_ex_idu_is_ebreak  = id_to_ex_op == `ysyx_25110284_OP_EBREAK;
 
   // -------------------------------------------------- EX -> LS 译码展开 ---
   wire [5:0] ex_to_ls_op = ex_to_ls_bits.idu_bundle.op;
 
-  wire ex_to_ls_idu_is_add  = ex_to_ls_op == `YSYX_OP_ADD;
-  wire ex_to_ls_idu_is_sub  = ex_to_ls_op == `YSYX_OP_SUB;
-  wire ex_to_ls_idu_is_sll  = ex_to_ls_op == `YSYX_OP_SLL;
-  wire ex_to_ls_idu_is_slt  = ex_to_ls_op == `YSYX_OP_SLT;
-  wire ex_to_ls_idu_is_sltu = ex_to_ls_op == `YSYX_OP_SLTU;
-  wire ex_to_ls_idu_is_xor  = ex_to_ls_op == `YSYX_OP_XOR;
-  wire ex_to_ls_idu_is_srl  = ex_to_ls_op == `YSYX_OP_SRL;
-  wire ex_to_ls_idu_is_sra  = ex_to_ls_op == `YSYX_OP_SRA;
-  wire ex_to_ls_idu_is_or   = ex_to_ls_op == `YSYX_OP_OR;
-  wire ex_to_ls_idu_is_and  = ex_to_ls_op == `YSYX_OP_AND;
+  wire ex_to_ls_idu_is_add  = ex_to_ls_op == `ysyx_25110284_OP_ADD;
+  wire ex_to_ls_idu_is_sub  = ex_to_ls_op == `ysyx_25110284_OP_SUB;
+  wire ex_to_ls_idu_is_sll  = ex_to_ls_op == `ysyx_25110284_OP_SLL;
+  wire ex_to_ls_idu_is_slt  = ex_to_ls_op == `ysyx_25110284_OP_SLT;
+  wire ex_to_ls_idu_is_sltu = ex_to_ls_op == `ysyx_25110284_OP_SLTU;
+  wire ex_to_ls_idu_is_xor  = ex_to_ls_op == `ysyx_25110284_OP_XOR;
+  wire ex_to_ls_idu_is_srl  = ex_to_ls_op == `ysyx_25110284_OP_SRL;
+  wire ex_to_ls_idu_is_sra  = ex_to_ls_op == `ysyx_25110284_OP_SRA;
+  wire ex_to_ls_idu_is_or   = ex_to_ls_op == `ysyx_25110284_OP_OR;
+  wire ex_to_ls_idu_is_and  = ex_to_ls_op == `ysyx_25110284_OP_AND;
 
-  wire ex_to_ls_idu_is_addi  = ex_to_ls_op == `YSYX_OP_ADDI;
-  wire ex_to_ls_idu_is_slli  = ex_to_ls_op == `YSYX_OP_SLLI;
-  wire ex_to_ls_idu_is_slti  = ex_to_ls_op == `YSYX_OP_SLTI;
-  wire ex_to_ls_idu_is_sltiu = ex_to_ls_op == `YSYX_OP_SLTIU;
-  wire ex_to_ls_idu_is_xori  = ex_to_ls_op == `YSYX_OP_XORI;
-  wire ex_to_ls_idu_is_srli  = ex_to_ls_op == `YSYX_OP_SRLI;
-  wire ex_to_ls_idu_is_srai  = ex_to_ls_op == `YSYX_OP_SRAI;
-  wire ex_to_ls_idu_is_ori   = ex_to_ls_op == `YSYX_OP_ORI;
-  wire ex_to_ls_idu_is_andi  = ex_to_ls_op == `YSYX_OP_ANDI;
+  wire ex_to_ls_idu_is_addi  = ex_to_ls_op == `ysyx_25110284_OP_ADDI;
+  wire ex_to_ls_idu_is_slli  = ex_to_ls_op == `ysyx_25110284_OP_SLLI;
+  wire ex_to_ls_idu_is_slti  = ex_to_ls_op == `ysyx_25110284_OP_SLTI;
+  wire ex_to_ls_idu_is_sltiu = ex_to_ls_op == `ysyx_25110284_OP_SLTIU;
+  wire ex_to_ls_idu_is_xori  = ex_to_ls_op == `ysyx_25110284_OP_XORI;
+  wire ex_to_ls_idu_is_srli  = ex_to_ls_op == `ysyx_25110284_OP_SRLI;
+  wire ex_to_ls_idu_is_srai  = ex_to_ls_op == `ysyx_25110284_OP_SRAI;
+  wire ex_to_ls_idu_is_ori   = ex_to_ls_op == `ysyx_25110284_OP_ORI;
+  wire ex_to_ls_idu_is_andi  = ex_to_ls_op == `ysyx_25110284_OP_ANDI;
 
-  wire ex_to_ls_idu_is_lb  = ex_to_ls_op == `YSYX_OP_LB;
-  wire ex_to_ls_idu_is_lh  = ex_to_ls_op == `YSYX_OP_LH;
-  wire ex_to_ls_idu_is_lw  = ex_to_ls_op == `YSYX_OP_LW;
-  wire ex_to_ls_idu_is_lbu = ex_to_ls_op == `YSYX_OP_LBU;
-  wire ex_to_ls_idu_is_lhu = ex_to_ls_op == `YSYX_OP_LHU;
+  wire ex_to_ls_idu_is_lb  = ex_to_ls_op == `ysyx_25110284_OP_LB;
+  wire ex_to_ls_idu_is_lh  = ex_to_ls_op == `ysyx_25110284_OP_LH;
+  wire ex_to_ls_idu_is_lw  = ex_to_ls_op == `ysyx_25110284_OP_LW;
+  wire ex_to_ls_idu_is_lbu = ex_to_ls_op == `ysyx_25110284_OP_LBU;
+  wire ex_to_ls_idu_is_lhu = ex_to_ls_op == `ysyx_25110284_OP_LHU;
   wire ex_to_ls_idu_is_load =
       ex_to_ls_idu_is_lb || ex_to_ls_idu_is_lh || ex_to_ls_idu_is_lw ||
       ex_to_ls_idu_is_lbu || ex_to_ls_idu_is_lhu;
 
-  wire ex_to_ls_idu_is_sb  = ex_to_ls_op == `YSYX_OP_SB;
-  wire ex_to_ls_idu_is_sh  = ex_to_ls_op == `YSYX_OP_SH;
-  wire ex_to_ls_idu_is_sw  = ex_to_ls_op == `YSYX_OP_SW;
+  wire ex_to_ls_idu_is_sb  = ex_to_ls_op == `ysyx_25110284_OP_SB;
+  wire ex_to_ls_idu_is_sh  = ex_to_ls_op == `ysyx_25110284_OP_SH;
+  wire ex_to_ls_idu_is_sw  = ex_to_ls_op == `ysyx_25110284_OP_SW;
   wire ex_to_ls_idu_is_store =
       ex_to_ls_idu_is_sb || ex_to_ls_idu_is_sh || ex_to_ls_idu_is_sw;
 
-  wire ex_to_ls_idu_is_beq  = ex_to_ls_op == `YSYX_OP_BEQ;
-  wire ex_to_ls_idu_is_bne  = ex_to_ls_op == `YSYX_OP_BNE;
-  wire ex_to_ls_idu_is_blt  = ex_to_ls_op == `YSYX_OP_BLT;
-  wire ex_to_ls_idu_is_bge  = ex_to_ls_op == `YSYX_OP_BGE;
-  wire ex_to_ls_idu_is_bltu = ex_to_ls_op == `YSYX_OP_BLTU;
-  wire ex_to_ls_idu_is_bgeu = ex_to_ls_op == `YSYX_OP_BGEU;
+  wire ex_to_ls_idu_is_beq  = ex_to_ls_op == `ysyx_25110284_OP_BEQ;
+  wire ex_to_ls_idu_is_bne  = ex_to_ls_op == `ysyx_25110284_OP_BNE;
+  wire ex_to_ls_idu_is_blt  = ex_to_ls_op == `ysyx_25110284_OP_BLT;
+  wire ex_to_ls_idu_is_bge  = ex_to_ls_op == `ysyx_25110284_OP_BGE;
+  wire ex_to_ls_idu_is_bltu = ex_to_ls_op == `ysyx_25110284_OP_BLTU;
+  wire ex_to_ls_idu_is_bgeu = ex_to_ls_op == `ysyx_25110284_OP_BGEU;
 
-  wire ex_to_ls_idu_is_lui   = ex_to_ls_op == `YSYX_OP_LUI;
-  wire ex_to_ls_idu_is_auipc = ex_to_ls_op == `YSYX_OP_AUIPC;
-  wire ex_to_ls_idu_is_jal   = ex_to_ls_op == `YSYX_OP_JAL;
-  wire ex_to_ls_idu_is_jalr  = ex_to_ls_op == `YSYX_OP_JALR;
+  wire ex_to_ls_idu_is_lui   = ex_to_ls_op == `ysyx_25110284_OP_LUI;
+  wire ex_to_ls_idu_is_auipc = ex_to_ls_op == `ysyx_25110284_OP_AUIPC;
+  wire ex_to_ls_idu_is_jal   = ex_to_ls_op == `ysyx_25110284_OP_JAL;
+  wire ex_to_ls_idu_is_jalr  = ex_to_ls_op == `ysyx_25110284_OP_JALR;
 
-  wire ex_to_ls_idu_is_csrrs   = ex_to_ls_op == `YSYX_OP_CSRRS;
-  wire ex_to_ls_idu_is_csrrw   = ex_to_ls_op == `YSYX_OP_CSRRW;
-  wire ex_to_ls_idu_is_ecall   = ex_to_ls_op == `YSYX_OP_ECALL;
-  wire ex_to_ls_idu_is_mret    = ex_to_ls_op == `YSYX_OP_MRET;
-  wire ex_to_ls_idu_is_fence_i = ex_to_ls_op == `YSYX_OP_FENCE_I;
-  wire ex_to_ls_idu_is_ebreak  = ex_to_ls_op == `YSYX_OP_EBREAK;
+  wire ex_to_ls_idu_is_csrrs   = ex_to_ls_op == `ysyx_25110284_OP_CSRRS;
+  wire ex_to_ls_idu_is_csrrw   = ex_to_ls_op == `ysyx_25110284_OP_CSRRW;
+  wire ex_to_ls_idu_is_ecall   = ex_to_ls_op == `ysyx_25110284_OP_ECALL;
+  wire ex_to_ls_idu_is_mret    = ex_to_ls_op == `ysyx_25110284_OP_MRET;
+  wire ex_to_ls_idu_is_fence_i = ex_to_ls_op == `ysyx_25110284_OP_FENCE_I;
+  wire ex_to_ls_idu_is_ebreak  = ex_to_ls_op == `ysyx_25110284_OP_EBREAK;
 
   // -------------------------------------------------- LS -> WB 译码展开 ---
   wire [5:0] ls_to_wb_op = ls_to_wb_bits.idu_bundle.op;
 
-  wire ls_to_wb_idu_is_add  = ls_to_wb_op == `YSYX_OP_ADD;
-  wire ls_to_wb_idu_is_sub  = ls_to_wb_op == `YSYX_OP_SUB;
-  wire ls_to_wb_idu_is_sll  = ls_to_wb_op == `YSYX_OP_SLL;
-  wire ls_to_wb_idu_is_slt  = ls_to_wb_op == `YSYX_OP_SLT;
-  wire ls_to_wb_idu_is_sltu = ls_to_wb_op == `YSYX_OP_SLTU;
-  wire ls_to_wb_idu_is_xor  = ls_to_wb_op == `YSYX_OP_XOR;
-  wire ls_to_wb_idu_is_srl  = ls_to_wb_op == `YSYX_OP_SRL;
-  wire ls_to_wb_idu_is_sra  = ls_to_wb_op == `YSYX_OP_SRA;
-  wire ls_to_wb_idu_is_or   = ls_to_wb_op == `YSYX_OP_OR;
-  wire ls_to_wb_idu_is_and  = ls_to_wb_op == `YSYX_OP_AND;
+  wire ls_to_wb_idu_is_add  = ls_to_wb_op == `ysyx_25110284_OP_ADD;
+  wire ls_to_wb_idu_is_sub  = ls_to_wb_op == `ysyx_25110284_OP_SUB;
+  wire ls_to_wb_idu_is_sll  = ls_to_wb_op == `ysyx_25110284_OP_SLL;
+  wire ls_to_wb_idu_is_slt  = ls_to_wb_op == `ysyx_25110284_OP_SLT;
+  wire ls_to_wb_idu_is_sltu = ls_to_wb_op == `ysyx_25110284_OP_SLTU;
+  wire ls_to_wb_idu_is_xor  = ls_to_wb_op == `ysyx_25110284_OP_XOR;
+  wire ls_to_wb_idu_is_srl  = ls_to_wb_op == `ysyx_25110284_OP_SRL;
+  wire ls_to_wb_idu_is_sra  = ls_to_wb_op == `ysyx_25110284_OP_SRA;
+  wire ls_to_wb_idu_is_or   = ls_to_wb_op == `ysyx_25110284_OP_OR;
+  wire ls_to_wb_idu_is_and  = ls_to_wb_op == `ysyx_25110284_OP_AND;
 
-  wire ls_to_wb_idu_is_addi  = ls_to_wb_op == `YSYX_OP_ADDI;
-  wire ls_to_wb_idu_is_slli  = ls_to_wb_op == `YSYX_OP_SLLI;
-  wire ls_to_wb_idu_is_slti  = ls_to_wb_op == `YSYX_OP_SLTI;
-  wire ls_to_wb_idu_is_sltiu = ls_to_wb_op == `YSYX_OP_SLTIU;
-  wire ls_to_wb_idu_is_xori  = ls_to_wb_op == `YSYX_OP_XORI;
-  wire ls_to_wb_idu_is_srli  = ls_to_wb_op == `YSYX_OP_SRLI;
-  wire ls_to_wb_idu_is_srai  = ls_to_wb_op == `YSYX_OP_SRAI;
-  wire ls_to_wb_idu_is_ori   = ls_to_wb_op == `YSYX_OP_ORI;
-  wire ls_to_wb_idu_is_andi  = ls_to_wb_op == `YSYX_OP_ANDI;
+  wire ls_to_wb_idu_is_addi  = ls_to_wb_op == `ysyx_25110284_OP_ADDI;
+  wire ls_to_wb_idu_is_slli  = ls_to_wb_op == `ysyx_25110284_OP_SLLI;
+  wire ls_to_wb_idu_is_slti  = ls_to_wb_op == `ysyx_25110284_OP_SLTI;
+  wire ls_to_wb_idu_is_sltiu = ls_to_wb_op == `ysyx_25110284_OP_SLTIU;
+  wire ls_to_wb_idu_is_xori  = ls_to_wb_op == `ysyx_25110284_OP_XORI;
+  wire ls_to_wb_idu_is_srli  = ls_to_wb_op == `ysyx_25110284_OP_SRLI;
+  wire ls_to_wb_idu_is_srai  = ls_to_wb_op == `ysyx_25110284_OP_SRAI;
+  wire ls_to_wb_idu_is_ori   = ls_to_wb_op == `ysyx_25110284_OP_ORI;
+  wire ls_to_wb_idu_is_andi  = ls_to_wb_op == `ysyx_25110284_OP_ANDI;
 
-  wire ls_to_wb_idu_is_lb  = ls_to_wb_op == `YSYX_OP_LB;
-  wire ls_to_wb_idu_is_lh  = ls_to_wb_op == `YSYX_OP_LH;
-  wire ls_to_wb_idu_is_lw  = ls_to_wb_op == `YSYX_OP_LW;
-  wire ls_to_wb_idu_is_lbu = ls_to_wb_op == `YSYX_OP_LBU;
-  wire ls_to_wb_idu_is_lhu = ls_to_wb_op == `YSYX_OP_LHU;
+  wire ls_to_wb_idu_is_lb  = ls_to_wb_op == `ysyx_25110284_OP_LB;
+  wire ls_to_wb_idu_is_lh  = ls_to_wb_op == `ysyx_25110284_OP_LH;
+  wire ls_to_wb_idu_is_lw  = ls_to_wb_op == `ysyx_25110284_OP_LW;
+  wire ls_to_wb_idu_is_lbu = ls_to_wb_op == `ysyx_25110284_OP_LBU;
+  wire ls_to_wb_idu_is_lhu = ls_to_wb_op == `ysyx_25110284_OP_LHU;
   wire ls_to_wb_idu_is_load =
       ls_to_wb_idu_is_lb || ls_to_wb_idu_is_lh || ls_to_wb_idu_is_lw ||
       ls_to_wb_idu_is_lbu || ls_to_wb_idu_is_lhu;
 
-  wire ls_to_wb_idu_is_sb  = ls_to_wb_op == `YSYX_OP_SB;
-  wire ls_to_wb_idu_is_sh  = ls_to_wb_op == `YSYX_OP_SH;
-  wire ls_to_wb_idu_is_sw  = ls_to_wb_op == `YSYX_OP_SW;
+  wire ls_to_wb_idu_is_sb  = ls_to_wb_op == `ysyx_25110284_OP_SB;
+  wire ls_to_wb_idu_is_sh  = ls_to_wb_op == `ysyx_25110284_OP_SH;
+  wire ls_to_wb_idu_is_sw  = ls_to_wb_op == `ysyx_25110284_OP_SW;
   wire ls_to_wb_idu_is_store =
       ls_to_wb_idu_is_sb || ls_to_wb_idu_is_sh || ls_to_wb_idu_is_sw;
 
-  wire ls_to_wb_idu_is_beq  = ls_to_wb_op == `YSYX_OP_BEQ;
-  wire ls_to_wb_idu_is_bne  = ls_to_wb_op == `YSYX_OP_BNE;
-  wire ls_to_wb_idu_is_blt  = ls_to_wb_op == `YSYX_OP_BLT;
-  wire ls_to_wb_idu_is_bge  = ls_to_wb_op == `YSYX_OP_BGE;
-  wire ls_to_wb_idu_is_bltu = ls_to_wb_op == `YSYX_OP_BLTU;
-  wire ls_to_wb_idu_is_bgeu = ls_to_wb_op == `YSYX_OP_BGEU;
+  wire ls_to_wb_idu_is_beq  = ls_to_wb_op == `ysyx_25110284_OP_BEQ;
+  wire ls_to_wb_idu_is_bne  = ls_to_wb_op == `ysyx_25110284_OP_BNE;
+  wire ls_to_wb_idu_is_blt  = ls_to_wb_op == `ysyx_25110284_OP_BLT;
+  wire ls_to_wb_idu_is_bge  = ls_to_wb_op == `ysyx_25110284_OP_BGE;
+  wire ls_to_wb_idu_is_bltu = ls_to_wb_op == `ysyx_25110284_OP_BLTU;
+  wire ls_to_wb_idu_is_bgeu = ls_to_wb_op == `ysyx_25110284_OP_BGEU;
 
-  wire ls_to_wb_idu_is_lui   = ls_to_wb_op == `YSYX_OP_LUI;
-  wire ls_to_wb_idu_is_auipc = ls_to_wb_op == `YSYX_OP_AUIPC;
-  wire ls_to_wb_idu_is_jal   = ls_to_wb_op == `YSYX_OP_JAL;
-  wire ls_to_wb_idu_is_jalr  = ls_to_wb_op == `YSYX_OP_JALR;
+  wire ls_to_wb_idu_is_lui   = ls_to_wb_op == `ysyx_25110284_OP_LUI;
+  wire ls_to_wb_idu_is_auipc = ls_to_wb_op == `ysyx_25110284_OP_AUIPC;
+  wire ls_to_wb_idu_is_jal   = ls_to_wb_op == `ysyx_25110284_OP_JAL;
+  wire ls_to_wb_idu_is_jalr  = ls_to_wb_op == `ysyx_25110284_OP_JALR;
 
-  wire ls_to_wb_idu_is_csrrs   = ls_to_wb_op == `YSYX_OP_CSRRS;
-  wire ls_to_wb_idu_is_csrrw   = ls_to_wb_op == `YSYX_OP_CSRRW;
-  wire ls_to_wb_idu_is_ecall   = ls_to_wb_op == `YSYX_OP_ECALL;
-  wire ls_to_wb_idu_is_mret    = ls_to_wb_op == `YSYX_OP_MRET;
-  wire ls_to_wb_idu_is_fence_i = ls_to_wb_op == `YSYX_OP_FENCE_I;
-  wire ls_to_wb_idu_is_ebreak  = ls_to_wb_op == `YSYX_OP_EBREAK;
+  wire ls_to_wb_idu_is_csrrs   = ls_to_wb_op == `ysyx_25110284_OP_CSRRS;
+  wire ls_to_wb_idu_is_csrrw   = ls_to_wb_op == `ysyx_25110284_OP_CSRRW;
+  wire ls_to_wb_idu_is_ecall   = ls_to_wb_op == `ysyx_25110284_OP_ECALL;
+  wire ls_to_wb_idu_is_mret    = ls_to_wb_op == `ysyx_25110284_OP_MRET;
+  wire ls_to_wb_idu_is_fence_i = ls_to_wb_op == `ysyx_25110284_OP_FENCE_I;
+  wire ls_to_wb_idu_is_ebreak  = ls_to_wb_op == `ysyx_25110284_OP_EBREAK;
 
   // ------------------------------------------------------------ 统计 ---
-`ifdef RTL_STATISTICS
+`ifdef ysyx_25110284_RTL_STATISTICS
   // STA_* 仅用于统计；关闭统计后不声明。
   // 统计专用握手副本；公共握手继续供波形、Trace 和仿真观察使用。
   wire STA_if_to_id_fire = if_to_id_fire;
