@@ -363,7 +363,7 @@ module ysyx_25110284 (
   assign io_slave_bid     = 4'b0;
   assign io_slave_arready = 1'b0;
   assign io_slave_rresp   = 2'b0;
-`ifdef YSYX_SYNTHESIS
+`ifdef NETLIST_SIM
   wire sim_halt =
       ls_to_wb_valid &&
       (ls_to_wb_bits.idu_bundle.op == `YSYX_OP_EBREAK) &&
