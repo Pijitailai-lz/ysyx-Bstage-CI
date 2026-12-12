@@ -79,15 +79,14 @@ module ysyx_25110284_EXU (
       (idu_bundle.op == `ysyx_25110284_OP_FENCE_I) &&
       ex_to_ls_free;
 
-  //分支、跳转和 fence.i 在 EX 阶段解决后重定向。
+  // 只预测 PC 相对跳转，目标与 ALU 使用相同的 PC 和立即数，只需核对方向。
+  // JALR 和 MRET 的 pred_taken 为 0，仍由 EX 给出目标。fence.i 强制重取。
+  wire pred_miss = id_to_ex_bits.pred_taken != ex_jump_valid;
   assign ex_redirect_valid =
       id_to_ex_valid &&
       !id_to_ex_bits.exception.valid &&
-      (ex_jump_valid || fence_icache_flush);
-  assign ex_redirect_target =
-      (idu_bundle.op == `ysyx_25110284_OP_FENCE_I) ? (pc + 32'd4) :
-      ex_jump_valid                       ? ex_jump_target :
-                                            (pc + 32'd4);
+      (pred_miss || fence_icache_flush);
+  assign ex_redirect_target = ex_jump_valid ? ex_jump_target : (pc + 32'd4);
 
   //仿真环境使用
   wire [31:0] next_pc =

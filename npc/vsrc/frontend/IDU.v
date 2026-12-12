@@ -10,6 +10,7 @@ module ysyx_25110284_IDU (
 
   //给IF的输入
   output id_to_if_stall,
+  output [31:0] pred_next_pc,
 
   //寄存器提供的操作数
   input  [31:0] rs1_data,
@@ -35,6 +36,14 @@ module ysyx_25110284_IDU (
   ysyx_25110284_Decoder decoder (
     .inst(inst),
     .idu_bundle(idu_bundle)
+  );
+
+  wire pred_taken;
+  ysyx_25110284_BPU bpu (
+    .pc(if_to_id_bits.pc),
+    .idu_bundle(idu_bundle),
+    .pred_taken(pred_taken),
+    .pred_next_pc(pred_next_pc)
   );
 
   //异常信息
@@ -77,6 +86,7 @@ module ysyx_25110284_IDU (
     if (!exception_valid && id_to_ex_free && id_to_ex_fire) begin
       id_to_ex_bits.pc         <= if_to_id_bits.pc;
       id_to_ex_bits.inst       <= if_to_id_bits.inst;
+      id_to_ex_bits.pred_taken <= pred_taken;
       id_to_ex_bits.idu_bundle <= idu_bundle;
       id_to_ex_bits.rd         <= inst[11:7];
       id_to_ex_bits.rs1        <= inst[19:15];

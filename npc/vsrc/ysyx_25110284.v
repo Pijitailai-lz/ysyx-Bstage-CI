@@ -79,6 +79,7 @@ module ysyx_25110284 (
   // ---------------------------------------------------------------- IF ---
   wire if_to_id_valid;
   wire id_to_if_stall;
+  wire [31:0] pred_next_pc;
   if_to_id_bundle_t if_to_id_bits;
 
   // ---------------------------------------------------------------- ID ---
@@ -157,6 +158,7 @@ module ysyx_25110284 (
     .redirect_target(redirect_target),
     .fence_icache_flush(fence_icache_flush),
     .id_to_if_stall(id_to_if_stall),
+    .pred_next_pc(pred_next_pc),
     .if_to_id_valid(if_to_id_valid),
     .if_to_id_bits(if_to_id_bits),
     .axi_m2s(ifu_m2s),
@@ -226,6 +228,7 @@ module ysyx_25110284 (
     .redirect_valid(redirect_valid),
     .exception_valid(exception_valid),
     .id_to_if_stall(id_to_if_stall),
+    .pred_next_pc(pred_next_pc),
     .id_to_ex_valid(id_to_ex_valid),
     .id_to_ex_bits(id_to_ex_bits),
     .idu_bundle(idu_bundle)

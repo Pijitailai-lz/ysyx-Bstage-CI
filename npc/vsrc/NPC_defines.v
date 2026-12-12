@@ -159,6 +159,7 @@ typedef struct packed {
 typedef struct packed {
     logic [31:0] pc;
     logic [31:0] inst;
+    logic        pred_taken;
     inst_decode_bundle_t idu_bundle;
     logic  [4:0] rd;
     logic  [4:0] rs1;
