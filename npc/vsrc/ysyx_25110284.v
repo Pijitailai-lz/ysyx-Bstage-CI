@@ -368,10 +368,16 @@ module ysyx_25110284 (
   assign io_slave_rdata   = 32'b0;
 
   // 网表 testbench 通过层次路径读取；保留信号不改变正式端口行为。
-  (* keep *) wire ysyx_25110284_sim_halt =
-      ls_to_wb_valid &&
-      (ls_to_wb_bits.idu_bundle.op == `ysyx_25110284_OP_EBREAK) &&
-      (mtvec_data == 32'b0);
+  // 用触发器保留停机事件，避免综合时无扇出的组合逻辑被优化为常量。
+  (* keep *) reg ysyx_25110284_sim_halt;
+  always @(posedge clock or posedge reset) begin
+    if (reset)
+      ysyx_25110284_sim_halt <= 1'b0;
+    else
+      ysyx_25110284_sim_halt <= ls_to_wb_valid &&
+          (ls_to_wb_bits.idu_bundle.op == `ysyx_25110284_OP_EBREAK) &&
+          (mtvec_data == 32'b0);
+  end
   (* keep *) wire [31:0] ysyx_25110284_sim_halt_code = ebreak_code;
 
   assign io_slave_rlast   = 1'b0;

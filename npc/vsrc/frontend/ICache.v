@@ -106,12 +106,20 @@ module ysyx_25110284_ICache (
 
   // resp_：命中时当拍返回，填充或旁路结果保持到 IFU 接收。
   wire resp_hit_fire   = req_fire && req_hit;
-  wire resp_fill_valid = fill_state == RESP;
+
+  // 最后一拍直接送 IF，遇到背压才进入 RESP。
+  wire last_word = !fill_cacheable || (fill_use_burst ? axi_s2m.rlast : fill_word_index);
+  wire forward_fill = fill_state == DATA && axi_s2m.rvalid && last_word &&
+                      !cancel && !fill_cancelled;
+  wire resp_fill_valid = fill_state == RESP || forward_fill;
   wire resp_word_index = resp_fill_valid ? fill_req_word_index : req_word_index;
+  // 本拍返回的字尚未写入 line_data，之前收到的字仍从缓存行读取。
+  wire forward_word = forward_fill && (fill_req_word_index == fill_word_index);
+  wire fill_failed = fill_error || axi_s2m.rresp[1];
 
   assign resp_valid = resp_fill_valid || resp_hit_fire;
-  assign resp_inst  = line_data[resp_word_index];
-  assign resp_error = resp_hit_fire ? 1'b0 : fill_error;
+  assign resp_inst = forward_word ? axi_s2m.rdata : line_data[resp_word_index];
+  assign resp_error = forward_fill ? fill_failed : (fill_state == RESP && fill_error);
 
   // AXI 读请求。8B line 分两个 4B beat。
   always @(*) begin
@@ -177,15 +185,14 @@ module ysyx_25110284_ICache (
 
         DATA: begin
           if (axi_s2m.rvalid && axi_m2s.rready) begin
-            fill_error <= fill_error | axi_s2m.rresp[1];
+            fill_error <= fill_failed;
             line_data[fill_word_index] <= axi_s2m.rdata;
 
             // 以下任一条件成立，表示整个填块事务完成：
             // 1. 不可缓存地址，只读一个字；
             // 2. burst 填充收到 RLAST；
             // 3. 非 burst 填充已经收到第二个字。
-            if (!fill_cacheable ||
-                (fill_use_burst ? axi_s2m.rlast : fill_word_index)) begin
+            if (last_word) begin
               // 取消的事务仍要收完最后一拍，再丢弃结果。
               if (cancel || fill_cancelled) begin
                 line_valid <= 1'b0;
@@ -194,10 +201,9 @@ module ysyx_25110284_ICache (
               end else begin
                 // 只有可缓存填充且两个 beat 都没有 AXI 错误时，
                 // 才认为整条 cache line 有效。
-                if (fill_cacheable &&
-                    !(fill_error || axi_s2m.rresp[1]))
+                if (fill_cacheable && !fill_failed)
                   line_valid <= 1'b1;
-                fill_state <= RESP;
+                fill_state <= resp_ready ? IDLE : RESP;
               end
             end else begin
               fill_word_index <= 1'b1;

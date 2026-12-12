@@ -289,7 +289,11 @@ sim-iverilog-netlist:
 	@$(RISCV_OBJCOPY) -I binary -O verilog \
 	    --verilog-data-width=4 --reverse-bytes=4 \
 	    $(abspath $(IMG)) $(SIM_NETLIST_HEX)
-	@$(IVERILOG) -g2012 -Dfunctional -Dysyx_25110284_NPC_TARGET -DIVERILOG -s tb \
+	@split_flag=; \
+	if grep -Eq '^[[:space:]]*wire[[:space:]]+ysyx_25110284_sim_halt_code_0_[[:space:]]*;' "$(SIM_NETLIST_FILE)"; then \
+	    split_flag=-Dysyx_25110284_SPLIT_HALT_CODE; \
+	fi; \
+	$(IVERILOG) -g2012 -Dfunctional -Dysyx_25110284_NPC_TARGET -DIVERILOG $$split_flag -s tb \
 	    -I $(abspath ./vsrc) \
 	    -o $(SIM_NETLIST_EXE) \
 	    $(abspath $(CELLS)) $(SIM_NETLIST_FILE) \
