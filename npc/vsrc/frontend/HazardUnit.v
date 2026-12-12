@@ -145,22 +145,21 @@ module ysyx_25110284_HazardUnit (
       wb_rs2_match ? `ysyx_25110284_OPERAND_FROM_WB :
                      `ysyx_25110284_OPERAND_FROM_REG;
 
-  //为当前指令选择最终操作数
+  // 未使用的源寄存器字段可能是立即数的一部分。将这类操作数置零，
+  // 避免把未初始化的寄存器值带入 EX，也减少无效翻转。
   always @(*) begin
-    id_rs1_data = rf_rs1_data;
     case (rs1_operand_sel)
       `ysyx_25110284_OPERAND_FROM_EX: id_rs1_data = ex_forward_data;
       `ysyx_25110284_OPERAND_FROM_LS: id_rs1_data = ls_forward_data;
       `ysyx_25110284_OPERAND_FROM_WB: id_rs1_data = wb_forward_data;
-      default:         id_rs1_data = rf_rs1_data;
+      default: id_rs1_data = id_uses_rs1 ? rf_rs1_data : 32'b0;
     endcase
 
-    id_rs2_data = rf_rs2_data;
     case (rs2_operand_sel)
       `ysyx_25110284_OPERAND_FROM_EX: id_rs2_data = ex_forward_data;
       `ysyx_25110284_OPERAND_FROM_LS: id_rs2_data = ls_forward_data;
       `ysyx_25110284_OPERAND_FROM_WB: id_rs2_data = wb_forward_data;
-      default:         id_rs2_data = rf_rs2_data;
+      default: id_rs2_data = id_uses_rs2 ? rf_rs2_data : 32'b0;
     endcase
   end
 

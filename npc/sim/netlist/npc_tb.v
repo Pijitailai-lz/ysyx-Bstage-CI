@@ -19,7 +19,23 @@ module tb;
   wire [31:0] sim_halt_code;
 
   assign sim_halt = dut.ysyx_25110284_sim_halt;
+`ifdef ysyx_25110284_SPLIT_HALT_CODE
+  // Yosys splitnets 可能在输出仿真网表前已拆分内部总线。
+  `define HALT_BIT(n) dut.ysyx_25110284_sim_halt_code_``n``_
+  assign sim_halt_code = {
+    `HALT_BIT(31), `HALT_BIT(30), `HALT_BIT(29), `HALT_BIT(28),
+    `HALT_BIT(27), `HALT_BIT(26), `HALT_BIT(25), `HALT_BIT(24),
+    `HALT_BIT(23), `HALT_BIT(22), `HALT_BIT(21), `HALT_BIT(20),
+    `HALT_BIT(19), `HALT_BIT(18), `HALT_BIT(17), `HALT_BIT(16),
+    `HALT_BIT(15), `HALT_BIT(14), `HALT_BIT(13), `HALT_BIT(12),
+    `HALT_BIT(11), `HALT_BIT(10), `HALT_BIT(9),  `HALT_BIT(8),
+    `HALT_BIT(7),  `HALT_BIT(6),  `HALT_BIT(5),  `HALT_BIT(4),
+    `HALT_BIT(3),  `HALT_BIT(2),  `HALT_BIT(1),  `HALT_BIT(0)
+  };
+  `undef HALT_BIT
+`else
   assign sim_halt_code = dut.ysyx_25110284_sim_halt_code;
+`endif
 
   ysyx_25110284 dut (
     .clock(clock),
