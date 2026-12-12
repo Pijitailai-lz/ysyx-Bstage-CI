@@ -870,6 +870,14 @@ module ysyx_25110284 (
   wire STA_ex_to_ls_fire = ex_to_ls_fire;
   wire STA_ls_to_wb_fire = ls_to_wb_fire;
 
+  // 将 EX 的预测纠错结果随指令带到 WB，只统计提交的分支和跳转。
+  // 握手时才更新，避免 EX 停顿期间重复计数或错误路径污染统计。
+  reg STA_bpu_redirect_ls, STA_bpu_redirect_wb;
+  always @(posedge clock) begin
+    if (STA_ex_to_ls_fire) STA_bpu_redirect_ls <= ex_redirect_valid;
+    if (STA_ls_to_wb_fire) STA_bpu_redirect_wb <= STA_bpu_redirect_ls;
+  end
+
   wire [2:0] STA_if_no_send_reason =
       redirect_valid ? `ysyx_25110284_STAGE_REASON_REDIRECT :
       !if_to_id_valid ? `ysyx_25110284_STAGE_REASON_MEMORY :
