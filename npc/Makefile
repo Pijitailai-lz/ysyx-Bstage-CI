@@ -254,6 +254,12 @@ verilog:
 	@python3 scripts/gen_verilog.py $(abspath ./vsrc) $(VERILOG_FILE)
 
 lint: verilog
+	@# 检查未定义仿真器宏的提交文件，避免综合前端读到 DPI 或仿真输出。
+	@rtl="$$($(VERILATOR) -E -P -UVERILATOR $(VERILOG_FILE))" || exit 1; \
+	if printf '%s\n' "$$rtl" | grep -nE '"DPI-C"|\$$write[[:space:]]*\('; then \
+	    echo "ERROR: simulation-only code in default synthesis input" >&2; \
+	    exit 1; \
+	fi
 	@$(VERILATOR) --lint-only --top-module ysyx_25110284 \
 	    -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
 	    $(VERILOG_FILE)

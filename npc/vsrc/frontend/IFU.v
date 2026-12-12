@@ -12,6 +12,7 @@ module ysyx_25110284_IFU (
 
   //流水线控制信号
   input  id_to_if_stall,
+  input  [31:0] pred_next_pc,
   output reg if_to_id_valid,
   output if_to_id_bundle_t if_to_id_bits,
 
@@ -69,14 +70,9 @@ module ysyx_25110284_IFU (
   wire if_to_id_fire = if_to_id_free && if_can_issue;
 
 
-  //IF向cahce请求取指
-  //IF请求
+  // IF/ID 有效时请求预测的下一条指令，否则继续请求已保存的 PC。
   wire cache_req_valid = if_to_id_free && !redirect_valid;
-
-  //请求的地址
-  wire [31:0] cache_req_addr =
-      if_to_id_valid ? (if_to_id_pc + 32'd4)
-                     : if_to_id_pc;
+  wire [31:0] cache_req_addr = if_to_id_valid ? pred_next_pc : if_to_id_pc;
 
   //ICache响应写入IF
   //IF能接收
@@ -109,7 +105,8 @@ module ysyx_25110284_IFU (
         if_to_id_pc <= cache_req_addr;
         if_to_id_valid <= 1'b1;
       end else if (if_to_id_fire) begin
-        if_to_id_pc <= if_to_id_pc + 32'd4;
+        // 未命中时也要保存本次请求地址，直到 ICache 返回或 EX 纠错。
+        if_to_id_pc <= cache_req_addr;
         if_to_id_valid <= 1'b0;
       end
     end

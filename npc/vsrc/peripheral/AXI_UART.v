@@ -86,7 +86,7 @@ module ysyx_25110284_AXI_UART (
         w_done <= 1'b1;
       end
       if (write_ready) begin
-`ifndef YOSYS
+`ifdef ysyx_25110284_SIMULATION
         if (uart_write) begin
           if (write_strb[0]) $write("%c", write_data[7:0]);
           if (write_strb[1]) $write("%c", write_data[15:8]);

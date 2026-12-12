@@ -79,6 +79,7 @@ module ysyx_25110284 (
   // ---------------------------------------------------------------- IF ---
   wire if_to_id_valid;
   wire id_to_if_stall;
+  wire [31:0] pred_next_pc;
   if_to_id_bundle_t if_to_id_bits;
 
   // ---------------------------------------------------------------- ID ---
@@ -120,6 +121,7 @@ module ysyx_25110284 (
   wire [31:0] CSR_rdata;
   wire [31:0] mtvec_data;
   wire [31:0] mepc_data;
+  wire [63:0] mtime;
 
   wire [31:0] ebreak_code;
 
@@ -157,6 +159,7 @@ module ysyx_25110284 (
     .redirect_target(redirect_target),
     .fence_icache_flush(fence_icache_flush),
     .id_to_if_stall(id_to_if_stall),
+    .pred_next_pc(pred_next_pc),
     .if_to_id_valid(if_to_id_valid),
     .if_to_id_bits(if_to_id_bits),
     .axi_m2s(ifu_m2s),
@@ -226,6 +229,7 @@ module ysyx_25110284 (
     .redirect_valid(redirect_valid),
     .exception_valid(exception_valid),
     .id_to_if_stall(id_to_if_stall),
+    .pred_next_pc(pred_next_pc),
     .id_to_ex_valid(id_to_ex_valid),
     .id_to_ex_bits(id_to_ex_bits),
     .idu_bundle(idu_bundle)
@@ -284,15 +288,11 @@ module ysyx_25110284 (
     .clk(clock),
     .rst(reset),
     .ls_to_wb_valid(ls_to_wb_valid),
-    .ls_to_wb_bits(ls_to_wb_bits)
-`ifndef YOSYS
-`ifndef IVERILOG
-    ,
+    .ls_to_wb_bits(ls_to_wb_bits),
+`ifdef ysyx_25110284_DPI
     .ebreak_code(ebreak_code),
-    .mtvec(mtvec_data)
+    .mtvec(mtvec_data),
 `endif
-`endif
-    ,
     .write_data(wb_write_data),
     .CSR_wdata(wb_CSR_wdata),
     .write_en(wb_write_en),
@@ -318,7 +318,8 @@ module ysyx_25110284 (
     .exception_cause(exception_cause),
     .exception_pc(exception_pc),
     .mtvec_data(mtvec_data),
-    .mepc_data(mepc_data)
+    .mepc_data(mepc_data),
+    .mtime(mtime)
   );
 
   // ============================================================ AXI4 bus ==
@@ -362,25 +363,24 @@ module ysyx_25110284 (
   assign io_slave_bresp   = 2'b0;
   assign io_slave_bid     = 4'b0;
   assign io_slave_arready = 1'b0;
+  assign io_slave_rvalid  = 1'b0;
   assign io_slave_rresp   = 2'b0;
-`ifdef ysyx_25110284_NETLIST_SIM
-  wire sim_halt =
+  assign io_slave_rdata   = 32'b0;
+
+  // 网表 testbench 通过层次路径读取；保留信号不改变正式端口行为。
+  (* keep *) wire ysyx_25110284_sim_halt =
       ls_to_wb_valid &&
       (ls_to_wb_bits.idu_bundle.op == `ysyx_25110284_OP_EBREAK) &&
       (mtvec_data == 32'b0);
-  // 复用未使用的 slave 读通道输出网表仿真终止状态。
-  assign io_slave_rvalid = sim_halt;
-  assign io_slave_rdata  = ebreak_code;
-`else
-  assign io_slave_rvalid = 1'b0;
-  assign io_slave_rdata  = 32'b0;
-`endif
+  (* keep *) wire [31:0] ysyx_25110284_sim_halt_code = ebreak_code;
+
   assign io_slave_rlast   = 1'b0;
   assign io_slave_rid     = 4'b0;
 
   ysyx_25110284_AXI_Interconnect axi_Interconnect (
     .clk(clock),
     .rst(reset),
+    .mtime(mtime),
     .ifu_m2s(ifu_m2s),
     .ifu_s2m(ifu_s2m),
     .lsu_m2s(lsu_m2s),

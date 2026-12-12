@@ -5,6 +5,7 @@
 module ysyx_25110284_AXI_Interconnect (
   input  clk,
   input  rst,
+  input  [63:0] mtime,
 
   //IFU master
   input  axi_m2s_bundle_t ifu_m2s,
@@ -362,6 +363,7 @@ module ysyx_25110284_AXI_Interconnect (
   ysyx_25110284_AXI_CLINT clint (
     .clk(clk),
     .rst(rst),
+    .mtime(mtime),
     .axi_m2s(clint_m2s),
     .axi_s2m(clint_s2m)
   );

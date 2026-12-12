@@ -162,9 +162,7 @@ module ysyx_25110284_Memory #(DATA_WIDTH = 32) (
       end
     end
   end
-`else
-
-`ifndef  YOSYS
+`elsif ysyx_25110284_DPI
   //仿真存储接口
   import "DPI-C" function int  pmem_read_dpi (input int raddr);
   import "DPI-C" function void pmem_write_dpi(input int waddr, input int wdata, input byte wmask);
@@ -255,6 +253,5 @@ module ysyx_25110284_Memory #(DATA_WIDTH = 32) (
   end
 `else
   assign axi_s2m = '0;
-`endif
 `endif
 endmodule

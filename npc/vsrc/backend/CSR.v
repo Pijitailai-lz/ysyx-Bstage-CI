@@ -22,7 +22,8 @@ module ysyx_25110284_CSR (
   input [31:0] exception_pc,
 
   output [31:0] mtvec_data,
-  output [31:0] mepc_data
+  output [31:0] mepc_data,
+  output [63:0] mtime
 );
 
   //CSR 状态
@@ -31,6 +32,7 @@ module ysyx_25110284_CSR (
   reg [29:0] mtvec_base;
   reg [29:0] mepc_base;
   reg  [3:0] mcause_code;
+  reg [63:0] mcycle_counter;
   wire [31:0] mstatus = {
       19'b0, 2'b11, 3'b0, mstatus_mpie, 3'b0, mstatus_mie, 3'b0
   };
@@ -41,6 +43,9 @@ module ysyx_25110284_CSR (
   wire [31:0] marchid   = 32'h17F270C;
   wire csr_commit = ls_to_wb_valid && csr_write_en;
 
+  // CLINT 与 CSR 共用计数器。写 mcycle/mcycleh 也会改变 MMIO 读到的时间。
+  assign mtime = mcycle_counter;
+
   //异常和普通 CSR 写入
   always @(posedge clk or posedge rst) begin
     if (rst) begin
@@ -49,16 +54,20 @@ module ysyx_25110284_CSR (
       mtvec_base  <= 30'b0;
       mepc_base   <= 30'b0;
       mcause_code <= 4'b0;
+      mcycle_counter <= 64'b0;
     end else if (csr_exception_en) begin
+      mcycle_counter <= mcycle_counter + 64'd1;
       mepc_base <= exception_pc[31:2];
       mcause_code <= exception_cause;
       mstatus_mpie <= mstatus_mie;
       mstatus_mie  <= 1'b0;
     end else if (ls_to_wb_valid &&
                  (ls_to_wb_bundle.op == `ysyx_25110284_OP_MRET)) begin
+      mcycle_counter <= mcycle_counter + 64'd1;
       mstatus_mie  <= mstatus_mpie;
       mstatus_mpie <= 1'b1;
     end else if (csr_commit) begin
+      mcycle_counter <= mcycle_counter + 64'd1;
       case (ls_to_wb_addr)
         12'h300: begin
           mstatus_mie  <= ls_to_wb_wdata[3];
@@ -67,8 +76,12 @@ module ysyx_25110284_CSR (
         12'h305: mtvec_base <= ls_to_wb_wdata[31:2];
         12'h341: mepc_base  <= ls_to_wb_wdata[31:2];
         12'h342: mcause_code <= ls_to_wb_wdata[3:0];
+        12'hB00: mcycle_counter[31:0]  <= ls_to_wb_wdata;
+        12'hB80: mcycle_counter[63:32] <= ls_to_wb_wdata;
         default: ;
       endcase
+    end else begin
+      mcycle_counter <= mcycle_counter + 64'd1;
     end
   end
 
@@ -83,6 +96,8 @@ module ysyx_25110284_CSR (
         12'h305: rdata = mtvec;
         12'h341: rdata = mepc;
         12'h342: rdata = mcause;
+        12'hB00: rdata = mcycle_counter[31:0];
+        12'hB80: rdata = mcycle_counter[63:32];
         default: rdata = 32'b0;
       endcase
     end
