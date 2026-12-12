@@ -160,45 +160,20 @@ module ysyx_25110284_ALU (
         alu_result = shift_arith_result;
 
       // ---------------------------------------------------------- 分支 ---
-      // beq：两个寄存器相等时跳转
-      `ysyx_25110284_OP_BEQ: begin
-        ex_jump_valid = equal_result;
-        alu_result = ex_jump_valid ? branch_jal_target : pc_plus4;
-        ex_jump_target = branch_jal_target;
-      end
-
-      // bne：两个寄存器不相等时跳转
-      `ysyx_25110284_OP_BNE: begin
-        ex_jump_valid = !equal_result;
-        alu_result = ex_jump_valid ? branch_jal_target : pc_plus4;
-        ex_jump_target = branch_jal_target;
-      end
-
-      // bgeu：无符号大于等于时跳转
-      `ysyx_25110284_OP_BGEU: begin
-        ex_jump_valid = !unsigned_less;
-        alu_result = ex_jump_valid ? branch_jal_target : pc_plus4;
-        ex_jump_target = branch_jal_target;
-      end
-
-      // blt：有符号小于时跳转
-      `ysyx_25110284_OP_BLT: begin
-        ex_jump_valid = signed_less;
-        alu_result = ex_jump_valid ? branch_jal_target : pc_plus4;
-        ex_jump_target = branch_jal_target;
-      end
-
-      // bltu：无符号小于时跳转
-      `ysyx_25110284_OP_BLTU: begin
-        ex_jump_valid = unsigned_less;
-        alu_result = ex_jump_valid ? branch_jal_target : pc_plus4;
-        ex_jump_target = branch_jal_target;
-      end
-
-      // bge：有符号大于等于时跳转
-      `ysyx_25110284_OP_BGE: begin
-        ex_jump_valid = !signed_less;
-        alu_result = ex_jump_valid ? branch_jal_target : pc_plus4;
+      // 条件分支共用结果和跳转目标，只根据比较结果决定是否跳转。
+      `ysyx_25110284_OP_BEQ, `ysyx_25110284_OP_BNE,
+      `ysyx_25110284_OP_BGEU, `ysyx_25110284_OP_BLT,
+      `ysyx_25110284_OP_BLTU, `ysyx_25110284_OP_BGE: begin
+        case (op)
+          `ysyx_25110284_OP_BEQ:  ex_jump_valid = equal_result;
+          `ysyx_25110284_OP_BNE:  ex_jump_valid = !equal_result;
+          `ysyx_25110284_OP_BGEU: ex_jump_valid = !unsigned_less;
+          `ysyx_25110284_OP_BLT:  ex_jump_valid = signed_less;
+          `ysyx_25110284_OP_BLTU: ex_jump_valid = unsigned_less;
+          `ysyx_25110284_OP_BGE:  ex_jump_valid = !signed_less;
+          default:                ex_jump_valid = 1'b0;
+        endcase
+        alu_result = pc_plus4;
         ex_jump_target = branch_jal_target;
       end
 
