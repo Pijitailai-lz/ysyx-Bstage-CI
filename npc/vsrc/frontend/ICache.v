@@ -40,7 +40,6 @@ module ysyx_25110284_ICache (
   reg [1:0] state;
 
   // 当前填块事务：请求被接收后，req_addr 可能变化，因此这里保存完整上下文。
-  reg [31:0] fill_base;
   reg        fill_write_cache;
   reg        fill_use_burst;
 
@@ -48,15 +47,14 @@ module ysyx_25110284_ICache (
   reg        fill_word_index;
   reg        fill_wanted_word_index;
 
-  // 返回结果和事务状态。
-  reg [31:0] fill_result_inst;
-  reg        fill_result_valid;
+  // RETURN_FILL 期间，数据保存在 cache_data 中，直到 IFU 接收。
+  wire       fill_result_valid = state == RETURN_FILL;
   reg        fill_error;
   reg        fill_cancelled;
 
   // 单块、8B ICache
   reg [31:0] cache_data [0:1];
-  reg [28:0] cache_tag;
+  reg [28:0] cache_tag;  // 填充期间同时保存 AXI 读地址的高位
   reg        cache_valid;
 
   // 请求地址分类
@@ -124,16 +122,14 @@ module ysyx_25110284_ICache (
 
   // 两条返回路径：命中立即返回，或填充结果有效后返回。
   assign resp_valid = fill_result_valid || hit_resp_fire;
-  assign resp_inst = hit_resp_fire
-                   ? cache_data[req_word_index]
-                   : fill_result_inst;
+  assign resp_inst = cache_data[fill_result_valid ? fill_wanted_word_index : req_word_index];
   assign resp_error = hit_resp_fire ? 1'b0 : fill_error;
 
   // AXI 读请求。8B line 分两个 4B beat。
   always @(*) begin
     axi_m2s = '0;
     axi_m2s.arvalid = (state == FILL_ADDR);
-    axi_m2s.araddr = fill_base + (fill_word_index ? 32'd4 : 32'd0);
+    axi_m2s.araddr = {cache_tag, fill_word_index, 2'b00};
     // ARLEN 是 beat 数减一：1 表示两个 beat，0 表示一个 beat。
     axi_m2s.arlen = fill_use_burst ? 8'd1 : 8'd0;
     axi_m2s.arsize = 3'b010;    // 4B
@@ -145,16 +141,12 @@ module ysyx_25110284_ICache (
   always @(posedge clk or posedge rst) begin
     if (rst) begin
       state <= IDLE;
-      fill_base <= 32'b0;
       fill_write_cache <= 1'b0;
       fill_use_burst <= 1'b0;
       fill_word_index <= 1'b0;
       fill_wanted_word_index <= 1'b0;
-      fill_result_inst <= 32'b0;
-      fill_result_valid <= 1'b0;
       fill_error <= 1'b0;
       fill_cancelled <= 1'b0;
-      cache_tag <= 29'b0;
       cache_valid <= 1'b0;
     end else begin
       // fence.i 使 cache 全部失效；已经开始的 AXI 填充仍需正常收尾。
@@ -163,7 +155,6 @@ module ysyx_25110284_ICache (
 
       // cancel 表示当前取指结果已被重定向或异常冲刷。
       if (cancel) begin
-        fill_result_valid <= 1'b0;
         if (state == RETURN_FILL) begin
           state <= IDLE;
         end else if (state == FILL_ADDR || state == FILL_DATA) begin
@@ -177,22 +168,15 @@ module ysyx_25110284_ICache (
           // 请求有效且完成 valid-ready 握手、没有被取消、也不是命中：
           if (req_valid && req_ready && !cancel && !cache_hit) begin
             fill_cancelled <= 1'b0;
-            fill_base <= req_can_cache
-                       ? {req_addr[31:3], 3'b000}
-                       : {req_addr[31:2], 2'b00};
+            cache_tag <= req_tag;
+            cache_valid <= 1'b0;
             // 保存本次访问是否写 cache，以及 AXI 是否能使用 burst。
             fill_write_cache <= req_can_cache;
             fill_use_burst <= req_can_burst;
-            fill_word_index <= 1'b0;
+            // 旁路只读请求指定的字，使用同一组寄存器暂存，但不置 valid。
+            fill_word_index <= !req_can_cache && req_word_index;
             fill_wanted_word_index <= req_word_index;
-            fill_result_inst <= 32'b0;
-            fill_result_valid <= 1'b0;
             fill_error <= 1'b0;
-            //可写入icache
-            if (req_can_cache) begin
-              cache_tag <= req_tag;
-              cache_valid <= 1'b0;
-            end
             // 下一周期开始发送 AXI 读地址。
             state <= FILL_ADDR;
           end
@@ -209,14 +193,7 @@ module ysyx_25110284_ICache (
 
             fill_error <= fill_error | axi_s2m.rresp[1];
 
-            // 可缓存填充把两个字都写入 cache；
-            // 不可缓存旁路只返回数据，不写 cache。
-            if (fill_write_cache)
-              cache_data[fill_word_index] <= axi_s2m.rdata;
-
-            if (!fill_write_cache ||
-                fill_word_index == fill_wanted_word_index)
-              fill_result_inst <= axi_s2m.rdata;
+            cache_data[fill_word_index] <= axi_s2m.rdata;
 
             // 以下任一条件成立，表示整个填块事务完成：
             // 1. 不可缓存地址，只读一个字；
@@ -227,7 +204,6 @@ module ysyx_25110284_ICache (
               //发生取消，收完最后一拍后丢弃结果
               if (cancel || fill_cancelled) begin
                 cache_valid <= 1'b0;
-                fill_result_valid <= 1'b0;
                 fill_cancelled <= 1'b0;
                 state <= IDLE;
               end else begin
@@ -236,7 +212,6 @@ module ysyx_25110284_ICache (
                 if (fill_write_cache &&
                     !(fill_error || axi_s2m.rresp[1]))
                   cache_valid <= 1'b1;
-                fill_result_valid <= 1'b1;
                 state <= RETURN_FILL;
               end
             end else begin
@@ -252,7 +227,6 @@ module ysyx_25110284_ICache (
         RETURN_FILL: begin
           // 填充结果已经有效；RESP_READY 有效表示 IFU 接收了它。
           if (resp_ready) begin
-            fill_result_valid <= 1'b0;
             state <= IDLE;
           end
         end

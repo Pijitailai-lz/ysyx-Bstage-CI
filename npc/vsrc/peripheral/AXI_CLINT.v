@@ -70,11 +70,18 @@ module ysyx_25110284_AXI_CLINT (
       mtime <= mtime + 64'd1;
 
       if (axi_m2s.arvalid & axi_s2m.arready) begin
+        // SoC 同时支持 CLINT 的 mtime 偏移和本地 AM 的旧地址。
         case (axi_m2s.araddr)
+`ifdef ysyx_25110284_SOC_TARGET
+          32'h0200_bff8,
+`endif
           UPTIME_LO_ADDR: begin
             rdata_r <= mtime[31:0];
             rresp_r <= RESP_OKAY;
           end
+`ifdef ysyx_25110284_SOC_TARGET
+          32'h0200_bffc,
+`endif
           UPTIME_HI_ADDR: begin
             rdata_r <= mtime[63:32];
             rresp_r <= RESP_OKAY;
