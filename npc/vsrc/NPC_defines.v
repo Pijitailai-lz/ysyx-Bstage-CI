@@ -1,6 +1,18 @@
 `ifndef ysyx_25110284_NPC_DEFINES_V
 `define ysyx_25110284_NPC_DEFINES_V
 
+// 综合工具可能不定义任何宏。只在已知仿真器中启用仿真接口。
+`ifndef SYNTHESIS
+  `ifndef YOSYS
+    `ifdef VERILATOR
+      `define ysyx_25110284_SIMULATION
+      `define ysyx_25110284_DPI
+    `elsif __ICARUS__
+      `define ysyx_25110284_SIMULATION
+    `endif
+  `endif
+`endif
+
 // 裸 RTL 默认作为 SoC 集成文件使用；独立 NPC 仿真必须显式定义 ysyx_25110284_NPC_TARGET。
 `ifdef ysyx_25110284_NPC_TARGET
   `ifdef ysyx_25110284_SOC_TARGET

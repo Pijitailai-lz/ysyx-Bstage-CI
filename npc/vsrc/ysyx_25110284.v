@@ -284,15 +284,11 @@ module ysyx_25110284 (
     .clk(clock),
     .rst(reset),
     .ls_to_wb_valid(ls_to_wb_valid),
-    .ls_to_wb_bits(ls_to_wb_bits)
-`ifndef YOSYS
-`ifndef IVERILOG
-    ,
+    .ls_to_wb_bits(ls_to_wb_bits),
+`ifdef ysyx_25110284_DPI
     .ebreak_code(ebreak_code),
-    .mtvec(mtvec_data)
+    .mtvec(mtvec_data),
 `endif
-`endif
-    ,
     .write_data(wb_write_data),
     .CSR_wdata(wb_CSR_wdata),
     .write_en(wb_write_en),
