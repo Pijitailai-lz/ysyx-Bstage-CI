@@ -121,6 +121,7 @@ module ysyx_25110284 (
   wire [31:0] CSR_rdata;
   wire [31:0] mtvec_data;
   wire [31:0] mepc_data;
+  wire [63:0] mtime;
 
   wire [31:0] ebreak_code;
 
@@ -317,7 +318,8 @@ module ysyx_25110284 (
     .exception_cause(exception_cause),
     .exception_pc(exception_pc),
     .mtvec_data(mtvec_data),
-    .mepc_data(mepc_data)
+    .mepc_data(mepc_data),
+    .mtime(mtime)
   );
 
   // ============================================================ AXI4 bus ==
@@ -378,6 +380,7 @@ module ysyx_25110284 (
   ysyx_25110284_AXI_Interconnect axi_Interconnect (
     .clk(clock),
     .rst(reset),
+    .mtime(mtime),
     .ifu_m2s(ifu_m2s),
     .ifu_s2m(ifu_s2m),
     .lsu_m2s(lsu_m2s),

@@ -22,7 +22,8 @@ module ysyx_25110284_CSR (
   input [31:0] exception_pc,
 
   output [31:0] mtvec_data,
-  output [31:0] mepc_data
+  output [31:0] mepc_data,
+  output [63:0] mtime
 );
 
   //CSR 状态
@@ -41,6 +42,9 @@ module ysyx_25110284_CSR (
   wire [31:0] mvendorid = 32'h79737978;
   wire [31:0] marchid   = 32'h17F270C;
   wire csr_commit = ls_to_wb_valid && csr_write_en;
+
+  // CLINT 与 CSR 共用计数器。写 mcycle/mcycleh 也会改变 MMIO 读到的时间。
+  assign mtime = mcycle_counter;
 
   //异常和普通 CSR 写入
   always @(posedge clk or posedge rst) begin

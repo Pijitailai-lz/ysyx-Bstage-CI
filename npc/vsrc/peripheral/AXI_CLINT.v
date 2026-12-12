@@ -4,6 +4,7 @@
 module ysyx_25110284_AXI_CLINT (
   input  clk,
   input  rst,
+  input  [63:0] mtime,
 
   //总线接口
   input  axi_m2s_bundle_t axi_m2s,
@@ -52,13 +53,9 @@ module ysyx_25110284_AXI_CLINT (
     axi_s2m.bresp   = bresp_r;
   end
 
-  //计时器
-  reg [63:0] mtime;
-
   //总线状态机
   always @(posedge clk or posedge rst) begin
     if (rst) begin
-      mtime <= 64'b0;
       rvalid_r <= 1'b0;
       rdata_r <= 32'b0;
       rresp_r <= RESP_OKAY;
@@ -67,8 +64,7 @@ module ysyx_25110284_AXI_CLINT (
       aw_done <= 1'b0;
       w_done <= 1'b0;
     end else begin
-      mtime <= mtime + 64'd1;
-
+      // AR 握手时锁存数据，RREADY 为低时计数器仍可继续运行。
       if (axi_m2s.arvalid & axi_s2m.arready) begin
         // SoC 同时支持 CLINT 的 mtime 偏移和本地 AM 的旧地址。
         case (axi_m2s.araddr)
