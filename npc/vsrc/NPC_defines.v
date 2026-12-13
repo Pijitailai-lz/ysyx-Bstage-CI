@@ -172,15 +172,14 @@ typedef struct packed {
 `endif
 } id_to_ex_bundle_t;
 
-// EX -> LS: 运算结果、store 数据和后续写回需要的控制信息。
+// EX -> LS: result 是非 load 指令的写回值或访存地址。
 typedef struct packed {
     logic [31:0] pc;
     logic [31:0] inst;
     inst_decode_bundle_t idu_bundle;
     logic  [4:0] rd;
-    logic [31:0] alu_result;
-    logic [31:0] store_data;
-    logic [31:0] CSR_alu_result;
+    logic [31:0] result;
+    logic [31:0] store_or_csr_data;
     logic [31:0] next_pc;
     exception_bundle_t exception;
 `ifndef YOSYS
@@ -188,18 +187,18 @@ typedef struct packed {
 `endif
 } ex_to_ls_bundle_t;
 
-// LS -> WB: 原始的 ALU 结果和 load 返回的数据都保留，供 WB 选择。
+// LS -> WB: 通用寄存器写回值已选好，CSR 指令还要同时写入新 CSR 值。
 typedef struct packed {
     logic [31:0] pc;
     logic [31:0] inst;
     inst_decode_bundle_t idu_bundle;
     logic  [4:0] rd;
-    logic [31:0] alu_result;
-    logic [31:0] load_data;
+    logic [31:0] rd_data;
     logic [31:0] CSR_alu_result;
     logic [31:0] next_pc;
     exception_bundle_t exception;
 `ifndef YOSYS
+    logic [31:0] alu_result;  // DiffTest 在 load 提交时仍需要原始地址
     logic [63:0] fetch_cycle;
 `endif
 } ls_to_wb_bundle_t;

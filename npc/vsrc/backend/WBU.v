@@ -15,7 +15,7 @@ module ysyx_25110284_WBU (
 `endif
 
   //写回结果
-  output reg [31:0] write_data,
+  output [31:0] write_data,
   output [31:0] CSR_wdata,
   output        write_en,
   output        csr_write_en,
@@ -30,9 +30,6 @@ module ysyx_25110284_WBU (
 `endif
 
   wire [5:0] op = ls_to_wb_bits.idu_bundle.op;
-  wire is_load =
-      op == `ysyx_25110284_OP_LB || op == `ysyx_25110284_OP_LH || op == `ysyx_25110284_OP_LW ||
-      op == `ysyx_25110284_OP_LBU || op == `ysyx_25110284_OP_LHU;
   wire writes_rd =
       op == `ysyx_25110284_OP_LB || op == `ysyx_25110284_OP_LH || op == `ysyx_25110284_OP_LW ||
       op == `ysyx_25110284_OP_LBU || op == `ysyx_25110284_OP_LHU ||
@@ -48,16 +45,8 @@ module ysyx_25110284_WBU (
       op == `ysyx_25110284_OP_JALR || op == `ysyx_25110284_OP_CSRRS ||
       op == `ysyx_25110284_OP_CSRRW;
 
-  //写回数据选择
-  always @(*) begin
-    if (op == `ysyx_25110284_OP_JAL || op == `ysyx_25110284_OP_JALR)
-      write_data = ls_to_wb_bits.pc + 32'd4;
-    else if (is_load)
-      write_data = ls_to_wb_bits.load_data;
-    else
-      write_data = ls_to_wb_bits.alu_result;
-  end
-  
+  assign write_data = ls_to_wb_bits.rd_data;
+
   //WB始终可以接收；LS/WB中存在有效指令时执行写回
   wire wb_free = 1'b1;
   wire wb_can_issue = ls_to_wb_valid;

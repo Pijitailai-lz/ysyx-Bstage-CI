@@ -57,12 +57,18 @@ module ysyx_25110284_EXU (
     .ex_jump_target(ex_jump_target)
   );
 
-  //EX阶段可提供的最终写回结果；load结果此时尚未就绪。
+  // JAL/JALR 在 EX 生成返回地址，前递和下游写回复用同一份结果。
+  // load/store 仍传递有效地址，load 的前递要等到 LS。
+  wire [31:0] pc_plus4 = pc + 32'd4;
   assign ex_forward_data =
       (idu_bundle.op == `ysyx_25110284_OP_JAL ||
        idu_bundle.op == `ysyx_25110284_OP_JALR)
-          ? (id_to_ex_bits.pc + 32'd4)
+          ? pc_plus4
           : alu_result;
+
+  // store 和 CSR 写入互斥，复用一个 EX/LS 字段。
+  wire is_csr = idu_bundle.op == `ysyx_25110284_OP_CSRRW ||
+                idu_bundle.op == `ysyx_25110284_OP_CSRRS;
 
   //EX/LS寄存器可以接收新指令
   wire ex_to_ls_free = !ex_to_ls_valid || !ls_to_ex_stall;
@@ -86,13 +92,12 @@ module ysyx_25110284_EXU (
       id_to_ex_valid &&
       !id_to_ex_bits.exception.valid &&
       (pred_miss || fence_icache_flush);
-  assign ex_redirect_target = ex_jump_valid ? ex_jump_target : (pc + 32'd4);
+  assign ex_redirect_target = ex_jump_valid ? ex_jump_target : pc_plus4;
 
   //仿真环境使用
   wire [31:0] next_pc =
       (id_to_ex_valid && (idu_bundle.op == `ysyx_25110284_OP_EBREAK)) ? pc :
-      ex_jump_valid ? ex_jump_target :
-      (pc + 32'd4);
+      ex_redirect_target;
 
   //EX/LS 流水寄存器
   always @(posedge clk or posedge rst) begin
@@ -113,9 +118,8 @@ module ysyx_25110284_EXU (
       ex_to_ls_bits.inst           <= id_to_ex_bits.inst;
       ex_to_ls_bits.idu_bundle     <= idu_bundle;
       ex_to_ls_bits.rd             <= id_to_ex_bits.rd;
-      ex_to_ls_bits.alu_result     <= alu_result;
-      ex_to_ls_bits.store_data     <= rs2_data;
-      ex_to_ls_bits.CSR_alu_result <= CSR_alu_result;
+      ex_to_ls_bits.result         <= ex_forward_data;
+      ex_to_ls_bits.store_or_csr_data <= is_csr ? CSR_alu_result : rs2_data;
       ex_to_ls_bits.next_pc        <= next_pc;
       ex_to_ls_bits.exception      <= id_to_ex_bits.exception;
 `ifndef YOSYS

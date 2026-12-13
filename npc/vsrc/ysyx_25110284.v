@@ -604,9 +604,8 @@ module ysyx_25110284 (
   wire [31:0] ex_to_ls_pc = ex_to_ls_bits.pc;
   wire [31:0] ex_to_ls_inst = ex_to_ls_bits.inst;
   wire  [4:0] ex_to_ls_rd = ex_to_ls_bits.rd;
-  wire [31:0] ex_to_ls_alu_result = ex_to_ls_bits.alu_result;
-  wire [31:0] ex_to_ls_store_data = ex_to_ls_bits.store_data;
-  wire [31:0] ex_to_ls_CSR_alu_result = ex_to_ls_bits.CSR_alu_result;
+  wire [31:0] ex_to_ls_result = ex_to_ls_bits.result;
+  wire [31:0] ex_to_ls_store_or_csr_data = ex_to_ls_bits.store_or_csr_data;
   wire [31:0] ex_to_ls_next_pc = ex_to_ls_bits.next_pc;
   wire        ex_to_ls_exception_valid = ex_to_ls_bits.exception.valid;
   wire  [3:0] ex_to_ls_exception_cause = ex_to_ls_bits.exception.cause;
@@ -617,7 +616,7 @@ module ysyx_25110284 (
   wire [31:0] ls_to_wb_inst = ls_to_wb_bits.inst;
   wire  [4:0] ls_to_wb_rd = ls_to_wb_bits.rd;
   wire [31:0] ls_to_wb_alu_result = ls_to_wb_bits.alu_result;
-  wire [31:0] ls_to_wb_load_data = ls_to_wb_bits.load_data;
+  wire [31:0] ls_to_wb_rd_data = ls_to_wb_bits.rd_data;
   wire [31:0] ls_to_wb_CSR_alu_result = ls_to_wb_bits.CSR_alu_result;
   wire [31:0] ls_to_wb_next_pc = ls_to_wb_bits.next_pc;
   wire        ls_to_wb_exception_valid = ls_to_wb_bits.exception.valid;
