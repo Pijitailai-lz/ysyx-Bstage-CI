@@ -117,7 +117,7 @@ module ysyx_25110284_ICache (
   wire discard_fill = flush || fill_cancelled;
   wire last_word = (fill_word_index == 2'd3);
   wire fill_done = fill_use_burst ? axi_s2m.rlast :
-                   (!fill_cacheable || last_word || discard_fill);
+                   (!fill_cacheable || last_word && discard_fill);
   // 最后一拍直接送 IF，遇到背压才进入 RESP。
   wire forward_fill = beat_fire && fill_done && !discard_fill;
   wire resp_fill_valid = (fill_state == RESP && !flush) || forward_fill;
