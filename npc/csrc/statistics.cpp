@@ -154,6 +154,10 @@ void statistics_sample(Vysyx_25110284 *top) {
 
         statistics_data.committed++;
         increment_class_count(current_class);
+        if ((current_class == CLASS_BRANCH || current_class == CLASS_JUMP) &&
+            !NPC_OBS(exception_valid)) {
+            statistics_data.bpu.sample(NPC_OBS(inst), NPC_OBS(STA_bpu_redirect_wb));
+        }
         statistics_data.category_cycles[current_class] += instruction_cycles;
     }
 
@@ -308,6 +312,32 @@ static void print_category(const char *label, uint64_t count,
     print_table_row(cells, widths, right_align, 4);
 }
 
+static const int bpu_widths[] = {8, 10, 10, 10, 9, 9};
+
+static void print_bpu_row(const char *label, BpuCounts counts) {
+    static const bool right_align[] = {false, true, true, true, true, true};
+    uint64_t total = counts.correct + counts.wrong;
+    char count_text[32], correct_text[32], wrong_text[32];
+    char correct_rate[16] = "-", wrong_rate[16] = "-";
+
+    snprintf(count_text, sizeof(count_text), "%llu",
+             (unsigned long long)total);
+    snprintf(correct_text, sizeof(correct_text), "%llu",
+             (unsigned long long)counts.correct);
+    snprintf(wrong_text, sizeof(wrong_text), "%llu",
+             (unsigned long long)counts.wrong);
+    if (total != 0) {
+        snprintf(correct_rate, sizeof(correct_rate), "%.2f%%",
+                 100.0 * counts.correct / total);
+        snprintf(wrong_rate, sizeof(wrong_rate), "%.2f%%",
+                 100.0 * counts.wrong / total);
+    }
+    const char *cells[] = {
+        label, count_text, correct_text, wrong_text, correct_rate, wrong_rate
+    };
+    print_table_row(cells, bpu_widths, right_align, 6);
+}
+
 void statistics(void) {
     uint64_t decoded =
         statistics_data.compute + statistics_data.load + statistics_data.store +
@@ -457,6 +487,21 @@ void statistics(void) {
     };
     print_table_row(amat_row, icache_widths, icache_right, 3);
     print_table_rule(icache_widths, 3);
+
+    const BpuStats &bpu = statistics_data.bpu;
+    const char *bpu_headers[] = {
+        "类型", "次数", "正确", "错误", "正确率", "错误率"
+    };
+    print_table_header("BPU 统计", bpu_headers, bpu_widths, 6,
+                       ANSI_FG_MAGENTA);
+    print_bpu_row("总计", {
+        bpu.branch.correct + bpu.jal.correct + bpu.jalr.correct,
+        bpu.branch.wrong + bpu.jal.wrong + bpu.jalr.wrong
+    });
+    print_bpu_row("条件分支", bpu.branch);
+    print_bpu_row("JAL", bpu.jal);
+    print_bpu_row("JALR", bpu.jalr);
+    print_table_rule(bpu_widths, 6);
 
     double average_load = statistics_data.load == 0
                         ? 0.0

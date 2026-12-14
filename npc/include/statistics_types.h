@@ -48,7 +48,32 @@ enum StageNoSendReason {
     STAGE_REASON_COUNT,
 };
 
+struct BpuCounts {
+    uint64_t correct;
+    uint64_t wrong;
+};
+
+struct BpuStats {
+    BpuCounts branch;
+    BpuCounts jal;
+    BpuCounts jalr;
+
+    // 只统计控制流指令。JALR 按默认不跳转计入，排除 MRET 和 FENCE.I。
+    void sample(uint32_t inst, bool redirected) {
+        BpuCounts *counts;
+        switch (inst & 0x7f) {
+        case 0x63: counts = &branch; break;
+        case 0x6f: counts = &jal;    break;
+        case 0x67: counts = &jalr;   break;
+        default: return;
+        }
+        if (redirected) counts->wrong++;
+        else counts->correct++;
+    }
+};
+
 typedef struct {
+    BpuStats bpu;
     uint64_t icache_hit;
     uint64_t icache_miss;
     uint64_t icache_bypass;

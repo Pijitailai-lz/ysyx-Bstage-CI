@@ -16,19 +16,26 @@ module ysyx_25110284_RegisterFile #(
   output [DATA_WIDTH-1:0] rdata10
 );
 
-  //寄存器堆
-  reg [DATA_WIDTH-1:0] rf [0 : 15];
+  // rf 保留按架构寄存器号读取的接口，x0 直接接零。
+  localparam NUM_REGS = 1 << ADDR_WIDTH;
+  wire [DATA_WIDTH-1:0] rf [0:NUM_REGS-1];
+  assign rf[0] = '0;
 
-  //写回
-  always @(posedge clk) begin
-    if (wen && waddr != 0) begin
-      rf[waddr] <= wdata;
+  genvar i;
+  generate
+    for (i = 1; i < NUM_REGS; i = i + 1) begin : g_reg
+      reg [DATA_WIDTH-1:0] data;
+      always @(posedge clk) begin
+        if (wen && waddr == i[ADDR_WIDTH-1:0])
+          data <= wdata;
+      end
+      assign rf[i] = data;
     end
-  end
+  endgenerate
 
   //组合读
-  assign rdata1 = (raddr1 == 0) ? {DATA_WIDTH{1'b0}} : rf[raddr1];
-  assign rdata2 = (raddr2 == 0) ? {DATA_WIDTH{1'b0}} : rf[raddr2];
+  assign rdata1 = rf[raddr1];
+  assign rdata2 = rf[raddr2];
   //a0 观察值
   assign rdata10 = rf[10];
 endmodule

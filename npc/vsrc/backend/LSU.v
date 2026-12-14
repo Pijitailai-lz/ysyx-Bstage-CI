@@ -52,14 +52,12 @@ module ysyx_25110284_LSU (
       op == `ysyx_25110284_OP_LB || op == `ysyx_25110284_OP_LBU || op == `ysyx_25110284_OP_SB;
   wire half_access =
       op == `ysyx_25110284_OP_LH || op == `ysyx_25110284_OP_LHU || op == `ysyx_25110284_OP_SH;
-  wire [31:0] alu_result = ex_to_ls_bits.alu_result;
-  wire [31:0] rs2_data = ex_to_ls_bits.store_data;
-  wire [31:0] addr = alu_result;
+  wire [31:0] addr = ex_to_ls_bits.result;
 
   ysyx_25110284_LoadStoreData load_store_data (
     .idu_bundle(idu_bundle),
     .addr(addr),
-    .rs2_data(rs2_data),
+    .rs2_data(ex_to_ls_bits.store_or_csr_data),
     .rdata(axi_s2m.rdata),
     .load_data(load_data),
     .store_data(store_data),
@@ -146,11 +144,7 @@ module ysyx_25110284_LSU (
       ex_to_ls_valid &&
       (!decoded_load ||
        (lsu_r_fire && !axi_s2m.rresp[1]));
-  assign ls_forward_data =
-      decoded_load ? load_data :
-      (op == `ysyx_25110284_OP_JAL || op == `ysyx_25110284_OP_JALR)
-          ? (ex_to_ls_bits.pc + 32'd4)
-          : alu_result;
+  assign ls_forward_data = decoded_load ? load_data : ex_to_ls_bits.result;
 
   // 本周期结束后，AW和W是否都已经完成握手。
   wire store_done =
@@ -267,13 +261,13 @@ module ysyx_25110284_LSU (
       ls_to_wb_bits.inst           <= ex_to_ls_bits.inst;
       ls_to_wb_bits.idu_bundle     <= idu_bundle;
       ls_to_wb_bits.rd             <= ex_to_ls_bits.rd;
-      ls_to_wb_bits.alu_result     <= ex_to_ls_bits.alu_result;
-      ls_to_wb_bits.load_data      <= load_data;
-      ls_to_wb_bits.CSR_alu_result <= ex_to_ls_bits.CSR_alu_result;
+      ls_to_wb_bits.rd_data        <= ls_forward_data;
+      ls_to_wb_bits.CSR_alu_result <= ex_to_ls_bits.store_or_csr_data;
       ls_to_wb_bits.next_pc        <= ex_to_ls_bits.next_pc;
       ls_to_wb_bits.exception.valid <= ls_to_wb_exception_valid;
       ls_to_wb_bits.exception.cause <= ls_to_wb_exception_cause;
 `ifndef YOSYS
+      ls_to_wb_bits.alu_result <= ex_to_ls_bits.result;
       ls_to_wb_bits.fetch_cycle <= ex_to_ls_bits.fetch_cycle;
 `endif
     end
