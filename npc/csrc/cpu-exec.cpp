@@ -18,6 +18,9 @@ void execute_once(Vysyx_25110284* top) {
     bool committing = NPC_OBS(inst_valid);
     uint32_t commit_pc_current = NPC_OBS(pc);
     uint32_t commit_next_pc_current = NPC_OBS(next_pc);
+#ifdef CONFIG_DIFFTEST
+    uint32_t commit_inst = NPC_OBS(inst);
+#endif
 
     notify_illegal_inst(top);
     if (npc_state.state != NPC_RUNNING) return;
@@ -67,7 +70,7 @@ void execute_once(Vysyx_25110284* top) {
         ref_difftest_exec != NULL) {
         commit_pc = commit_pc_current;
         if (dev_access) difftest_skip_ref();
-        difftest(commit_next_pc_current);
+        difftest(commit_next_pc_current, commit_inst);
         dev_access = false;
     }
     if (npc_state.state != NPC_RUNNING) return;

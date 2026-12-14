@@ -77,7 +77,7 @@ static void soc_nvboard_init(VysyxSoCFull *top) {
 
 int main(int argc, char **argv) {
     const char *bin_file = NULL;
-#ifdef CONFIG_SOC_FTRACE
+#if defined(CONFIG_SOC_FTRACE) || defined(CONFIG_SOC_DIFFTEST)
     const char *elf_file = NULL;
 #endif
 #ifdef CONFIG_SOC_DIFFTEST
@@ -88,7 +88,7 @@ int main(int argc, char **argv) {
         if (strstr(argv[i], ".bin")) {
             bin_file = argv[i];
         }
-#ifdef CONFIG_SOC_FTRACE
+#if defined(CONFIG_SOC_FTRACE) || defined(CONFIG_SOC_DIFFTEST)
         else if (strstr(argv[i], ".elf")) {
             elf_file = argv[i];
         }
@@ -107,7 +107,7 @@ int main(int argc, char **argv) {
     img_size=soc_load_image(bin_file);
 
     Verilated::commandArgs(argc, argv);
-#ifdef CONFIG_SOC_ITRACE
+#if defined(CONFIG_SOC_ITRACE) || defined(CONFIG_SOC_DIFFTEST)
     init_disasm();
 #endif
 #ifdef CONFIG_SOC_FST_WAVE
@@ -147,7 +147,7 @@ int main(int argc, char **argv) {
 
 #ifdef CONFIG_SOC_DIFFTEST
     if (diff_so_file != NULL) {
-        init_difftest(diff_so_file, img_size);
+        init_difftest(diff_so_file, img_size, elf_file);
     }
 #endif
 

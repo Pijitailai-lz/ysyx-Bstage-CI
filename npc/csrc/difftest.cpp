@@ -4,6 +4,14 @@
 #include "npc.h"
 #include "Vysyx_25110284___024root.h"
 
+static bool difftest_read_inst(uint32_t pc, uint32_t &inst) {
+    if (pc < PMEM_BASE || (pc - PMEM_BASE) / 4 >= pmem.size()) return false;
+    inst = pmem[(pc - PMEM_BASE) / 4];
+    return true;
+}
+
+#include "../include/difftest_check.h"
+
 void difftest_skip_ref() {
     is_skip_difftest = true;
 }
@@ -51,7 +59,7 @@ void init_difftest(char *ref_so_file, long img_size) {
     printf("\033[1;32m[Difftest] Initialized with %s\033[0m\n", ref_so_file);
 }
 
-void difftest(uint32_t dut_pc) {
+void difftest(uint32_t dut_pc, uint32_t commit_inst) {
     CPU_state ref_regs;
     CPU_state dut_regs;
 
@@ -68,20 +76,8 @@ void difftest(uint32_t dut_pc) {
     npc_to_nemu_state(&dut_regs);
     dut_regs.pc = dut_pc;
 
-    if (dut_regs.pc != ref_regs.pc) {
-        printf("\033[1;31m[Difftest] PC Mismatch!  \033[0m");
-        printf("Expected: 0x%08x, Actual: 0x%08x\n", ref_regs.pc, dut_regs.pc);
+    if (!difftest_check_regs(commit_pc, commit_inst, ref_regs, dut_regs)) {
         npc_state.state = NPC_ABORT;
         npc_state.halt_pc = commit_pc;
-        return;
-    }
-    for (int i = 0; i < 16; i++) {
-        if (dut_regs.gpr[i] != ref_regs.gpr[i]) {
-            printf("\033[1;31m[Difftest] GPR[%d] Mismatch at PC 0x%08x!\033[0m\n", i, commit_pc);
-            printf("Expected: 0x%08x, Actual: 0x%08x\n", ref_regs.gpr[i], dut_regs.gpr[i]);
-            npc_state.state = NPC_ABORT;
-            npc_state.halt_pc = commit_pc;
-            return;
-        }
     }
 }

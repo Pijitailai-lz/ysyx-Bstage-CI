@@ -71,6 +71,8 @@ void soc_tick(VysyxSoCFull *top);
 void soc_execute(VysyxSoCFull *top);
 #ifdef CONFIG_SOC_ITRACE
 void soc_itrace(VysyxSoCFull *top);
+#endif
+#if defined(CONFIG_SOC_ITRACE) || defined(CONFIG_SOC_DIFFTEST)
 void init_disasm();
 void disassemble(char *str, int size, uint64_t pc,
                  uint8_t *code, int nbyte);
@@ -99,8 +101,8 @@ extern void (*ref_difftest_regcpy)(void *dut, bool direction);
 extern void (*ref_difftest_exec)(uint64_t n);
 extern void (*ref_difftest_init)(int port);
 extern uint32_t commit_pc;
-void init_difftest(char *ref_so_file, long img_size);
-void difftest(uint32_t dut_pc);
+void init_difftest(char *ref_so_file, long img_size, const char *elf_file);
+void difftest(uint32_t dut_pc, uint32_t commit_inst);
 void difftest_skip_ref();
 #endif
 
