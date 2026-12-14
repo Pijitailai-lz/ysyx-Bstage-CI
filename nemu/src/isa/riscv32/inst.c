@@ -63,7 +63,7 @@ static uint32_t *csr_writable_reg(uint32_t addr) {
     case 0x300: return &cpu.mstatus;
     case 0x305: return &cpu.mtvec;
     case 0x341: return &cpu.mepc;
-    case 0x342: return &cpu.mtvec;
+    case 0x342: return &cpu.mcause;
     default: panic("Unimplemented CSR address: 0x%x", addr);
   }
   return NULL;

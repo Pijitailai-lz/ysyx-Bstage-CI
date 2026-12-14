@@ -17,8 +17,6 @@
 
 #include <isa.h>
 #include <cpu/cpu.h>
-#include <cpu/decode.h>
-#include <cpu/difftest.h>
 #include <memory/paddr.h>
 #include <utils.h>
 #include <difftest-def.h>
@@ -93,53 +91,27 @@ void init_difftest(char *ref_so_file, long img_size, int port) {
   ref_difftest_regcpy(&cpu, DIFFTEST_TO_REF);
 }
 
-#ifdef CONFIG_ISA_riscv
-static void print_inst(const char *label, vaddr_t pc, uint32_t inst) {
-  char buf[128];
-  void disassemble(char *str, int size, uint64_t pc, uint8_t *code, int nbyte);
-  disassemble(buf, sizeof(buf), pc, (uint8_t *)&inst, sizeof(inst));
-  printf("%-9s " FMT_WORD ": %08x  %s\n", label, pc, inst, buf);
-}
-
-// 两个下一 PC 都从本机内存查看，避免错误地址触发 MMIO 或越界访问。
-static void print_next(const char *label, vaddr_t pc) {
-  uint32_t inst;
-  if ((pc & 3) || pc < PMEM_LEFT || pc > PMEM_RIGHT - (sizeof(inst) - 1)) {
-    printf("%-9s " FMT_WORD ": <unavailable>\n", label, pc);
-    return;
-  }
-  memcpy(&inst, guest_to_host(pc), sizeof(inst));
-  print_inst(label, pc, inst);
-}
-#endif
-
-static void checkregs(CPU_state *ref, const Decode *s) {
-  vaddr_t pc = s->pc;
+static void checkregs(CPU_state *ref, vaddr_t pc) {
   if (!isa_difftest_checkregs(ref, pc)) {
     nemu_state.state = NEMU_ABORT;
     nemu_state.halt_pc = pc;
-#ifdef CONFIG_ISA_riscv
-    print_inst("Current", pc, s->isa.inst);
-    print_next("REF next", ref->pc);
-    print_next("DUT next", cpu.pc);
-#endif
     isa_reg_display();
   }
 }
 
-void difftest_step(const Decode *s, vaddr_t npc) {
+void difftest_step(vaddr_t pc, vaddr_t npc) {
   CPU_state ref_r;
 
   if (skip_dut_nr_inst > 0) {
     ref_difftest_regcpy(&ref_r, DIFFTEST_TO_DUT);
     if (ref_r.pc == npc) {
       skip_dut_nr_inst = 0;
-      checkregs(&ref_r, s);
+      checkregs(&ref_r, npc);
       return;
     }
     skip_dut_nr_inst --;
     if (skip_dut_nr_inst == 0)
-      panic("can not catch up with ref.pc = " FMT_WORD " at pc = " FMT_WORD, ref_r.pc, s->pc);
+      panic("can not catch up with ref.pc = " FMT_WORD " at pc = " FMT_WORD, ref_r.pc, pc);
     return;
   }
 
@@ -153,7 +125,7 @@ void difftest_step(const Decode *s, vaddr_t npc) {
   ref_difftest_exec(1);
   ref_difftest_regcpy(&ref_r, DIFFTEST_TO_DUT);
 
-  checkregs(&ref_r, s);
+  checkregs(&ref_r, pc);
 }
 #else
 void init_difftest(char *ref_so_file, long img_size, int port) { }
