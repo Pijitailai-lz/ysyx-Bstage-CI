@@ -107,7 +107,9 @@ module ysyx_25110284_ICache (
   //请求命中
   assign req_hit = req_cacheable && line_valid[line] && (tag == req_tag);
   
-  assign req_ready = (fill_state == IDLE) && (!req_hit || resp_ready);
+  assign req_ready = (fill_state == IDLE) &&
+                   (req_hit ? resp_ready : 1'b1);
+
   assign req_fire  = req_valid && req_ready && !flush;
   wire fill_start = req_fire && !req_hit;
 
