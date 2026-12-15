@@ -107,21 +107,25 @@ module ysyx_25110284_ICache (
   //请求命中
   assign req_hit = req_cacheable && line_valid[line] && (tag == req_tag);
   
+  //请求准备好
   assign req_ready = (fill_state == IDLE) &&
                    (req_hit ? resp_ready : 1'b1);
-
+  //完成请求
   assign req_fire  = req_valid && req_ready && !flush;
+
+  //完成请求 但未命中 开始填充
   wire fill_start = req_fire && !req_hit;
 
-  // resp_：命中时当拍返回，填充或旁路结果保持到 IFU 接收。
+  //完成请求 且命中 直接返回
   wire resp_hit_fire = req_fire && req_hit;
 
-  // 取消时收完已发出的 AXI 事务，非 burst 不再发起后续单字读取。
-  wire beat_fire = (fill_state == DATA) && axi_s2m.rvalid;
+  //读完成
+  wire beat_fire = axi_m2s.rready && axi_s2m.rvalid;
+  
+  //发生过取消
   wire discard_fill = flush || fill_cancelled;
-  wire last_word = (fill_word_index == 2'd3);
   wire fill_done = fill_use_burst ? axi_s2m.rlast :
-                   (!fill_cacheable || last_word || discard_fill);
+                   (!fill_cacheable || (fill_word_index == 2'd3) || discard_fill);
   // 最后一拍直接送 IF，遇到背压才进入 RESP。
   wire forward_fill = beat_fire && fill_done && !discard_fill;
   wire resp_fill_valid = (fill_state == RESP && !flush) || forward_fill;
@@ -130,7 +134,7 @@ module ysyx_25110284_ICache (
   wire forward_word = forward_fill && (fill_req_word_index == fill_word_index);
   // burst 的 RLAST 必须在第四拍，防止未填完整的行被标为有效。
   wire fill_failed = fill_error || axi_s2m.rresp[1] ||
-                     (fill_use_burst && (axi_s2m.rlast != last_word));
+                     (fill_use_burst && (axi_s2m.rlast != (fill_word_index == 2'd3)));
 
   assign resp_valid = resp_fill_valid || resp_hit_fire;
   assign resp_inst = forward_word ? axi_s2m.rdata : line_data[{line, resp_word_index}];
