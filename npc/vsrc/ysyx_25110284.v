@@ -591,6 +591,9 @@ module ysyx_25110284 (
   // ID -> EX bundle 顶层字段
   wire [31:0] id_to_ex_pc = id_to_ex_bits.pc;
   wire [31:0] id_to_ex_inst = id_to_ex_bits.inst;
+  wire        id_to_ex_pred_taken = id_to_ex_bits.pred_taken;
+  wire [31:0] id_to_ex_imm = id_to_ex_bits.idu_bundle.imm;
+  wire        id_to_ex_illegal_inst = id_to_ex_bits.idu_bundle.illegal_inst;
   wire  [4:0] id_to_ex_rd = id_to_ex_bits.rd;
   wire  [4:0] id_to_ex_rs1 = id_to_ex_bits.rs1;
   wire  [4:0] id_to_ex_rs2 = id_to_ex_bits.rs2;
@@ -603,6 +606,8 @@ module ysyx_25110284 (
   // EX -> LS bundle 顶层字段
   wire [31:0] ex_to_ls_pc = ex_to_ls_bits.pc;
   wire [31:0] ex_to_ls_inst = ex_to_ls_bits.inst;
+  wire [31:0] ex_to_ls_imm = ex_to_ls_bits.idu_bundle.imm;
+  wire        ex_to_ls_illegal_inst = ex_to_ls_bits.idu_bundle.illegal_inst;
   wire  [4:0] ex_to_ls_rd = ex_to_ls_bits.rd;
   wire [31:0] ex_to_ls_result = ex_to_ls_bits.result;
   wire [31:0] ex_to_ls_store_or_csr_data = ex_to_ls_bits.store_or_csr_data;
@@ -614,6 +619,8 @@ module ysyx_25110284 (
   // LS -> WB bundle 顶层字段
   wire [31:0] ls_to_wb_pc = ls_to_wb_bits.pc;
   wire [31:0] ls_to_wb_inst = ls_to_wb_bits.inst;
+  wire [31:0] ls_to_wb_imm = ls_to_wb_bits.idu_bundle.imm;
+  // 本级的非法指令标志已展开为 illegal_inst。
   wire  [4:0] ls_to_wb_rd = ls_to_wb_bits.rd;
   wire [31:0] ls_to_wb_alu_result = ls_to_wb_bits.alu_result;
   wire [31:0] ls_to_wb_rd_data = ls_to_wb_bits.rd_data;
