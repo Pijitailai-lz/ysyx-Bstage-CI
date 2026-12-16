@@ -149,7 +149,7 @@ module ysyx_25110284_HazardUnit (
   // 避免把未初始化的寄存器值带入 EX，也减少无效翻转。
   always @(*) begin
     case (rs1_operand_sel)
-      `ysyx_25110284_OPERAND_FROM_EX: id_rs1_data = ls_forward_data;
+      `ysyx_25110284_OPERAND_FROM_EX: id_rs1_data = ex_forward_data;
       `ysyx_25110284_OPERAND_FROM_LS: id_rs1_data = ls_forward_data;
       `ysyx_25110284_OPERAND_FROM_WB: id_rs1_data = wb_forward_data;
       default: id_rs1_data = id_uses_rs1 ? rf_rs1_data : 32'b0;
