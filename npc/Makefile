@@ -83,6 +83,7 @@ NVBOARD_HOME ?= $(YSYX_HOME)/nvboard
 NVBOARD_BRANCH := $(shell git -C "$(NVBOARD_HOME)" \
     rev-parse --abbrev-ref HEAD 2>/dev/null)
 
+KLIB_TEST_DIR := $(YSYX_HOME)/tests/klib-test
 HELLO_DIR       := $(YSYX_HOME)/am-kernels/kernels/hello
 YIELD_OS_DIR    := $(YSYX_HOME)/am-kernels/kernels/yield-os
 COREMARK_DIR    := $(YSYX_HOME)/am-kernels/benchmarks/coremark
@@ -198,6 +199,9 @@ sim: $(BIN)
 	$(call git_commit, "sim RTL") # DO NOT REMOVE THIS LINE!!!
 	@$(BIN) $(ARGS)
 
+klib-test:
+	@$(MAKE) -C $(KLIB_TEST_DIR) ARCH=$(AM_ARCH) USE_KCONFIG=y run
+
 hello:
 	@$(MAKE) -C $(HELLO_DIR) ARCH=$(AM_ARCH) USE_KCONFIG=y run mainargs=test
 
@@ -223,6 +227,9 @@ mario:
 	@$(MAKE) -C $(FCEUX_DIR) ARCH=$(AM_ARCH) \
 	    USE_KCONFIG=y run mainargs=mario
 
+klib-test-clean:
+	@$(MAKE) -C $(KLIB_TEST_DIR) clean
+
 hello-clean:
 	@$(MAKE) -C $(HELLO_DIR) clean
 
@@ -247,7 +254,7 @@ mario-clean:
 RTT-clean:
 	@$(MAKE) -C $(RTT_DIR) clean
 
-clean-apps: hello-clean yield-os-clean coremark-clean microbench-clean \
+clean-apps: klib-test-clean hello-clean yield-os-clean coremark-clean microbench-clean \
             riscv-test-clean typing-game-clean mario-clean RTT-clean
 
 verilog:
@@ -359,6 +366,6 @@ clean:
 	rm -rf $(BUILD_DIR)
 	rm -rf $(abspath ./include/generated)
 
-.PHONY: default run sim clean menuconfig hello yield-os coremark microbench riscv-test typing-game mario hello-clean yield-os-clean coremark-clean microbench-clean riscv-test-clean typing-game-clean mario-clean RTT-clean clean-apps verilog lint sim-iverilog sim-iverilog-netlist cachesim branchsim RTT syn sta perf
+.PHONY: default run sim clean menuconfig klib-test klib-test-clean hello yield-os coremark microbench riscv-test typing-game mario hello-clean yield-os-clean coremark-clean microbench-clean riscv-test-clean typing-game-clean mario-clean RTT-clean clean-apps verilog lint sim-iverilog sim-iverilog-netlist cachesim branchsim RTT syn sta perf
 
 include $(YSYX_HOME)/Makefile

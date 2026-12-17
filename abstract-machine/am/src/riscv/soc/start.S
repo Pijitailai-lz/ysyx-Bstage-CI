@@ -13,7 +13,7 @@ _start:
 1:
   beq t1, t2, 2f
   lw a3, 0(t0)
-  sw t0, 0(t1)
+  sw a3, 0(t1)
   addi t0, t0, 4
   addi t1, t1, 4
   j 1b

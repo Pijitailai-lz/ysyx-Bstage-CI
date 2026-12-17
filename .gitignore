@@ -30,3 +30,5 @@ rt-thread-am/
 !/patch/**
 /yosys-sta
 /.tools/
+
+!/tests/klib-test/main.c

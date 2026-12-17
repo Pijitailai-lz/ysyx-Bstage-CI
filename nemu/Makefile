@@ -26,6 +26,7 @@ remove_quote = $(patsubst "%",%,$(1))
 
 YSYX_HOME ?= $(abspath $(NEMU_HOME)/..)
 NEMU_AM_ARCH ?= $(if $(filter y,$(CONFIG_RVE)),riscv32e-nemu,riscv32-nemu)
+KLIB_TEST_DIR ?= $(YSYX_HOME)/tests/klib-test
 HELLO_DIR ?= $(YSYX_HOME)/am-kernels/kernels/hello
 MICROBENCH_DIR ?= $(YSYX_HOME)/am-kernels/benchmarks/microbench
 YIELD_OS_DIR ?= $(YSYX_HOME)/am-kernels/kernels/yield-os
@@ -72,6 +73,9 @@ endif
 yield-os:
 	@$(MAKE) -C $(YIELD_OS_DIR) ARCH=$(NEMU_AM_ARCH) run
 
+klib-test:
+	@$(MAKE) -C $(KLIB_TEST_DIR) ARCH=$(NEMU_AM_ARCH) run
+
 hello:
 	@$(MAKE) -C $(HELLO_DIR) ARCH=$(NEMU_AM_ARCH) run mainargs=test
 
@@ -84,6 +88,9 @@ RTT:
 yield-os-clean:
 	@$(MAKE) -C $(YIELD_OS_DIR) clean
 
+klib-test-clean:
+	@$(MAKE) -C $(KLIB_TEST_DIR) clean
+
 hello-clean:
 	@$(MAKE) -C $(HELLO_DIR) clean
 
@@ -93,6 +100,6 @@ microbench-clean:
 RTT-clean:
 	@$(MAKE) -C $(RTT_DIR) clean
 
-clean-apps: hello-clean yield-os-clean microbench-clean RTT-clean
+clean-apps: klib-test-clean hello-clean yield-os-clean microbench-clean RTT-clean
 
-.PHONY: hello microbench yield-os RTT hello-clean yield-os-clean microbench-clean RTT-clean clean-apps
+.PHONY: klib-test klib-test-clean hello microbench yield-os RTT hello-clean yield-os-clean microbench-clean RTT-clean clean-apps
