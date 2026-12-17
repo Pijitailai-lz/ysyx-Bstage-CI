@@ -13,7 +13,7 @@ module ysyx_25110284_Decoder (
   wire [11:0] imm_s = {inst[31:25], inst[11:7]};
   wire [19:0] imm_u = inst[31:12];
   wire [19:0] imm_j = {inst[31], inst[19:12], inst[20], inst[30:21]};
-  wire [12:0] imm_b = {inst[31], inst[7], inst[30:25], inst[11:8], 1'b0};
+  wire [12:0] imm_b = {inst[31], inst[7], inst[30:25], inst[12:9], 1'b0};
 
   reg [5:0] op;
 

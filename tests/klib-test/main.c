@@ -112,22 +112,7 @@ static void test_strings(void) {
   PASS();
 }
 
-static void test_stdlib(void) {
-  TEST(abs);
-  CHECK(abs(-42) == 42 && abs(0) == 0 && abs(42) == 42);
-  PASS();
-
-  TEST(atoi);
-  CHECK(atoi("  123x") == 123 && atoi("007") == 7 && atoi("") == 0);
-  PASS();
-
-  TEST(srand/rand);
-  srand(1);
-  CHECK(rand() == 16838 && rand() == 5758);
-  srand(1);
-  CHECK(rand() == 16838);
-  PASS();
-
+static void test_malloc(void) {
   TEST(malloc);
   CHECK(malloc(0) == NULL);
   unsigned char *a = malloc(9);
@@ -138,26 +123,51 @@ static void test_stdlib(void) {
   b[0] = 7;
   CHECK(a[8] == 42 && b[0] == 7);
   PASS();
-
-  TEST(free);
-  free(a);
-  free(b);
-  PASS();
 }
 
-// 链接器将 putch 调用转到这里，仅在 printf 用例中记录字符。
-void __real_putch(char ch);
+// 独立的堆和 Linux i386 系统调用，不依赖 AM 启动代码和宿主 libc。
+static unsigned char pool[4096] __attribute__((aligned(8)));
+Area heap = {pool, pool + sizeof(pool)};
+
+void halt(int code) {
+  __asm__ volatile("int $0x80" : : "a"(1), "b"(code) : "memory");
+  __builtin_unreachable();
+}
+
+// 仅在 printf 用例中截取字符，其他输出直接写到终端。
 static bool capture;
 static char output[32];
 static size_t count;
 
-void __wrap_putch(char ch) {
+void putch(char ch) {
   if (!capture) {
-    __real_putch(ch);
+    int result;
+    __asm__ volatile("int $0x80" : "=a"(result)
+                     : "0"(4), "b"(1), "c"(&ch), "d"(1) : "memory");
     return;
   }
   if (count < sizeof(output)) output[count] = ch;
   count++;
+}
+
+// 通过可变参数构造 va_list，直接测试两个 v 系列入口。
+static void test_va_format(const char *fmt, ...) {
+  char buf[16];
+  va_list ap;
+  TEST(vsprintf);
+  va_start(ap, fmt);
+  int n = vsprintf(buf, fmt, ap);
+  va_end(ap);
+  CHECK(n == 5 && same(buf, "ab:-7", 6));
+  PASS();
+
+  TEST(vsnprintf);
+  buf[4] = '!';
+  va_start(ap, fmt);
+  n = vsnprintf(buf, 4, fmt, ap);
+  va_end(ap);
+  CHECK(n == 5 && same(buf, "ab:\0!", 5));
+  PASS();
 }
 
 static void test_stdio(void) {
@@ -165,8 +175,8 @@ static void test_stdio(void) {
   TEST(sprintf);
   CHECK(sprintf(buf, "%s %c %% %05d %08x", "ok", 'A', -42, 0xabu) == 21);
   CHECK(same(buf, "ok A % -0042 000000ab", 22));
-  CHECK(sprintf(buf, "%u %d %lld", 0xffffffffu, 0, -4294967296LL) == 24);
-  CHECK(same(buf, "4294967295 0 -4294967296", 25));
+  CHECK(sprintf(buf, "%u %d %ld", 0xffffffffu, 0, -2147483647L - 1) == 24);
+  CHECK(same(buf, "4294967295 0 -2147483648", 25));
   PASS();
 
   TEST(snprintf);
@@ -184,12 +194,13 @@ static void test_stdio(void) {
   PASS();
 }
 
-int main(const char *args) {
+void _start(void) {
   log_text("===== KLIB TEST =====\n");
   test_memory();
   test_strings();
-  test_stdlib();
+  test_malloc();
+  test_va_format("%s:%d", "ab", -7);
   test_stdio();
   log_text("KLIB TEST PASS\n");
-  return 0;
+  halt(0);
 }

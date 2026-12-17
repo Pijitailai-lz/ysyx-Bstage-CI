@@ -21,6 +21,8 @@
 # 本地直接运行读取 .config；AM/CI 传 TARGET=npc|soc 时使用目标默认配置。
 # ============================================================================
 
+# 主机自测无需加载模拟器配置或工具链。
+ifneq ($(filter-out klib-test klib-test-clean,$(or $(MAKECMDGOALS),default)),)
 .DEFAULT_GOAL := default
 
 # Verilator PCH 可能复用旧 Kconfig，NPC 默认不经 ccache。
@@ -83,7 +85,6 @@ NVBOARD_HOME ?= $(YSYX_HOME)/nvboard
 NVBOARD_BRANCH := $(shell git -C "$(NVBOARD_HOME)" \
     rev-parse --abbrev-ref HEAD 2>/dev/null)
 
-KLIB_TEST_DIR := $(YSYX_HOME)/tests/klib-test
 HELLO_DIR       := $(YSYX_HOME)/am-kernels/kernels/hello
 YIELD_OS_DIR    := $(YSYX_HOME)/am-kernels/kernels/yield-os
 COREMARK_DIR    := $(YSYX_HOME)/am-kernels/benchmarks/coremark
@@ -199,9 +200,6 @@ sim: $(BIN)
 	$(call git_commit, "sim RTL") # DO NOT REMOVE THIS LINE!!!
 	@$(BIN) $(ARGS)
 
-klib-test:
-	@$(MAKE) -C $(KLIB_TEST_DIR) ARCH=$(AM_ARCH) USE_KCONFIG=y run
-
 hello:
 	@$(MAKE) -C $(HELLO_DIR) ARCH=$(AM_ARCH) USE_KCONFIG=y run mainargs=test
 
@@ -226,9 +224,6 @@ typing-game:
 mario:
 	@$(MAKE) -C $(FCEUX_DIR) ARCH=$(AM_ARCH) \
 	    USE_KCONFIG=y run mainargs=mario
-
-klib-test-clean:
-	@$(MAKE) -C $(KLIB_TEST_DIR) clean
 
 hello-clean:
 	@$(MAKE) -C $(HELLO_DIR) clean
@@ -366,6 +361,15 @@ clean:
 	rm -rf $(BUILD_DIR)
 	rm -rf $(abspath ./include/generated)
 
-.PHONY: default run sim clean menuconfig klib-test klib-test-clean hello yield-os coremark microbench riscv-test typing-game mario hello-clean yield-os-clean coremark-clean microbench-clean riscv-test-clean typing-game-clean mario-clean RTT-clean clean-apps verilog lint sim-iverilog sim-iverilog-netlist cachesim branchsim RTT syn sta perf
+.PHONY: default run sim clean menuconfig hello yield-os coremark microbench riscv-test typing-game mario hello-clean yield-os-clean coremark-clean microbench-clean riscv-test-clean typing-game-clean mario-clean RTT-clean clean-apps verilog lint sim-iverilog sim-iverilog-netlist cachesim branchsim RTT syn sta perf
 
 include $(YSYX_HOME)/Makefile
+
+endif
+
+.PHONY: klib-test klib-test-clean
+klib-test:
+	@$(MAKE) --no-print-directory -C ../tests/klib-test run
+
+klib-test-clean:
+	@$(MAKE) --no-print-directory -C ../tests/klib-test clean

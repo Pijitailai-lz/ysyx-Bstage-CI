@@ -32,3 +32,4 @@ rt-thread-am/
 /.tools/
 
 !/tests/klib-test/main.c
+!/tests/klib-test/am.h
