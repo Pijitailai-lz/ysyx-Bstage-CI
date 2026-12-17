@@ -97,6 +97,11 @@ RTT-clean:
 
 clean-apps: klib-test-clean hello-clean yield-os-clean microbench-clean RTT-clean
 
+.PHONY: clean-am
+clean-am:
+	@$(MAKE) -C $(AM_HOME)/am clean
+	@$(MAKE) -C $(AM_HOME)/klib clean
+
 .PHONY: hello microbench yield-os RTT hello-clean yield-os-clean microbench-clean RTT-clean clean-apps
 
 endif

@@ -252,6 +252,11 @@ RTT-clean:
 clean-apps: klib-test-clean hello-clean yield-os-clean coremark-clean microbench-clean \
             riscv-test-clean typing-game-clean mario-clean RTT-clean
 
+.PHONY: clean-am
+clean-am:
+	@$(MAKE) -C $(AM_HOME)/am clean
+	@$(MAKE) -C $(AM_HOME)/klib clean
+
 verilog:
 	@python3 scripts/gen_verilog.py $(abspath ./vsrc) $(VERILOG_FILE)
 
