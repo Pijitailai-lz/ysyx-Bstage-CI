@@ -101,7 +101,18 @@ module ysyx_25110284_ICache (
   wire fill_failed = fill_error || axi_s2m.rresp[1] ||
                      (fill_use_burst && (axi_s2m.rlast != last_word));
 
-  // 各状态在下面的 case 里决定本拍输出和下一拍要保存的值。
+
+  always @(*) begin
+    axi_m2s = '0;
+    axi_m2s.arvalid = (fill_state == ADDR);
+    axi_m2s.araddr  = {tag, line, fill_word_index, 2'b00};
+    axi_m2s.arlen   = fill_use_burst ? 8'd3 : 8'd0;
+    axi_m2s.arsize  = 3'b010;  // 每拍 4 字节
+    axi_m2s.arburst = 2'b01;   // INCR
+    axi_m2s.rready  = (fill_state == DATA);
+  end
+
+
   reg [1:0] next_state, next_line_valid;
   reg       next_line, next_cacheable, next_use_burst;
   reg [1:0] next_req_word, next_word_index;
@@ -121,12 +132,6 @@ module ysyx_25110284_ICache (
     next_cancell    = fill_cancell;
     fill_start      = 1'b0;
     beat_fire       = 1'b0;
-
-    axi_m2s = '0;
-    axi_m2s.araddr  = {tag, line, fill_word_index, 2'b00};
-    axi_m2s.arlen   = fill_use_burst ? 8'd3 : 8'd0;
-    axi_m2s.arsize  = 3'b010;  // 每拍 4 字节
-    axi_m2s.arburst = 2'b01;   // INCR
 
     resp_valid = 1'b0;
     resp_inst  = line_data[{line, resp_word}];
@@ -152,14 +157,12 @@ module ysyx_25110284_ICache (
 
       ADDR: begin
         // 即使请求取消，也要保持 ARVALID 直到地址握手。
-        axi_m2s.arvalid = 1'b1;
         next_cancell = fill_cancelled;
         if (axi_s2m.arready)
           next_state = DATA;
       end
 
       DATA: begin
-        axi_m2s.rready = 1'b1;
         next_cancell = fill_cancelled;
         beat_fire = axi_s2m.rvalid;
         if (beat_fire) begin

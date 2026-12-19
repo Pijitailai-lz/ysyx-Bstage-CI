@@ -20,8 +20,7 @@
 !init.sh
 /fceux-am
 /riscv-arch-test-am
-!/riscv-tests-am/
-!/riscv-tests-am/**
+/riscv-tests-am/
 /am-kernels/
 /nvboard/
 rt-thread-am/

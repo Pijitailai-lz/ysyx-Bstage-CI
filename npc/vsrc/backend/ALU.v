@@ -24,7 +24,7 @@ module ysyx_25110284_ALU (
 
   // 需要立即数参与 ALU 运算的指令共用 imm 作为 B 操作数。
   wire use_imm =
-      op == `ysyx_25110284_OP_ADDI || is_load || is_store ||
+      op == `ysyx_25110284_OP_ADDI || is_load || is_store || op == `ysyx_25110284_OP_JALR ||
       op == `ysyx_25110284_OP_ANDI || op == `ysyx_25110284_OP_XORI ||
       op == `ysyx_25110284_OP_ORI || op == `ysyx_25110284_OP_SLTIU ||
       op == `ysyx_25110284_OP_SLTI || op == `ysyx_25110284_OP_SLLI ||
