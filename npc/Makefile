@@ -21,6 +21,8 @@
 # 本地直接运行读取 .config；AM/CI 传 TARGET=npc|soc 时使用目标默认配置。
 # ============================================================================
 
+# 主机自测无需加载模拟器配置或工具链。
+ifneq ($(filter-out klib-test klib-test-clean,$(or $(MAKECMDGOALS),default)),)
 .DEFAULT_GOAL := default
 
 # Verilator PCH 可能复用旧 Kconfig，NPC 默认不经 ccache。
@@ -247,8 +249,13 @@ mario-clean:
 RTT-clean:
 	@$(MAKE) -C $(RTT_DIR) clean
 
-clean-apps: hello-clean yield-os-clean coremark-clean microbench-clean \
+clean-apps: klib-test-clean hello-clean yield-os-clean coremark-clean microbench-clean \
             riscv-test-clean typing-game-clean mario-clean RTT-clean
+
+.PHONY: clean-am
+clean-am:
+	@$(MAKE) -C $(AM_HOME)/am clean
+	@$(MAKE) -C $(AM_HOME)/klib clean
 
 verilog:
 	@python3 scripts/gen_verilog.py $(abspath ./vsrc) $(VERILOG_FILE)
@@ -362,3 +369,12 @@ clean:
 .PHONY: default run sim clean menuconfig hello yield-os coremark microbench riscv-test typing-game mario hello-clean yield-os-clean coremark-clean microbench-clean riscv-test-clean typing-game-clean mario-clean RTT-clean clean-apps verilog lint sim-iverilog sim-iverilog-netlist cachesim branchsim RTT syn sta perf
 
 include $(YSYX_HOME)/Makefile
+
+endif
+
+.PHONY: klib-test klib-test-clean
+klib-test:
+	@$(MAKE) --no-print-directory -C ../tests/klib-test run
+
+klib-test-clean:
+	@$(MAKE) --no-print-directory -C ../tests/klib-test clean

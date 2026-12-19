@@ -30,6 +30,9 @@ void soc_tick(VysyxSoCFull *top) {
                       (CPU(inst_valid) == 1);
     uint32_t commit_pc_current = CPU(pc);
     uint32_t commit_next_pc_current = CPU(next_pc);
+#ifdef CONFIG_SOC_DIFFTEST
+    uint32_t commit_inst = CPU(inst);
+#endif
 
 #ifdef CONFIG_SOC_STATISTICS
     if (was_running) statistics_sample(top);
@@ -61,7 +64,7 @@ void soc_tick(VysyxSoCFull *top) {
     if (committing && SoC_state.state == SoC_RUNNING) {
         commit_pc = commit_pc_current;
         if (dev_access) difftest_skip_ref();
-        difftest(commit_next_pc_current);
+        difftest(commit_next_pc_current, commit_inst);
         dev_access = false;
     }
 #endif

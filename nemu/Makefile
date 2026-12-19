@@ -13,6 +13,8 @@
 # See the Mulan PSL v2 for more details.
 #**************************************************************************************/
 
+# 主机自测无需加载模拟器配置或工具链。
+ifneq ($(filter-out klib-test klib-test-clean,$(or $(MAKECMDGOALS),default)),)
 # Sanity check
 ifeq ($(wildcard $(NEMU_HOME)/src/nemu-main.c),)
   $(error NEMU_HOME=$(NEMU_HOME) is not a NEMU repo)
@@ -93,6 +95,20 @@ microbench-clean:
 RTT-clean:
 	@$(MAKE) -C $(RTT_DIR) clean
 
-clean-apps: hello-clean yield-os-clean microbench-clean RTT-clean
+clean-apps: klib-test-clean hello-clean yield-os-clean microbench-clean RTT-clean
+
+.PHONY: clean-am
+clean-am:
+	@$(MAKE) -C $(AM_HOME)/am clean
+	@$(MAKE) -C $(AM_HOME)/klib clean
 
 .PHONY: hello microbench yield-os RTT hello-clean yield-os-clean microbench-clean RTT-clean clean-apps
+
+endif
+
+.PHONY: klib-test klib-test-clean
+klib-test:
+	@$(MAKE) --no-print-directory -C ../tests/klib-test run
+
+klib-test-clean:
+	@$(MAKE) --no-print-directory -C ../tests/klib-test clean

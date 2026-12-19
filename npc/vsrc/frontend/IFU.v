@@ -148,7 +148,7 @@ module ysyx_25110284_IFU (
     .clk(clk),
     .rst(rst),
     .fence_icache_flush(fence_icache_flush),
-    .cancel(redirect_valid),
+    .flush(redirect_valid),
     .req_valid(cache_req_valid),
     .req_addr(cache_req_addr),
     .resp_valid(cache_resp_valid),
@@ -208,4 +208,5 @@ module ysyx_25110284_IFU (
       PCTrace_status = PCTRACE_BYPASS_RESP;
   end
 `endif
+
 endmodule
