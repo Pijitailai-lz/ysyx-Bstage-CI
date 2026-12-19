@@ -212,6 +212,8 @@ _ysyx_apply_patches() {
 
 _ysyx_clone_latest_branch https://github.com/NJU-ProjectN/am-kernels.git ics2021 \
   "${YSYX_HOME}/am-kernels" || return 1
+_ysyx_clone_latest_branch https://github.com/NJU-ProjectN/riscv-tests-am.git master \
+  "${YSYX_HOME}/riscv-tests-am" || return 1
 _ysyx_clone_latest_branch https://github.com/NJU-ProjectN/nvboard.git master \
   "${NVBOARD_HOME}" || return 1
 _ysyx_clone_latest_branch https://github.com/OSCPU/yosys-sta.git master \
